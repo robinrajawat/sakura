@@ -52,6 +52,12 @@ test('the desktop has no ☰ button, drawer or phone back button', async ({ page
   await expect(page.locator('#global-search-wrap')).toHaveClass(/qa-open/);
   await expect(page.locator('#qa-phone-cancel')).toBeHidden();
   await page.keyboard.press('Escape');
+  // Help's phone sections stay hidden on the desktop, and its keyboard sections stay.
+  await page.locator('#doc-help-btn').click();
+  await page.locator('#help-rail [data-cat="writing"]').click();
+  await expect(page.locator('#help-panel .help-phone-only').first()).toBeHidden();
+  await expect(page.locator('#help-panel h4', { hasText: /^Formatting$/ })).toBeVisible();
+  await page.locator('#help-close-btn').click();
   // The rail's Documents button still opens and closes the File Explorer, as before.
   // @ts-expect-error -- bare global from index.html
   const open = () => page.evaluate(() => sidebarOpen as boolean);

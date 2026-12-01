@@ -3803,6 +3803,11 @@ html.calm-layout #sb-auto-rewrite-chip.is-quiet:hover,html.calm-layout #sb-auto-
   html.phone.calm-layout :is(#settings-panel, #help-panel) .settings-rail-btn span { display: inline; }
   html.phone.calm-layout :is(#settings-panel, #help-panel) .settings-rail-btn.active { background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); }
   html.phone #help-rail [data-cat="ai"] { display: none !important; }
+  /* Help speaks to a phone: its own "on a phone" sections show (hidden elsewhere), and the sections
+     about the keyboard, formatting and right-click, which a phone doesn't offer, are left out. An
+     inline display:none from switching section or searching still hides a phone section. */
+  html.phone #help-panel .help-phone-only { display: block; }
+  html.phone #help-panel .help-desktop-only { display: none !important; }
   html.phone.calm-layout #settings-panel .settings-content { padding: 16px 4px 32px; }
   html.phone.calm-layout #help-panel .settings-content { padding: 16px 16px 32px; }
 
@@ -3862,6 +3867,13 @@ html.calm-layout #sb-auto-rewrite-chip.is-quiet:hover,html.calm-layout #sb-auto-
   html.phone .node-note-dot::after { content: ''; position: absolute; inset: -11px; }
   /* A table wider than the screen scrolls sideways in its own box; shadows at the edges show
      there is more (the usual cue on phones, which hide scrollbars). */
+  /* A table with no saved column widths (no <colgroup>; widths are saved only once a column is
+     dragged) sizes its columns to their words on a phone, rather than splitting the width equally and
+     wrapping short cells ("Value / 1"); the box already scrolls sideways (audit 2026-11-30). A table
+     whose widths were set by hand keeps them. */
+  html.phone .node-table-line table:not(:has(> colgroup)) { table-layout: auto; }
+  html.phone .node-table-line table:not(:has(> colgroup)) { width: max-content; max-width: none; }
+  html.phone .node-table-line table:not(:has(> colgroup)) :is(td, th) { max-width: 260px; }
   html.phone .pv-table-figure {
     background:
       linear-gradient(to right, var(--canvas-bg) 30%, transparent) left / 24px 100% no-repeat local,
@@ -4075,7 +4087,7 @@ html.calm-layout #sb-auto-rewrite-chip.is-quiet:hover,html.calm-layout #sb-auto-
         <span id="sakura-landing-brand-icon"><svg width="1em" height="1em" viewBox="0 0 72 72" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><g opacity="0.9" filter="url(#sakura-mark-lift)"><ellipse cx="36" cy="18" rx="9" ry="9" fill="color-mix(in srgb,var(--fg) 38%,transparent)" stroke="color-mix(in srgb,var(--fg) 55%,transparent)" stroke-width="1"/><ellipse cx="18" cy="30" rx="9" ry="9" fill="color-mix(in srgb,var(--fg) 30%,transparent)" stroke="color-mix(in srgb,var(--fg) 45%,transparent)" stroke-width="1"/><ellipse cx="54" cy="30" rx="9" ry="9" fill="color-mix(in srgb,var(--fg) 30%,transparent)" stroke="color-mix(in srgb,var(--fg) 45%,transparent)" stroke-width="1"/><ellipse cx="24" cy="46" rx="9" ry="9" fill="color-mix(in srgb,var(--fg) 22%,transparent)" stroke="color-mix(in srgb,var(--fg) 38%,transparent)" stroke-width="1"/><ellipse cx="48" cy="46" rx="9" ry="9" fill="color-mix(in srgb,var(--fg) 22%,transparent)" stroke="color-mix(in srgb,var(--fg) 38%,transparent)" stroke-width="1"/><circle cx="36" cy="32" r="5.5" fill="color-mix(in srgb,var(--fg) 18%,transparent)" stroke="color-mix(in srgb,var(--fg) 48%,transparent)" stroke-width="1.2"/></g><g fill="url(#sakura-mark-light)"><circle cx="36" cy="18" r="9"/><circle cx="18" cy="30" r="9"/><circle cx="54" cy="30" r="9"/><circle cx="24" cy="46" r="9"/><circle cx="48" cy="46" r="9"/><circle cx="36" cy="32" r="5.5"/></g></svg></span>
         <span id="sakura-landing-brand-name">Sakura Notes</span>
       </div>
-      <h1 id="sakura-landing-heading">Your outline, wherever you go</h1>
+      <h1 id="sakura-landing-heading">Think in an outline. Hand over a polished document.</h1>
       <p id="sakura-landing-sub">Sign in to keep your documents in your account and on every device.</p>
       <button type="button" id="sakura-landing-google-signin-btn" class="btn" style="border:1px solid var(--border);border-radius:8px;padding:10px 16px;width:100%;font-size:14px;display:flex;align-items:center;justify-content:center;gap:8px">
         <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/><path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/><path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/></svg>
@@ -4500,7 +4512,17 @@ html.calm-layout #sb-auto-rewrite-chip.is-quiet:hover,html.calm-layout #sb-auto-
           </div>
           <div id="help-meta-links"><button data-tip="Tell me what works and what doesn't" type="button" id="help-feedback-btn"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>Send feedback</button><button data-tip="Sakura is free, made by one person" type="button" id="help-support-btn"><svg class="help-coffee-icon" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 8h1a4 4 0 1 1 0 8h-1"/><path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4z"/><line x1="6" y1="2" x2="6" y2="4"/><line x1="10" y1="2" x2="10" y2="4"/><line x1="14" y1="2" x2="14" y2="4"/></svg>Buy me a coffee</button><button data-tip="Version, licence and privacy" type="button" id="help-about-open-btn"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>About</button></div>
           </div>
-          <div class="help-section" data-cat="writing">
+          <div class="help-section help-phone-only" data-cat="writing" hidden>
+<h4>Rows on a phone</h4>
+<ul>
+<li>Tap a row to type in it. Return adds a row below; Backspace at the start of a row joins it to the one above, or deletes it when it's empty</li>
+<li>While you type, the bar on the keyboard outdents, indents, adds a checkbox, moves the row up or down, and ⋯ opens the row's menu. Done, or closing the keyboard, saves the row</li>
+<li>Press and hold a row (or tap ⋯ on the bar) for its menu: add a row below, a note or a thread; checkbox; numbered list; heading; status (Agreed, Follow-up, Out of scope); delete</li>
+<li>Tap a row's dot to fold or unfold what's under it</li>
+<li>Bold, colours, links, shortcuts, dragging rows and the / list are on a computer</li>
+</ul>
+</div>
+          <div class="help-section help-desktop-only" data-cat="writing">
 <h4>Rows</h4>
 <ul>
 <li>Click a row to select it; <span class="help-kbd">Enter</span> or <span class="help-kbd">F2</span> edits it, and typing on a selected row adds to its words</li>
@@ -4511,7 +4533,7 @@ html.calm-layout #sb-auto-rewrite-chip.is-quiet:hover,html.calm-layout #sb-auto-
 <li><span class="help-kbd">Ctrl/Cmd</span> + <span class="help-kbd">Z</span> undoes, <span class="help-kbd">Ctrl/Cmd</span> + <span class="help-kbd">Y</span> redoes</li>
 </ul>
 </div>
-          <div class="help-section" data-cat="writing">
+          <div class="help-section help-desktop-only" data-cat="writing">
 <h4>Formatting</h4>
 <ul>
 <li>Select words and a small bar appears: Bold, Italic, Underline, Strikethrough, colour, Clear formatting, Link and ✦ Rewrite</li>
@@ -4520,7 +4542,7 @@ html.calm-layout #sb-auto-rewrite-chip.is-quiet:hover,html.calm-layout #sb-auto-
 <li>Headings: Heading 1–3 in the <span class="help-kbd">/</span> list, or <span class="help-kbd">Ctrl/Cmd</span> + <span class="help-kbd">Alt</span> + <span class="help-kbd">1</span>–<span class="help-kbd">3</span>; <span class="help-kbd">Ctrl/Cmd</span> + <span class="help-kbd">Alt</span> + <span class="help-kbd">0</span> goes back to body text</li>
 </ul>
 </div>
-          <div class="help-section" data-cat="writing" id="help-section-nodeqa">
+          <div class="help-section help-desktop-only" data-cat="writing" id="help-section-nodeqa">
 <h4>Insert list ( / )</h4>
 <ul>
 <li>Type <span class="help-kbd">/</span> at the start of a word, wherever you type, to open the Insert list. In a row it shows Heading 1–3, Checkbox, Note, Table, Image, Diagram and Thread; typing finds the rest (Body text, Date/time, Tags, the row statuses and special characters)</li>
@@ -4551,11 +4573,20 @@ html.calm-layout #sb-auto-rewrite-chip.is-quiet:hover,html.calm-layout #sb-auto-
 <li>Zoom into a branch with <span class="help-kbd">Ctrl/Cmd</span> + <span class="help-kbd">.</span> or right-click → Zoom in; <span class="help-kbd">Ctrl/Cmd</span> + <span class="help-kbd">,</span> or the bar above the zoomed branch (Zoom out) goes back</li>
 </ul>
 </div>
-          <div class="help-section" data-cat="writing">
+          <div class="help-section help-desktop-only" data-cat="writing">
 <h4>Right-click</h4>
 <ul>
 <li>On a row: quick icons on top, More for everything else</li>
 <li>On empty space (editor, top line, File Explorer): New document, Expand/Collapse all, File Explorer, theme and Settings</li>
+</ul>
+</div>
+          <div class="help-section help-phone-only" data-cat="objects" hidden>
+<h4>Tables, pictures and diagrams on a phone</h4>
+<ul>
+<li>A wide table scrolls sideways in its own box</li>
+<li>Tap a picture or a diagram to see it full screen; pinch or double-tap to zoom</li>
+<li>Tables, charts, boards, diagrams and picture mark-up are edited on a computer, so a document can't be damaged on a small screen</li>
+<li>Notes on a phone are plain words</li>
 </ul>
 </div>
           <div class="help-section" data-cat="objects" id="help-section-note">
@@ -4689,7 +4720,7 @@ html.calm-layout #sb-auto-rewrite-chip.is-quiet:hover,html.calm-layout #sb-auto-
 <li>Zen mode (the corner button, or <span class="help-kbd">Ctrl/Cmd</span> + <span class="help-kbd">Shift</span> + <span class="help-kbd">E</span>) hides the File Explorer and the top line and goes full screen; <span class="help-kbd">Esc</span> leaves it</li>
 </ul>
 </div>
-          <div class="help-section" data-cat="app">
+          <div class="help-section help-desktop-only" data-cat="app">
 <h4>Shortcuts</h4>
 <ul>
 <li>Settings → Shortcuts lists every shortcut; click one to change it</li>
@@ -25264,6 +25295,9 @@ function render(){const _keptInlineSel=_inlineFieldSelection(); if(_apiEd)apiEdi
 const aiOutlineBtn=document.getElementById('es-ai-outline-btn'); if(aiOutlineBtn)aiOutlineBtn.addEventListener('click',()=>generateOutlineWithAi(aiOutlineBtn));} else {const frag=document.createDocumentFragment(); const counters=[]; const listNums=outlineNumbering?null:computeListNumbers(nodes); let skipDepth=null; nodes.forEach((node,idx)=>{ if(focusActive&&(idx<focusIdx||idx>=focusEnd)){ return } if(skipDepth!==null){ if(node.depth>skipDepth){ return } else { skipDepth=null } } const folded=collapsedIds.has(node.id); const hasChildren=nodeHasChildren(nodes,idx); if(folded&&hasChildren) skipDepth=node.depth; let numberStr=''; if(outlineNumbering){ const depth=(node.depth||0)-(focusActive?focusBaseDepth:0); counters.length=depth+1; counters[depth]=(counters[depth]||0)+1; numberStr=counters.slice(0,depth+1).join('.') } else if(!hideTreeLines&&listNums&&listNums[idx]) numberStr=listNums[idx]+'.'; const row=document.createElement('div'); const isSectionNode=nodeIsSection(node,sectionMarkersDepthZero); const isMatch=searchMatches.includes(node.id); const isCurrentMatch=isMatch&&searchMatches[searchIndex]===node.id; row.className='node-row'+(isIdSelected(node.id,selectAllMode,multiSelectedIds,selectedId)?' selected':'')+(node.id===selectedId?' primary-selection':'')+(node.id===flashNodeId?' flash-new':'')+(isSectionNode?' is-section':'')+(hasChildren&&!isSectionNode?' has-kids':'')+(isMatch?' search-match':'')+(isCurrentMatch?' search-current':''); row.dataset.id=String(node.id); if(hideTreeLines){ const vDepth=focusActive?((node.depth||0)-focusBaseDepth):(node.depth||0); row.style.paddingLeft=(vDepth*32+0*editorScale)+'px'; if(depthGuideLines){ const vFlags=focusActive?buildVertFlags(nodes.slice(focusIdx,focusEnd),idx-focusIdx,-focusBaseDepth):buildVertFlags(nodes,idx,0); vFlags.forEach((hasSib,d)=>{ if(hasSib){ const vg=document.createElement('span'); vg.className='node-vguide'; vg.style.left=(d*32+0*editorScale+9)+'px'; row.appendChild(vg) } }) } } else { const prefix=focusActive?buildPrefix(nodes.slice(focusIdx,focusEnd),idx-focusIdx,treeIndentWidth,-focusBaseDepth):buildPrefix(nodes,idx,treeIndentWidth,0); const pfx=document.createElement('span'); pfx.className='node-prefix'; pfx.innerHTML=(prefix.vert?`<span>${esc(prefix.vert)}</span>`:'')+(prefix.conn?`<span class="node-conn">${esc(prefix.conn)}</span>`:''); row.appendChild(pfx) } if(hasChildren&&hideTreeLines){ const foldBtn=document.createElement('span'); foldBtn.className='fold-dot'+(folded?' is-folded':''); if(listNums&&listNums[idx]){foldBtn.classList.add('is-num'); foldBtn.dataset.num=listNums[idx]+'.'} foldBtn.addEventListener('mouseenter',()=>{foldBtn.classList.add('is-hover'); foldBtn.textContent=folded?'+':'−'}); foldBtn.addEventListener('mouseleave',()=>{foldBtn.classList.remove('is-hover'); foldBtn.textContent=''}); foldBtn.addEventListener('mousedown',e=>{e.stopPropagation(); e.preventDefault(); armNodeDrag(e,row,node,()=>{if(e.shiftKey||e.ctrlKey||e.metaKey)selectRowFromPointer(node.id,e); else toggleCollapse(node.id)},true)}); row.appendChild(foldBtn) } else if(hasChildren){ const foldBtn=document.createElement('span'); foldBtn.className='fold-toggle'; foldBtn.textContent=folded?'▸':'▾'; foldBtn.dataset.tip=folded?'Expand subtree':'Collapse subtree'; foldBtn.addEventListener('mouseenter',()=>{foldBtn.classList.add('is-hover'); foldBtn.textContent=folded?'+':'−'}); foldBtn.addEventListener('mouseleave',()=>{foldBtn.classList.remove('is-hover'); foldBtn.textContent=folded?'▸':'▾'}); foldBtn.addEventListener('mousedown',e=>{e.stopPropagation(); e.preventDefault(); toggleCollapse(node.id)}); row.appendChild(foldBtn) } else if(hideTreeLines){ const dot=document.createElement('span'); dot.className='node-dot'; if(listNums&&listNums[idx]){dot.classList.add('is-num'); dot.dataset.num=listNums[idx]+'.'} dot.addEventListener('mousedown',e=>{e.stopPropagation(); e.preventDefault(); armNodeDrag(e,row,node,()=>selectRowFromPointer(node.id,e),true)}); row.appendChild(dot) } if(numberStr){ const numEl=document.createElement('span'); numEl.className='node-number'; numEl.textContent=numberStr; row.appendChild(numEl) } if(node.id===editingId){
   const stCls=(node.styles.bold?' style-bold':'')+(node.styles.italic?' style-italic':'')+(node.styles.underline?' style-underline':'')+(node.styles.strike?' style-strike':'')+(node.styles.heading?' style-heading-'+node.styles.heading:'');
   const iColor=node.styles.color?`var(--fc-${node.styles.color})`:'var(--node-fg)';
+  // Phone: a checkbox row keeps its box while typed in, so the words don't jump left on every tap
+  // (audit 2026-11-30). The desktop keeps its own behaviour.
+  if(isPhoneLayout()&&isCheckboxNode(node)){const cb=document.createElement('span'); cb.className='node-cb'+(node.checked?' cb-checked':''); cb.addEventListener('mousedown',e=>e.preventDefault()); cb.addEventListener('click',e=>{e.stopPropagation(); e.preventDefault(); commitEdit(); toggleCheckbox(node.id)}); row.appendChild(cb); if(node.checked)row.classList.add('cb-done')}
   const input=document.createElement('div'); input.className='node-input'+stCls; input.contentEditable='true'; input.style.color=iColor;
   input.id='in-'+node.id; input.spellcheck=spellcheckEnabled;
 
