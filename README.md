@@ -1,6 +1,6 @@
 # Sakura Notes
 
-**Outline your work, and follow it through.**
+**Sharper thinking. Better work.**
 
 Sakura is a web app for structured documents: plans, specs, designs, meeting notes and decisions. You write in an outline, attach the diagrams, tables and screenshots that belong to each point, discuss each point right where it sits, and keep track of what is still open until it is settled. When it's ready, you hand people a clean PDF.
 
