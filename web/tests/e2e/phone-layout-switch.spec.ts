@@ -47,6 +47,11 @@ test('the desktop has no ☰ button, drawer or phone back button', async ({ page
   await expect(page.locator('#todos-panel')).toHaveClass(/open/);
   await expect(page.locator('#todos-phone-back')).toBeHidden();
   await page.locator('#dock-panel-appbar-toggle').click();
+  // Search's Cancel is phone-only: the desktop closes search with Esc or a click outside.
+  await page.locator('#appbar-qa-slot').click();
+  await expect(page.locator('#global-search-wrap')).toHaveClass(/qa-open/);
+  await expect(page.locator('#qa-phone-cancel')).toBeHidden();
+  await page.keyboard.press('Escape');
   // The rail's Documents button still opens and closes the File Explorer, as before.
   // @ts-expect-error -- bare global from index.html
   const open = () => page.evaluate(() => sidebarOpen as boolean);
