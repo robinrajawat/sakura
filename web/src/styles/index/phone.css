@@ -98,17 +98,51 @@
   html.calm-layout.phone .settings-panel .settings-section > .settings-grid > .settings-field > :not(label) { flex: 1 1 200px; }
   html.calm-layout.phone .settings-panel .settings-section > .settings-grid > .settings-field > label { white-space: nowrap; }
 
+  /* Settings' and Help's sections are a row of labelled tabs under the header, scrolling sideways,
+     instead of the desktop's column of unlabelled icons (audit 2026-11-30: it cost ~100px of a
+     phone's width). Help's AI section is hidden, as AI is desktop-only on a phone. */
+  /* Stacked, the desktop's centring would push a long section above the top of the scroll area. */
+  html.phone.calm-layout :is(#settings-panel, #help-panel) .settings-body { flex-direction: column; justify-content: flex-start; }
+  html.phone.calm-layout :is(#settings-panel, #help-panel) .settings-rail {
+    flex: 0 0 auto; flex-direction: row; gap: 6px; position: static; align-self: stretch; overflow-x: auto; overflow-y: hidden;
+    padding: 4px 16px 10px; border-right: none; border-bottom: 1px solid var(--border); scrollbar-width: none;
+  }
+  html.phone :is(#settings-panel, #help-panel) .settings-body { border-top: none; }
+  html.phone.calm-layout #settings-panel .settings-rail { margin: 0 -12px; }
+  html.phone :is(#settings-panel, #help-panel) .settings-rail::-webkit-scrollbar { display: none; }
+  html.phone.calm-layout :is(#settings-panel, #help-panel) .settings-rail-btn {
+    flex: 0 0 auto; justify-content: center; gap: 6px; min-height: 40px; padding: 0 14px; border-radius: 999px;
+    font: 500 var(--fs-lg) 'Inter', sans-serif;
+  }
+  html.phone.calm-layout :is(#settings-panel, #help-panel) .settings-rail-btn span { display: inline; }
+  html.phone.calm-layout :is(#settings-panel, #help-panel) .settings-rail-btn.active { background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); }
+  html.phone #help-rail [data-cat="ai"] { display: none !important; }
+  html.phone.calm-layout #settings-panel .settings-content { padding: 16px 4px 32px; }
+  html.phone.calm-layout #help-panel .settings-content { padding: 16px 16px 32px; }
+
   html.phone #todos-phone-back {
     display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; margin-left: -8px;
     border: none; background: none; border-radius: 8px; color: var(--fg); cursor: pointer;
   }
 
-  /* ---- Search: the box along the top, results under it, over the open drawer. ---- */
+  /* ---- Search: a full screen of its own (audit 2026-11-30: the results floated in a see-through box
+     over the dimmed drawer). The box along the top with Cancel, the results filling the rest. ---- */
+  /* The page's dimming layer is off: on a phone it sat above the rail (where search lives) and greyed
+     the search box itself. A plain screen behind the box and the results stands in for it. */
+  html.phone body:has(#global-search-wrap.qa-open)::after { display: none; }
+  html.phone #global-search-wrap.qa-open::before { content: ''; position: fixed; inset: 0; z-index: 10001; background: var(--canvas-bg); }
+  html.phone #global-search-wrap.qa-open .qa-input-row { z-index: 10003; }
   html.phone #global-search-wrap.qa-open .qa-input-row {
     left: 8px; right: 8px; top: calc(8px + env(safe-area-inset-top)); transform: none; width: auto;
   }
+  html.phone #global-search-wrap.qa-open .qa-input-row input { flex: 1 1 auto; min-width: 0; }
+  html.phone #global-search-wrap.qa-open #qa-phone-cancel {
+    display: inline-flex; align-items: center; flex: 0 0 auto; height: 36px; margin: -4px -4px -4px 0; padding: 0 8px;
+    border: none; background: none; border-radius: 8px; color: var(--accent); font: 500 var(--fs-xl) 'Inter', sans-serif; cursor: pointer;
+  }
   html.phone #global-search-wrap .qa-dropdown {
-    left: 8px; right: 8px; top: calc(60px + env(safe-area-inset-top)); transform: none; width: auto; max-height: 60dvh;
+    left: 0; right: 0; top: calc(60px + env(safe-area-inset-top)); bottom: 0; transform: none; width: auto; max-height: none;
+    padding-bottom: var(--safe-bottom); border: none; border-radius: 0; box-shadow: none; background: var(--canvas-bg);
   }
 
   /* ---- Send a copy: full width under the top line, like search (a box pinned to the bottom would

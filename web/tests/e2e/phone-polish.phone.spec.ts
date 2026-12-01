@@ -56,3 +56,38 @@ test('Settings fits a 320px phone: no card past the edge, the title clear of the
   const search = await page.locator('#settings-search-wrap').evaluate((e) => e.getBoundingClientRect().left);
   expect(search).toBeGreaterThan(title.right);
 });
+
+// Second audit PR: Settings and Help show their sections as a row of labelled tabs, and search
+// opens a screen of its own with Cancel.
+test('Settings and Help show their sections as labelled tabs; Help hides AI', async ({ page }) => {
+  await page.locator('#phone-menu-btn').tap();
+  await page.locator('#rail-settings-btn').tap();
+  const docs = page.locator('#settings-rail [data-cat="documents"]');
+  await expect(docs.locator('span')).toBeVisible();
+  const [g, d] = await Promise.all([page.locator('#settings-rail [data-cat="general"]'), docs].map((l) => l.boundingBox()));
+  expect(Math.abs(g!.y - d!.y)).toBeLessThan(2); // side by side, not stacked
+  await docs.tap();
+  await expect(docs).toHaveClass(/active/);
+  await page.locator('#settings-close-btn, #settings-panel [aria-label*="Close"]').first().tap();
+  await page.locator('#doc-help-btn').tap();
+  await expect(page.locator('#help-rail [data-cat="writing"] span')).toBeVisible();
+  await expect(page.locator('#help-rail [data-cat="ai"]')).toBeHidden();
+});
+
+test('search fills the screen; Cancel goes back to the drawer, a result to the document', async ({ page }) => {
+  await page.locator('#phone-menu-btn').tap();
+  await page.locator('#appbar-qa-slot').tap();
+  const cancel = page.locator('#qa-phone-cancel');
+  await expect(cancel).toBeVisible();
+  // Nothing of the drawer shows through: the point under the box's middle-left is the search screen.
+  const covered = await page.evaluate(() => { const e = document.elementFromPoint(40, 400); return !!e && !e.closest('#sidebar'); });
+  expect(covered).toBe(true);
+  await cancel.tap();
+  await expect(page.locator('#global-search-wrap')).not.toHaveClass(/qa-open/);
+  await expect(page.locator('html')).toHaveClass(/phone-drawer-open/);
+  await page.locator('#appbar-qa-slot').tap();
+  await page.keyboard.type('Second');
+  await page.locator('#qa-results').getByText('Second').first().tap();
+  await expect(page.locator('#global-search-wrap')).not.toHaveClass(/qa-open/);
+  await expect(page.locator('html')).not.toHaveClass(/phone-drawer-open/);
+});
