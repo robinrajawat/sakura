@@ -91,3 +91,44 @@ test('search fills the screen; Cancel goes back to the drawer, a result to the d
   await expect(page.locator('#global-search-wrap')).not.toHaveClass(/qa-open/);
   await expect(page.locator('html')).not.toHaveClass(/phone-drawer-open/);
 });
+
+// Third audit PR: the checkbox stays while typing; tables without saved widths fit their words;
+// Help speaks to a phone.
+test('a checkbox row keeps its box while typed in, and the box still ticks', async ({ page }) => {
+  await page.evaluate(() => { (window as any).eval('nodes[0].isCheckbox=true; render();'); });
+  const row = page.locator('.node-row', { hasText: 'First' }).first();
+  const x = await row.locator('.node-label').evaluate((e) => e.getBoundingClientRect().left);
+  await row.locator('.node-label').tap();
+  await expect(page.locator('#phone-edit-bar')).toBeVisible();
+  const editing = page.locator('.node-row:has(.node-input)');
+  await expect(editing.locator('.node-cb')).toBeVisible();
+  expect(Math.abs(await editing.locator('.node-input').evaluate((e) => e.getBoundingClientRect().left) - x)).toBeLessThan(3);
+  await editing.locator('.node-cb').tap();
+  await expect.poll(() => page.evaluate(() => (window as any).eval('nodes[0].checked'))).toBe(true);
+});
+
+test('a table without saved widths keeps short cells on one line; one with saved widths keeps them', async ({ page }) => {
+  await page.evaluate(() => {
+    const auto = '<table><thead><tr><th>Vendor</th><th>Cost</th><th>Notes</th></tr></thead><tbody><tr><td>Value 0</td><td>Value 1</td><td>A much longer note about this vendor that goes on for a while to test wrapping</td></tr></tbody></table>';
+    const fixed = '<table><colgroup><col style="width:80px"><col style="width:60px"></colgroup><tbody><tr><td>One</td><td>Two</td></tr></tbody></table>';
+    (window as any).__t = [auto, fixed];
+    (window as any).eval('nodes[0].tables=[window.__t[0]]; nodes[1].tables=[window.__t[1]]; render();');
+  });
+  const tables = page.locator('.node-table-line table');
+  await expect(tables).toHaveCount(2);
+  const cell = tables.nth(0).locator('td').nth(1);
+  // "Value 1" on one line (the row is as tall as the long note, so count the text's own lines).
+  expect(await cell.evaluate((e) => { const r = document.createRange(); r.selectNodeContents(e); return r.getClientRects().length; })).toBe(1);
+  expect(await tables.nth(0).locator('td').nth(2).evaluate((e) => e.getBoundingClientRect().width)).toBeLessThanOrEqual(261);
+  expect(Math.round(await tables.nth(1).locator('td').first().evaluate((e) => e.getBoundingClientRect().width))).toBe(80);
+});
+
+test('Help shows the phone sections and leaves out the keyboard ones', async ({ page }) => {
+  await page.locator('#doc-help-btn').tap();
+  await page.locator('#help-rail [data-cat="writing"]').tap();
+  await expect(page.locator('#help-panel h4', { hasText: 'Rows on a phone' })).toBeVisible();
+  for (const t of ['Formatting', 'Right-click']) await expect(page.locator('#help-panel h4', { hasText: new RegExp(`^${t}$`) })).toBeHidden();
+  await page.locator('#help-rail [data-cat="objects"]').tap();
+  await expect(page.locator('#help-panel h4', { hasText: 'Tables, pictures and diagrams on a phone' })).toBeVisible();
+  await expect(page.locator('#help-panel h4', { hasText: 'Rows on a phone' })).toBeHidden();
+});
