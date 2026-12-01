@@ -58,10 +58,21 @@
   html.phone #doc-tab-strip-row { height: 52px; padding: 0 8px 0 8px; gap: 2px; }
   /* The document's menu: a phone has no right-click on the title (Version history lives there). */
   html.phone #phone-doc-menu-btn {
-    display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px;
+    display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px;
     border: none; background: none; border-radius: 8px; color: var(--muted);
   }
   html.phone #doc-path { min-width: 0; flex: 1 1 auto; overflow: hidden; }
+  /* "Only on this device" (and the other save states) ends in "…" when the top line is short of
+     room (a 320px phone), rather than being cut off mid-word by the path's overflow. */
+  html.phone #doc-path .doc-save-state { flex-shrink: 1; min-width: 0; }
+  html.phone #doc-path .doc-save-state svg { flex-shrink: 0; }
+  html.phone #doc-path .doc-save-state span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  /* On the narrowest phones "Only on…" says nothing: the icon alone stays (its label and tap to sign
+     in are unchanged). */
+  @media (max-width: 359.98px) { html.phone #doc-path .doc-save-state.is-guest span { display: none; } }
+  /* Finger-sized buttons on the top line (audit 2026-11-30: Help was 28px, ⋯ and Share 36px). */
+  html.phone #doc-help-btn { width: 40px; height: 40px; margin-left: 0; }
+  html.phone #doc-share-chip { height: 40px; }
   html.phone #doc-path-crumbs { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
   /* ---- Editor: full width, 16px sides (phase 1). ---- */
@@ -74,6 +85,18 @@
     height: 100dvh !important; max-height: none !important; border-radius: 0 !important; border: none !important;
     z-index: 1300;
   }
+
+  /* The title, the search box and × share the header without overlapping on a 320px phone. */
+  html.phone :is(#settings-panel, #help-panel) .settings-header { gap: 12px; }
+  html.phone :is(#settings-panel, #help-panel) .settings-header-title { flex: 0 0 auto; }
+  html.phone :is(#settings-panel, #help-panel) .settings-header > :last-child { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; justify-content: flex-end; }
+  html.phone :is(#settings-panel, #help-panel) .panel-search-wrap { flex: 1 1 220px; min-width: 0; }
+  /* Settings' cards fit the column: a control that doesn't fit beside its label goes under it. */
+  html.phone #settings-panel .settings-section { min-width: 0; }
+  html.phone #settings-panel .settings-content { grid-template-columns: minmax(0, 1fr); }
+  html.calm-layout.phone .settings-panel .settings-section > .settings-grid > .settings-field { flex-wrap: wrap; row-gap: 10px; }
+  html.calm-layout.phone .settings-panel .settings-section > .settings-grid > .settings-field > :not(label) { flex: 1 1 200px; }
+  html.calm-layout.phone .settings-panel .settings-section > .settings-grid > .settings-field > label { white-space: nowrap; }
 
   html.phone #todos-phone-back {
     display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; margin-left: -8px;
@@ -163,6 +186,10 @@
   /* Long-press on a row opens its menu, so the system's own callout and text selection stay off
      rows that aren't being typed in. */
   html.phone .node-row .node-label { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+  /* The desktop's keyboard selection (the first row is selected when a document opens) means nothing
+     without a keyboard and looked like a stray tap; only the row being typed in is tinted. */
+  html.phone .node-row:is(.selected, .primary-selection):not(:has(.node-input)) { background: transparent !important; box-shadow: none !important; }
+  html.phone .node-row:is(.selected, .primary-selection):not(:has(.node-input))::before { display: none !important; }
   html.phone #phone-row-menu { position: fixed; inset: 0; z-index: 1400; }
   html.phone #phone-row-menu[hidden] { display: none; }
   html.phone #phone-row-menu .prm-backdrop { position: absolute; inset: 0; background: rgba(0,0,0,.28); }
@@ -221,6 +248,10 @@
   html.phone .app-modal-overlay { z-index: 1340; }
   /* Right-click-style menus (a task's ⋯, a table's menu) open over the full-screen panels. */
   html.phone .sb-context-menu { z-index: 1450; }
+  /* Their items are finger-sized and list-sized on a phone (audit 2026-11-30: the document's ⋯ and
+     Share menus had 29px rows at 12px). Desktop menus are unchanged. */
+  html.phone .sb-context-item { min-height: 44px; font-size: var(--fs-xl); }
+  html.phone .sb-context-item .sb-context-meta { align-self: center; font-size: var(--fs-sm); }
 
   /* ---- iPhone Safari (owner 2026-11-13, after trying it). ---- */
   /* Safari zooms the page in when a field under 16px gets focus, and the zoomed page then scrolls
