@@ -188,6 +188,14 @@ initVaultState({
     footer: ''
   },
   {
+    name: 'pictureRefs',
+    sourceFile: 'src/utils/pictureRefs.ts',
+    testFile: 'tests/unit/pictureRefs.test.ts',
+    // Big pictures stored apart from their document, with a reference in its place. Spliced just
+    // before docSyncSignature; the storing and fetching around it is hand-written next to it.
+    footer: ''
+  },
+  {
     name: 'versionChunks',
     sourceFile: 'src/utils/versionChunks.ts',
     testFile: 'tests/unit/versionChunks.test.ts',

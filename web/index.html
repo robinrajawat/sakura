@@ -12033,7 +12033,7 @@ function canvasPngBlob(c){
   return new Blob([bytes],{type:'image/png'});
 }
 async function nodeImagePngBlob(img){
-  const pic=new Image(); pic.src=img.src; await pic.decode();
+  const pic=new Image(); pic.src=pictureDisplaySrc(img.src); await pic.decode();
   const w=pic.naturalWidth, h=pic.naturalHeight;
   const c=document.createElement('canvas'); c.width=w; c.height=h;
   const ctx=c.getContext('2d'); ctx.drawImage(pic,0,0);
@@ -12052,8 +12052,9 @@ async function downloadNodeImage(nodeId,imageId,original){
   const ref=_nodeImageRef(nodeId,imageId); if(!ref)return;
   const base=nodeImageFileBase(ref); const marked=(ref.img.annotations||[]).length>0;
   try{
-    if((original||!marked)&&/^data:/i.test(ref.img.src)){ const b=dataUrlToBlob(ref.img.src); downloadFileBlob(base+'.'+(_IMAGE_EXT[b.type]||'png'),b); return; }
-    downloadFileBlob(base+'.png',await nodeImagePngBlob(original?{src:ref.img.src}:ref.img));
+    const shownSrc=pictureDisplaySrc(ref.img.src);
+    if((original||!marked)&&/^data:/i.test(shownSrc)){ const b=dataUrlToBlob(shownSrc); downloadFileBlob(base+'.'+(_IMAGE_EXT[b.type]||'png'),b); return; }
+    downloadFileBlob(base+'.png',await nodeImagePngBlob(original?{src:shownSrc}:ref.img));
   }catch(err){ showToast('Could not download this picture'); }
 }
 // `feedback`: the button or thumbnail that shows "Copied" (owner, 2026-10-23: the toast sits
@@ -12163,7 +12164,7 @@ function buildNodeImageStrip(node){
     const thumb=document.createElement('button'); thumb.type='button'; thumb.className='node-image-thumb'; thumb.dataset.imageId=img.id; thumb.dataset.index=String(i);
     thumb.dataset.tip=(img.caption?img.caption+' — ':'')+'click to enlarge';
     thumb.setAttribute('aria-label',img.caption?('Image: '+img.caption):('Image '+(i+1)+' of '+node.images.length));
-    const pic=document.createElement('img'); pic.src=img.src; pic.alt=img.caption||''; pic.loading='lazy'; pic.draggable=false;
+    const pic=document.createElement('img'); pic.src=pictureDisplaySrc(img.src); pic.alt=img.caption||''; pic.loading='lazy'; pic.draggable=false;
     thumb.appendChild(pic);
     if(Array.isArray(img.annotations)&&img.annotations.length){
       const marks=document.createElementNS('http://www.w3.org/2000/svg','svg');
@@ -12633,7 +12634,7 @@ function refreshNodeImageViewer(){
   const ref=_nodeImageRef(_nivState.nodeId,_nivState.imageId);
   if(!ref){ closeNodeImageViewer(); return; }
   const img=ref.img;
-  const pic=ov.querySelector('.niv-img'); if(pic.getAttribute('src')!==img.src)pic.src=img.src; pic.alt=img.caption||'';
+  const pic=ov.querySelector('.niv-img'); const shown=pictureDisplaySrc(img.src); if(pic.getAttribute('src')!==shown)pic.src=shown; pic.alt=img.caption||'';
   // The level (e.g. 42% for a big picture fitted in) is known once the picture has loaded.
   if(!pic.complete)pic.addEventListener('load',()=>_nivZoomApply(false),{once:true}); else requestAnimationFrame(()=>_nivZoomApply(false));
   const fig=ov.querySelector('.niv-figure');
@@ -14123,7 +14124,8 @@ function trimDiagramsForRevision(arr){
 // author, status and link count too (thread-only edits used to never make a version).
 function docRevisionContentKey(o){
   if(!o)return null;
-  return JSON.stringify({n:o.nodes||[],d:trimDiagramsForRevision(o.diagrams).map(({createdAt,modifiedAt,...d})=>d),q:o.qa||[],r:o.remarks||[],t:o.title||'',a:o.author||'',s:typeof o.docStatus==='string'?o.docStatus:'',l:o.docLinkedUrl||''});
+  let n=o.nodes||[]; try{ n=canonicalDocPictures(n); }catch(e){} // a picture or its reference: the same content
+  return JSON.stringify({n,d:trimDiagramsForRevision(o.diagrams).map(({createdAt,modifiedAt,...d})=>d),q:o.qa||[],r:o.remarks||[],t:o.title||'',a:o.author||'',s:typeof o.docStatus==='string'?o.docStatus:'',l:o.docLinkedUrl||''});
 }
 // The open document, in the shape a revision is recorded from.
 function currentDocRevisionContent(){
@@ -14481,6 +14483,270 @@ function maybePromptGuestSignIn(savedNodes){
     _actionToastUndo=null; // Ctrl/Cmd+Z stays undo while this shows
   }catch(e){}
 }
+/* GENERATED:pictureRefs:START — DO NOT EDIT BY HAND. Source of truth: src/utils/pictureRefs.ts (tests: tests/unit/pictureRefs.test.ts). Regenerate with `npm run generate` after changing the source; CI fails if this block drifts from what the generator produces (see .github/workflows/ci.yml and scripts/generate-index-blocks.mjs). */
+/**
+ * Pictures stored apart from their document (owner 2026-12-03: "Robustness of the application?").
+ *
+ * A row's pictures used to live inside the document as data URLs, so they counted against the
+ * browser's ~5 MB for every document on the device and against the account's 1 MB per document:
+ * a handful of screenshots stopped a document syncing, a few dozen filled the device.
+ *
+ * Now a big picture is stored once on its own, under a key made from its content (IndexedDB
+ * `pic:<key>` on the device, `users/{uid}/pictures/<key>` in the account), and the document keeps a
+ * reference in its place. The reference is itself a small, valid picture (a grey "Picture" box)
+ * with the key inside it, kept in the same `src` field. That matters: every path that copies a
+ * picture (merges, versions, copy and paste, duplicating, an older copy of the app on another
+ * device) carries the reference along unchanged, the way it carries a real picture. An older app
+ * drops a picture with no `src` and would sync the loss; with this it shows the grey box instead.
+ *
+ * Wired into index.html via scripts/generate-index-blocks.mjs's `pictureRefs` block.
+ */
+/** Pictures smaller than this stay inside the document: not worth a store of their own. */
+const PICTURE_REF_MIN_LENGTH = 4096;
+/** One account record holds at most 1 MiB; a picture over this stays inside the document. */
+const PICTURE_ACCOUNT_MAX_LENGTH = 1000000;
+const REF_HEAD = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" data-sakura-pic="');
+const REF_TAIL = encodeURIComponent('" width="320" height="180" viewBox="0 0 320 180"><rect width="320" height="180" rx="8" fill="#ecebe7"/><text x="160" y="95" text-anchor="middle" font-family="sans-serif" font-size="14" fill="#77756f">Picture</text></svg>');
+const KEY_RE = /^p[0-9a-f]{16}-[0-9a-z]+$/;
+function hash32(s, seed) {
+    let h = seed >>> 0;
+    for (let i = 0; i < s.length; i++) {
+        h = Math.imul(h ^ s.charCodeAt(i), 0x5bd1e995);
+        h ^= h >>> 15;
+    }
+    h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35);
+    return (h ^ (h >>> 16)) >>> 0;
+}
+// A document is saved often and holds the same pictures each time; the key of each is remembered.
+const keyCache = new Map();
+/** The key a picture is stored under: the same picture always gets the same key. */
+function pictureKey(src) {
+    const cached = keyCache.get(src);
+    if (cached)
+        return cached;
+    const hex = (n) => n.toString(16).padStart(8, '0');
+    const key = 'p' + hex(hash32(src, 0x9747b28c)) + hex(hash32(src, 0x2f6b5e1d)) + '-' + src.length.toString(36);
+    if (keyCache.size > 400)
+        keyCache.clear();
+    keyCache.set(src, key);
+    return key;
+}
+/** The reference that stands in a document for the picture stored under `key`. */
+function pictureRefSrc(key) {
+    return REF_HEAD + key + REF_TAIL;
+}
+/** The key inside a reference, or null when `src` is a picture itself (or anything else). */
+function pictureRefKey(src) {
+    if (typeof src !== 'string' || !src.startsWith(REF_HEAD))
+        return null;
+    const end = src.indexOf('%22', REF_HEAD.length);
+    if (end < 0)
+        return null;
+    const key = src.slice(REF_HEAD.length, end);
+    return KEY_RE.test(key) ? key : null;
+}
+/** A picture worth storing on its own: a data URL, not a reference, and not tiny. */
+function isStorablePicture(src) {
+    return typeof src === 'string' && src.length >= PICTURE_REF_MIN_LENGTH && src.startsWith('data:') && pictureRefKey(src) === null;
+}
+/**
+ * The rows with each picture's `src` replaced by `fn(src)`. Rows and pictures that don't change are
+ * the same objects; with no change at all, the same array comes back.
+ */
+function mapDocPictures(nodes, fn) {
+    if (!Array.isArray(nodes))
+        return nodes;
+    let out = null;
+    for (let i = 0; i < nodes.length; i++) {
+        const n = nodes[i];
+        const imgs = n && Array.isArray(n.images) ? n.images : null;
+        if (!imgs || !imgs.length)
+            continue;
+        let newImgs = null;
+        for (let j = 0; j < imgs.length; j++) {
+            const im = imgs[j];
+            if (!im || typeof im.src !== 'string')
+                continue;
+            const next = fn(im.src);
+            if (next === im.src)
+                continue;
+            if (!newImgs)
+                newImgs = imgs.slice();
+            newImgs[j] = { ...im, src: next };
+        }
+        if (!newImgs)
+            continue;
+        if (!out)
+            out = nodes.slice();
+        out[i] = { ...n, images: newImgs };
+    }
+    return out || nodes;
+}
+/** Every picture as its reference: two copies that differ only in how a picture is kept compare equal. */
+function canonicalDocPictures(nodes) {
+    return mapDocPictures(nodes, (src) => (isStorablePicture(src) ? pictureRefSrc(pictureKey(src)) : src));
+}
+/** The keys of the references in these rows, each once. */
+function pictureRefKeys(nodes) {
+    const keys = new Set();
+    if (!Array.isArray(nodes))
+        return [];
+    for (const n of nodes) {
+        const imgs = n && Array.isArray(n.images) ? n.images : [];
+        for (const im of imgs) {
+            const k = im ? pictureRefKey(im.src) : null;
+            if (k)
+                keys.add(k);
+        }
+    }
+    return [...keys];
+}
+
+/* GENERATED:pictureRefs:END */
+// Where pictures are kept apart from their documents (see pictureRefs above). On the device: in
+// IndexedDB as pic:<key>. A picture is replaced by its reference in a saved document only once it
+// is confirmed stored there, so a tab closing mid-write leaves it inside the document, as before.
+// In the account: users/{uid}/pictures/<key>, written before the document that refers to it.
+// Pictures are read back when a document shows a reference: from memory, the device, then the
+// account; the one read is checked against its key.
+const _picCache=new Map();      // key -> the picture, for everything read or stored this session
+const _picOnDevice=new Set();   // keys confirmed in IndexedDB
+const _picInAccount=new Set();  // keys confirmed in the account
+const _picStoring=new Map();    // key -> its IndexedDB write in progress
+const _picReading=new Map();    // key -> its read in progress
+const _picMissingAt=new Map();  // key -> when it was last looked for and not found anywhere
+let _picResaveTimer=null;
+function storePictureOnDevice(key,src){
+  if(_picOnDevice.has(key))return Promise.resolve(true);
+  if(_picStoring.has(key))return _picStoring.get(key);
+  _picCache.set(key,src);
+  const p=idbSet('pic:'+key,src).then(ok=>{
+    _picStoring.delete(key);
+    if(ok){
+      _picOnDevice.add(key);
+      // Saved again shortly, now with the reference: the stored document shrinks. Content-wise
+      // nothing changed (docSyncSignature compares pictures by key), so nothing is sent.
+      clearTimeout(_picResaveTimer); _picResaveTimer=setTimeout(()=>{ if(!suppressSaveToStorageOnUnload)saveToStorage(); },300);
+    }
+    return ok;
+  }).catch(()=>{ _picStoring.delete(key); return false; });
+  _picStoring.set(key,p);
+  return p;
+}
+// The rows as saved on this device: each big picture already stored here goes as its reference;
+// one not yet stored stays inside, and is stored now.
+// Never fails a save: anything unexpected (a save during start-up, before this part of the script
+// has run) keeps the pictures inside, as before.
+function picturesForDevice(rows){
+  try{
+    return mapDocPictures(rows,src=>{
+      if(!isStorablePicture(src))return src;
+      const key=pictureKey(src);
+      if(_picOnDevice.has(key))return pictureRefSrc(key);
+      storePictureOnDevice(key,src);
+      return src;
+    });
+  }catch(e){ return rows; }
+}
+// The picture stored under key, or null when it isn't on this device or in the account.
+async function readPicture(key,{account=true}={}){
+  if(_picCache.has(key))return _picCache.get(key);
+  const reading=_picReading.get(key+(account?'':'~')); if(reading)return reading;
+  const p=(async()=>{
+    try{ const v=await idbGet('pic:'+key); if(typeof v==='string'&&pictureKey(v)===key){ _picCache.set(key,v); _picOnDevice.add(key); return v; } }catch(e){}
+    if(!account||!currentUser)return null;
+    try{
+      const {mod,db}=await loadFirestoreMods();
+      const snap=await mod.getDoc(mod.doc(db,'users',currentUser.uid,'pictures',key));
+      const v=snap&&snap.exists()?(snap.data()||{}).src:null;
+      if(typeof v==='string'&&pictureKey(v)===key){ _picCache.set(key,v); _picInAccount.add(key); storePictureOnDevice(key,v); return v; }
+    }catch(e){ console.warn('[sakura] a picture could not be read from the account:',key,e); }
+    return null;
+  })();
+  _picReading.set(key+(account?'':'~'),p);
+  try{ return await p; }finally{ _picReading.delete(key+(account?'':'~')); }
+}
+// The rows with every big picture stored on this device and referred to; one that can't be
+// stored stays inside.
+async function picturesKeptOnDevice(rows){
+  const keys=new Map(); mapDocPictures(rows,src=>{ if(isStorablePicture(src))keys.set(pictureKey(src),src); return src; });
+  for(const [k,src] of keys)await storePictureOnDevice(k,src);
+  return mapDocPictures(rows,src=>isStorablePicture(src)&&_picOnDevice.has(pictureKey(src))?pictureRefSrc(pictureKey(src)):src);
+}
+// What to show for a picture: the picture itself when it's been read, else what's stored (the grey
+// "Picture" box for a reference, while it's read).
+function pictureDisplaySrc(src){ try{ const k=pictureRefKey(src); return k&&_picCache.has(k)?_picCache.get(k):src; }catch(e){ return src; } }
+// The open document's references replaced by their pictures, in memory only (what's saved is the
+// same either way). Those not in memory are read, then the document is drawn again. Called by render().
+let _picHydrating=false;
+function hydrateOpenDocPictures(){ try{ hydrateOpenDocPicturesNow(); }catch(e){} }
+function hydrateOpenDocPicturesNow(){
+  if(!Array.isArray(nodes))return;
+  let missing=null;
+  for(const n of nodes){
+    if(!n||!Array.isArray(n.images))continue;
+    for(const im of n.images){
+      const k=im?pictureRefKey(im.src):null; if(!k)continue;
+      if(_picCache.has(k)){ im.src=_picCache.get(k); continue; }
+      const at=_picMissingAt.get(k); if(at&&Date.now()-at<60000)continue; // looked for a minute ago
+      (missing||(missing=new Set())).add(k);
+    }
+  }
+  if(!missing||_picHydrating)return;
+  _picHydrating=true;
+  Promise.all([...missing].map(k=>readPicture(k).then(v=>{ if(!v)_picMissingAt.set(k,Date.now()); return v; }))).then(found=>{
+    _picHydrating=false;
+    if(!found.some(Boolean))return;
+    render();
+    const ov=el('preview-overlay');
+    if(ov&&ov.getClientRects().length&&!document.body.classList.contains('printing-preview'))renderPreviewBody();
+  }).catch(()=>{ _picHydrating=false; });
+}
+// The rows as sent to the account: each big picture goes to users/{uid}/pictures first and the row
+// keeps its reference. A picture this device can't read (a reference to one never stored here) is
+// left as its reference, and the account is asked whether it has it. One that can't be stored stays
+// inside the document, as before.
+async function picturesForAccount(mod,db,ownerUid,rows){
+  const want=new Map(); // key -> the picture, or null when only its reference is here
+  mapDocPictures(rows,src=>{
+    if(isStorablePicture(src)){ if(src.length<=PICTURE_ACCOUNT_MAX_LENGTH)want.set(pictureKey(src),src); }
+    else{ const k=pictureRefKey(src); if(k&&!want.has(k))want.set(k,null); }
+    return src;
+  });
+  for(const [key,known] of want){
+    if(_picInAccount.has(key))continue;
+    const ref=mod.doc(db,'users',ownerUid,'pictures',key);
+    const there=await mod.getDoc(ref);
+    if(there&&there.exists()){ _picInAccount.add(key); continue; }
+    const src=known||await readPicture(key,{account:false});
+    if(!src)continue; // nowhere here either: the reference goes as it is
+    await mod.setDoc(ref,{src,createdAt:Date.now()});
+    _picInAccount.add(key);
+  }
+  return mapDocPictures(rows,src=>{
+    if(!isStorablePicture(src))return src;
+    const key=pictureKey(src);
+    return _picInAccount.has(key)?pictureRefSrc(key):src;
+  });
+}
+// Storage full: every stored document's big pictures move out to IndexedDB, once a session, then the
+// open document is saved again. Other documents are rewritten with references only for pictures
+// confirmed stored.
+let _picFreeingSpace=false;
+async function freeDeviceSpaceFromPictures(){
+  if(_picFreeingSpace)return; _picFreeingSpace=true;
+  let moved=0;
+  for(const entry of loadDocsIndex()){
+    const id=entry&&entry.id; if(!id||id===currentDocId)continue;
+    let d; try{ const raw=localStorage.getItem(docKey(id)); if(!raw)continue; d=JSON.parse(raw); }catch(e){ continue; }
+    if(!Array.isArray(d.nodes))continue;
+    const slim=await picturesKeptOnDevice(d.nodes);
+    if(slim===d.nodes)continue;
+    try{ localStorage.setItem(docKey(id),JSON.stringify({...d,nodes:slim})); moved++; }catch(e){}
+  }
+  if(moved)console.info('[sakura] storage full: pictures of',moved,'document(s) moved out of the document store');
+  scheduleAutoSave(true);
+}
 // What of a stored document is its content for syncing: everything but where the selection and
 // caret are (diagram blobs live elsewhere and are compared by their metadata here).
 // How the document is being looked at, not what it holds: saved with it here, and sent to the account
@@ -14492,6 +14758,7 @@ let _lastSavedDocSig={id:null,raw:null,sig:null};
 function docSyncSignature(d){
   if(!d||typeof d!=='object')return '';
   const o={}; Object.keys(d).forEach(k=>{ if(!DOC_VIEW_ONLY_FIELDS.includes(k))o[k]=d[k]; });
+  if(Array.isArray(o.nodes))try{ o.nodes=canonicalDocPictures(o.nodes); }catch(e){} // a picture or its reference: the same content
   return stableJson(o); // a copy from the account has its keys in another order: not a change
 }
 /* GENERATED:fieldGuard:START — DO NOT EDIT BY HAND. Source of truth: src/ui/fieldGuard.ts (tests: tests/unit/fieldGuard.test.ts). Regenerate with `npm run generate` after changing the source; CI fails if this block drifts from what the generator produces (see .github/workflows/ci.yml and scripts/generate-index-blocks.mjs). */
@@ -14633,7 +14900,7 @@ function saveToStorage(){
       if(_hydrated&&!d.blobSynced) return {...meta,xml:xml||'',previewSvg:previewSvg||'',pageSvgs:Array.isArray(pageSvgs)?pageSvgs:[]};
       return meta;
     });
-    const payload={rowFormat:ROW_FORMAT,nodes,nextId,selectedId,multiSelectedIds,selectionAnchorId,collapsed:[...collapsedIds],collapsedTables:[...collapsedTableNodeIds],collapsedImages:[...collapsedImageNodeIds],focusedId,title:el('header-title')?.value||'',author:el('doc-author')?.value||'',docStatus,docLinkedUrl,docLinkedUrlLabel,qa:qaItems,diagrams:diagramMeta,remarks,remarkTombstones:docRemarkTombstones(currentDocId)};
+    const payload={rowFormat:ROW_FORMAT,nodes:picturesForDevice(nodes),nextId,selectedId,multiSelectedIds,selectionAnchorId,collapsed:[...collapsedIds],collapsedTables:[...collapsedTableNodeIds],collapsedImages:[...collapsedImageNodeIds],focusedId,title:el('header-title')?.value||'',author:el('doc-author')?.value||'',docStatus,docLinkedUrl,docLinkedUrlLabel,qa:qaItems,diagrams:diagramMeta,remarks,remarkTombstones:docRemarkTombstones(currentDocId)};
     // This is the write that actually persists the in-memory document. If it throws (most
     // commonly QuotaExceededError once localStorage is full), everything downstream of it —
     // including the IndexedDB mirror and File System Access backup, which both re-read from
@@ -14656,6 +14923,7 @@ function saveToStorage(){
       _lastSavedDocSig={id:currentDocId,raw:newRaw,sig:newSig};
     }catch(storageErr){
       storageWriteFailed=true; updateSavedIndicator();
+      freeDeviceSpaceFromPictures(); // pictures move out of the document store, then this saves again
       // Signed in, the edit still goes to the account: the push reads this in-memory copy, since
       // the device's stored copy is the old one (owner 2026-11-16: "we can not afford the data
       // losses"). Without an account there's nowhere else to put it, so say so plainly.
@@ -15356,10 +15624,28 @@ function setStyles(st) {
     const o = st && typeof st === 'object' ? st : {};
     return STYLE_KEYS.map((k) => (o[k] ? [k, o[k]] : null)).filter(Boolean);
 }
+/** Pictures by key: a picture kept inside one copy and referred to in the other is the same picture. */
+function imagesByKey(images) {
+    if (!Array.isArray(images))
+        return images ?? [];
+    return images.map((im) => {
+        if (!im || typeof im !== 'object')
+            return im;
+        const src = im.src;
+        let key = null;
+        try {
+            key = isStorablePicture(src) ? pictureKey(src) : pictureRefKey(src);
+        }
+        catch {
+            key = null;
+        } // never fails a comparison
+        return key ? { ...im, src: key } : im;
+    });
+}
 /** A row's content, for telling whether it was edited. Position is compared separately. */
 function versionRowContentKey(r) {
     return JSON.stringify([
-        r.text ?? '', r.note ?? '', r.tables ?? [], r.images ?? [], !!r.isCheckbox, !!r.checked,
+        r.text ?? '', r.note ?? '', r.tables ?? [], imagesByKey(r.images), !!r.isCheckbox, !!r.checked,
         Array.isArray(r.marks) && r.marks.length ? r.marks : [], setStyles(r.styles),
         Array.isArray(r.tags) ? r.tags : [], r.marker || ''
     ]);
@@ -18004,7 +18290,7 @@ async function deleteAccountCloudData(uid){
   try{ docIds=(await mod.getDocs(mod.collection(db,'users',uid,'docs'))).docs.map(d=>d.id); }
   catch(e){ failed++; console.error('[sakura] delete account: could not list documents',e); }
   for(const docId of docIds)for(const sub of DOC_SUBCOLLECTIONS)await clear(['users',uid,'docs',docId,sub]);
-  for(const sub of ['docs','templates','meta','deletedDocs'])await clear(['users',uid,sub]);
+  for(const sub of ['docs','templates','meta','deletedDocs','pictures'])await clear(['users',uid,sub]);
   await clear(['notifications',uid,'items']);
   await clear(['copies',uid,'items']);
   // The lookup entry that let others send this account a copy.
@@ -18245,6 +18531,11 @@ async function docCopySnapshot(docId){
     diagrams.push({...meta,xml});
   }
   const {attachments:_a,sharedWith:_s,sharedWithUids:_su,lastEditedByUid:_u,lastEditedByDisplayName:_n,lastEditedByEmail:_e,...rest}=d;
+  // The other account can't read this one's stored pictures: they go inside the copy.
+  if(Array.isArray(rest.nodes)){
+    const found=new Map(); for(const k of pictureRefKeys(rest.nodes))found.set(k,await readPicture(k));
+    rest.nodes=mapDocPictures(rest.nodes,src=>{ const k=pictureRefKey(src); return k&&found.get(k)?found.get(k):src; });
+  }
   return {...rest,diagrams};
 }
 async function sendDocCopy(docId,docTitle,profile){
@@ -19821,7 +20112,11 @@ async function mergeDocCopies(id,mine,theirs){
   try{
     const base=await getDocBase(id);
     if(!base||!mine||!theirs||base.rev!==getDocBaseRev(id))return null;
-    const r=mergeDocs(base.doc,mine,theirs);
+    // Pictures compared by key: each side's big pictures stored here first and referred to, so a
+    // picture on one side and its reference on the other aren't an edit (see pictureRefs).
+    const withRefs=async d=>d&&Array.isArray(d.nodes)?{...d,nodes:await picturesKeptOnDevice(d.nodes)}:d;
+    mine=await withRefs(mine); theirs=await withRefs(theirs);
+    const r=mergeDocs(await withRefs(base.doc),mine,theirs);
     const doc={...theirs,...r.doc};
     // Diagrams: the side that changed them, the account's when both did.
     const dB=stableJson(base.doc.diagrams||[]), dM=stableJson(diagramsForMerge(mine.diagrams)), dT=stableJson(diagramsForMerge(theirs.diagrams));
@@ -20031,6 +20326,8 @@ async function pushDocToCloud(mod,db,docId){
     // dataUrls) from before the Files feature was removed — dropped here rather than pushed,
     // since there's no longer any subcollection or UI on the other end to read it back from.
     const {attachments:_droppedAttachments,...dataWithoutAttachments}=data;
+    // Big pictures go to the account on their own first; the document keeps references (pictureRefs).
+    if(Array.isArray(dataWithoutAttachments.nodes))dataWithoutAttachments.nodes=await picturesForAccount(mod,db,ownerUid,dataWithoutAttachments.nodes);
     const dataToSend={...dataWithoutAttachments,diagrams,lastDevice:thisDeviceName()};
     // One transaction: the write happens only if the cloud is still at the rev this copy is based
     // on (decideDocPush). {merge:true}: fields this device doesn't keep locally (such as an old
@@ -25266,7 +25563,7 @@ function updateRowSelectionPill(){
   pill.querySelector('.rsp-hint').innerHTML='<kbd>'+mod+'+C</kbd>copy · <kbd>Del</kbd>delete · <kbd>Tab</kbd>indent';
   pill.classList.add('show');
 }
-function render(){const _keptInlineSel=_inlineFieldSelection(); if(_apiEd)apiEditorFinish({cancelIfInvalid:true,focusBack:false}); ensureQaMigratedToDiscussion(); ensureSelection(); pruneCollapsedIds(); revealThreadDrafts(); pruneInlineExpandIds(); pruneFocus(); updateRowSelectionPill(); if(typeof updateRowsFmtBar==='function')updateRowsFmtBar();
+function render(){hydrateOpenDocPictures(); const _keptInlineSel=_inlineFieldSelection(); if(_apiEd)apiEditorFinish({cancelIfInvalid:true,focusBack:false}); ensureQaMigratedToDiscussion(); ensureSelection(); pruneCollapsedIds(); revealThreadDrafts(); pruneInlineExpandIds(); pruneFocus(); updateRowSelectionPill(); if(typeof updateRowsFmtBar==='function')updateRowsFmtBar();
   // Runs over EVERY node, not just the ones the per-row loop below actually builds DOM for --
   // a node inside a collapsed branch never reaches that loop at all, and renderPreviewBody() reads
   // node.tables directly rather than re-deriving it from node.note, so a table living inside a
@@ -34982,7 +35279,7 @@ function renderPreviewBody(){
           if(!im||!im.src)return;
           const fig=document.createElement('figure'); fig.className='pv-diagram-figure pv-node-image-figure'; fig.dataset.imageId=im.id||'';
           if(im.width)fig.style.width=im.width+'%'; else fig.classList.add('pv-node-image-auto');
-          const img=document.createElement('img'); img.className='pv-diagram-img pv-node-image'; img.src=im.src; img.alt=im.caption||'';
+          const img=document.createElement('img'); img.className='pv-diagram-img pv-node-image'; img.src=pictureDisplaySrc(im.src); img.alt=im.caption||'';
           if(Array.isArray(im.annotations)&&im.annotations.length){
             // Marked-up picture: overlay its marks (relative coordinates) exactly over the image.
             const box=document.createElement('div'); box.className='pv-node-image-box';
