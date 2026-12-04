@@ -177,3 +177,69 @@ test('a picture kept inside one copy and referred to in the other merges as the 
   expect(r.changed).toBe(false);
   expect(r.src).toBe(await page.evaluate((k) => (window as any).eval(`pictureRefSrc('${k}')`), key));
 });
+
+// Documents saved before pictures were stored apart keep them inside until their next save; a while
+// after start-up their pictures move out too, without touching anything else.
+const storedInlineDoc = (page: Page, id: string) => page.evaluate((id) => {
+  const w = window as any;
+  const doc = { nodes: [{ id: 1, depth: 0, text: 'Old', images: [{ id: 'a', src: w.__big, caption: 'Kept' }] }], nextId: 2, title: 'Old doc' };
+  localStorage.setItem('sakura_doc_v1_' + id, JSON.stringify(doc));
+  const idx = JSON.parse(localStorage.getItem('sakura_docs_index_v1') || '[]'); idx.push({ id, title: 'Old doc', updatedAt: 1 });
+  localStorage.setItem('sakura_docs_index_v1', JSON.stringify(idx));
+}, id);
+
+test('an older document not open here has its pictures moved out, its content unchanged', async ({ page }) => {
+  await storedInlineDoc(page, 'old1');
+  const before = await stored(page, 'old1');
+  const moved = await page.evaluate(() => (window as any).eval(`movePicturesOutOfStoredDocs(id=>id===currentDocId)`));
+  expect(moved).toBe(1);
+  const after = await stored(page, 'old1');
+  expect(after.length).toBeLessThan(before.length / 5);
+  expect(after).toContain('data-sakura-pic');
+  expect(after).toContain('"caption":"Kept"');
+  const same = await page.evaluate(({ a, b }) => (window as any).eval(`docSyncSignature(JSON.parse(${JSON.stringify(a)}))===docSyncSignature(JSON.parse(${JSON.stringify(b)}))`), { a: before, b: after });
+  expect(same).toBe(true);
+});
+
+test('a document written while its pictures were being stored is left as it was written', async ({ page }) => {
+  await storedInlineDoc(page, 'old2');
+  const newer = await page.evaluate(() => {
+    const w = window as any;
+    const p = w.eval(`movePicturesOutOfStoredDocs(id=>id===currentDocId)`);
+    // Another tab or a sync writes the document while the move waits on IndexedDB.
+    const doc = { nodes: [{ id: 1, depth: 0, text: 'Edited elsewhere', images: [{ id: 'a', src: w.__big, caption: 'Kept' }] }], nextId: 2, title: 'Old doc' };
+    const raw = JSON.stringify(doc); localStorage.setItem('sakura_doc_v1_old2', raw);
+    return p.then(() => raw);
+  });
+  expect(await stored(page, 'old2')).toBe(newer);
+});
+
+test('another tab rewriting the open document with the same content raises no warning; a real change still does', async ({ page }) => {
+  const id = await docWithPicture(page);
+  await expect.poll(async () => (await stored(page, id)).includes('data-sakura-pic')).toBe(true);
+  const fire = (newText: string) => page.evaluate(({ id, newText }) => {
+    const key = 'sakura_doc_v1_' + id; const oldValue = localStorage.getItem(key)!;
+    const d = JSON.parse(oldValue); d.selectedId = 1; d.nodes[0].text = newText;
+    // Same content, kept the other way: the picture inside instead of its reference.
+    d.nodes[0].images[0].src = (window as any).__big;
+    window.dispatchEvent(new StorageEvent('storage', { key, oldValue, newValue: JSON.stringify(d) }));
+  }, { id, newText });
+  await fire('Shot');
+  await page.waitForTimeout(200);
+  await expect(page.locator('#cross-tab-banner-text')).not.toBeVisible();
+  expect(await page.evaluate(() => (window as any).eval('_foreignDocVersionPending'))).toBeNull();
+  await fire('Shot, edited in the other tab');
+  await expect(page.locator('#cross-tab-banner-text')).toBeVisible();
+});
+
+test('a nearly full device store warns once, offering a backup when the documents are only here', async ({ page }) => {
+  await page.evaluate(() => (window as any).eval(`localStorageChars=()=>4500000; movePicturesOutOfStoredDocs=async()=>0;`));
+  await page.evaluate(() => (window as any).eval(`checkDeviceStorageRoom(true)`));
+  const toast = page.locator('#toast');
+  await expect(toast).toContainText('almost out of room');
+  await expect(toast).toContainText('Back up');
+  // Not again the same day.
+  await page.evaluate(() => { document.getElementById('toast')!.textContent = ''; return (window as any).eval(`checkDeviceStorageRoom(true)`); });
+  await page.waitForTimeout(300);
+  await expect(toast).not.toContainText('almost out of room');
+});

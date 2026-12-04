@@ -4552,9 +4552,9 @@ html.calm-layout #sb-auto-rewrite-chip.is-quiet:hover,html.calm-layout #sb-auto-
           <div class="help-section" data-cat="writing">
 <h4>Checkboxes, links and tags</h4>
 <ul>
-<li>Checkbox: the Insert list or right-click; a parent shows how many of its children are done, and checks itself when all are</li>
+<li>Checkbox: the Insert list or right-click (on a phone, the checkbox on the keyboard bar, or press and hold the row); a parent shows how many of its children are done, and checks itself when all are</li>
 <li>Type <span class="help-kbd">@</span> to link another row by name. The link follows a rename; if the row is deleted, the link becomes plain words</li>
-<li>Tags: right-click a row → Tags. Click a #tag on a row to show only rows with that tag</li>
+<li>Tags: right-click a row → Tags (on a computer). Click or tap a #tag on a row to show only rows with that tag</li>
 <li>Numbered list: right-click a row → More → Row › Numbered list (on a phone, long-press the row). The rows right under it show 1, 2, 3; move one and the numbers follow</li>
 </ul>
 </div>
@@ -14777,23 +14777,58 @@ async function picturesForAccount(mod,db,ownerUid,rows){
     return _picInAccount.has(key)?pictureRefSrc(key):src;
   });
 }
-// Storage full: every stored document's big pictures move out to IndexedDB, once a session, then the
-// open document is saved again. Other documents are rewritten with references only for pictures
-// confirmed stored.
-let _picFreeingSpace=false;
-async function freeDeviceSpaceFromPictures(){
-  if(_picFreeingSpace)return; _picFreeingSpace=true;
+// Big pictures of stored documents moved out to IndexedDB (documents saved before pictures were
+// stored apart keep them inside until their next save). A document written by anything else while its
+// pictures were being stored is left as it is, for its next save. `skip(id)`: documents not to touch.
+async function movePicturesOutOfStoredDocs(skip){
   let moved=0;
   for(const entry of loadDocsIndex()){
-    const id=entry&&entry.id; if(!id||id===currentDocId)continue;
-    let d; try{ const raw=localStorage.getItem(docKey(id)); if(!raw)continue; d=JSON.parse(raw); }catch(e){ continue; }
+    const id=entry&&entry.id; if(!id||skip(id))continue;
+    let raw,d; try{ raw=localStorage.getItem(docKey(id)); if(!raw||raw.indexOf('"src":"data:')<0)continue; d=JSON.parse(raw); }catch(e){ continue; }
     if(!Array.isArray(d.nodes))continue;
     const slim=await picturesKeptOnDevice(d.nodes);
     if(slim===d.nodes)continue;
+    if(localStorage.getItem(docKey(id))!==raw)continue; // changed meanwhile
     try{ localStorage.setItem(docKey(id),JSON.stringify({...d,nodes:slim})); moved++; }catch(e){}
   }
+  return moved;
+}
+// Storage full: every other stored document's pictures move out, once a session, then the open
+// document is saved again.
+let _picFreeingSpace=false;
+async function freeDeviceSpaceFromPictures(){
+  if(_picFreeingSpace)return; _picFreeingSpace=true;
+  const moved=await movePicturesOutOfStoredDocs(id=>id===currentDocId);
   if(moved)console.info('[sakura] storage full: pictures of',moved,'document(s) moved out of the document store');
   scheduleAutoSave(true);
+}
+// Once a session, a while after start-up, the same for documents not open here: devices that were
+// already nearly full get the room back without each document having to be edited first.
+setTimeout(()=>{
+  if(suppressSaveToStorageOnUnload||_picFreeingSpace)return;
+  movePicturesOutOfStoredDocs(id=>id===currentDocId||!!findOpenTab(id))
+    .then(n=>{ if(n)console.info('[sakura] pictures of',n,'document(s) moved out of the document store'); checkDeviceStorageRoom(true); })
+    .catch(()=>{});
+},20000);
+// About how much of the browser's document store (localStorage, ~5 million characters for the whole
+// site) is used. Near full: pictures move out first; still near full, one message a day, before a save
+// fails rather than after.
+const DEVICE_STORE_CHARS=5000000, DEVICE_STORE_WARN_AT=0.8, DEVICE_STORE_WARNED_KEY='sakura_storage_warned_at';
+let _storageRoomCheckedAt=0;
+function localStorageChars(){ let n=0; try{ for(let i=0;i<localStorage.length;i++){ const k=localStorage.key(i)||''; n+=k.length+(localStorage.getItem(k)||'').length; } }catch(e){} return n; }
+async function checkDeviceStorageRoom(now){
+  try{
+    if(!now&&Date.now()-_storageRoomCheckedAt<5*60*1000)return;
+    _storageRoomCheckedAt=Date.now();
+    if(localStorageChars()<DEVICE_STORE_CHARS*DEVICE_STORE_WARN_AT)return;
+    await movePicturesOutOfStoredDocs(id=>id===currentDocId);
+    if(localStorageChars()<DEVICE_STORE_CHARS*DEVICE_STORE_WARN_AT)return;
+    const last=Number(localStorage.getItem(DEVICE_STORE_WARNED_KEY))||0;
+    if(Date.now()-last<24*60*60*1000)return;
+    try{ localStorage.setItem(DEVICE_STORE_WARNED_KEY,String(Date.now())); }catch(e){}
+    if(currentUser)showToast('This device is almost out of room for Sakura. Your documents are safe in your account; emptying Trash frees space here.','',false,9000);
+    else{ showActionToast('This device is almost out of room for Sakura, and your documents are only here. Download a backup now; emptying Trash frees space.','Back up',()=>exportAllData(),12000); _actionToastUndo=null; }
+  }catch(e){}
 }
 // What of a stored document is its content for syncing: everything but where the selection and
 // caret are (diagram blobs live elsewhere and are compared by their metadata here).
@@ -15006,6 +15041,7 @@ function saveToStorage(){
     lastSavedAt=Date.now();
     updateSavedIndicator();
     maybePromptGuestSignIn(payload.nodes);
+    checkDeviceStorageRoom(false);
   }catch(e){ }
 }
 function loadDocFromStorage(id){
@@ -33754,6 +33790,9 @@ window.addEventListener('storage', e=>{
   const openTab=openTabs.find(t=>docKey(t.docId)===e.key);
   if(openTab){
     if(openTab.docId===currentDocId){
+      // Rewritten with the same content (pictures moved out of it, or only where the other tab's
+      // selection is): nothing to warn about, and nothing to keep as a version.
+      try{ if(e.oldValue&&e.newValue&&docSyncSignature(JSON.parse(e.oldValue))===docSyncSignature(JSON.parse(e.newValue)))return; }catch(err){}
       // The document on screen right now just changed underneath us. Warn rather than
       // silently reload — the person may have unsaved edits here worth keeping instead.
       _foreignDocVersionPending=currentDocId; // the next save here keeps the other copy as a version first
