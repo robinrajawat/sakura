@@ -14826,8 +14826,8 @@ async function checkDeviceStorageRoom(now){
     const last=Number(localStorage.getItem(DEVICE_STORE_WARNED_KEY))||0;
     if(Date.now()-last<24*60*60*1000)return;
     try{ localStorage.setItem(DEVICE_STORE_WARNED_KEY,String(Date.now())); }catch(e){}
-    if(currentUser)showToast('This device is almost out of room for Sakura. Your documents are safe in your account; emptying Trash frees space here.','',false,9000);
-    else{ showActionToast('This device is almost out of room for Sakura, and your documents are only here. Download a backup now; emptying Trash frees space.','Back up',()=>exportAllData(),12000); _actionToastUndo=null; }
+    if(currentUser)showToast('This device is almost out of room. Your documents are safe in your account; emptying Trash frees space.','',false,9000);
+    else{ showActionToast('This device is almost out of room, and your documents are only here.','Back up',()=>exportAllData(),12000); _actionToastUndo=null; }
   }catch(e){}
 }
 // What of a stored document is its content for syncing: everything but where the selection and
