@@ -16,6 +16,7 @@
  *
  * Pure. Wired into index.html via scripts/generate-index-blocks.mjs's `versionSummary` block.
  */
+import { isStorablePicture, pictureKey, pictureRefKey } from './pictureRefs';
 
 export type VersionRow = { id?: unknown; text?: unknown; note?: unknown; tables?: unknown; images?: unknown; isCheckbox?: unknown; checked?: unknown; depth?: unknown; [k: string]: unknown };
 export type VersionDiagram = { id?: unknown; title?: unknown; xml?: unknown; anchorNodeId?: unknown; note?: unknown };
@@ -42,10 +43,21 @@ function setStyles(st: unknown): unknown[] {
   const o = st && typeof st === 'object' ? (st as Record<string, unknown>) : {};
   return STYLE_KEYS.map((k) => (o[k] ? [k, o[k]] : null)).filter(Boolean);
 }
+/** Pictures by key: a picture kept inside one copy and referred to in the other is the same picture. */
+function imagesByKey(images: unknown): unknown {
+  if (!Array.isArray(images)) return images ?? [];
+  return images.map((im) => {
+    if (!im || typeof im !== 'object') return im;
+    const src = (im as { src?: unknown }).src;
+    let key: string | null = null;
+    try { key = isStorablePicture(src) ? pictureKey(src) : pictureRefKey(src); } catch { key = null; } // never fails a comparison
+    return key ? { ...(im as object), src: key } : im;
+  });
+}
 /** A row's content, for telling whether it was edited. Position is compared separately. */
 export function versionRowContentKey(r: VersionRow): string {
   return JSON.stringify([
-    r.text ?? '', r.note ?? '', r.tables ?? [], r.images ?? [], !!r.isCheckbox, !!r.checked,
+    r.text ?? '', r.note ?? '', r.tables ?? [], imagesByKey(r.images), !!r.isCheckbox, !!r.checked,
     Array.isArray(r.marks) && r.marks.length ? r.marks : [], setStyles(r.styles),
     Array.isArray(r.tags) ? r.tags : [], r.marker || ''
   ]);
