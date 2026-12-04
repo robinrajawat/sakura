@@ -12033,7 +12033,7 @@ function canvasPngBlob(c){
   return new Blob([bytes],{type:'image/png'});
 }
 async function nodeImagePngBlob(img){
-  const pic=new Image(); pic.src=pictureDisplaySrc(img.src); await pic.decode();
+  const pic=new Image(); pic.src=await pictureSrcForUse(img.src); await pic.decode();
   const w=pic.naturalWidth, h=pic.naturalHeight;
   const c=document.createElement('canvas'); c.width=w; c.height=h;
   const ctx=c.getContext('2d'); ctx.drawImage(pic,0,0);
@@ -12052,10 +12052,10 @@ async function downloadNodeImage(nodeId,imageId,original){
   const ref=_nodeImageRef(nodeId,imageId); if(!ref)return;
   const base=nodeImageFileBase(ref); const marked=(ref.img.annotations||[]).length>0;
   try{
-    const shownSrc=pictureDisplaySrc(ref.img.src);
+    const shownSrc=await pictureSrcForUse(ref.img.src);
     if((original||!marked)&&/^data:/i.test(shownSrc)){ const b=dataUrlToBlob(shownSrc); downloadFileBlob(base+'.'+(_IMAGE_EXT[b.type]||'png'),b); return; }
     downloadFileBlob(base+'.png',await nodeImagePngBlob(original?{src:shownSrc}:ref.img));
-  }catch(err){ showToast('Could not download this picture'); }
+  }catch(err){ showToast(err&&err.pictureMissing?PICTURE_MISSING_WORDS:'Could not download this picture'); }
 }
 // `feedback`: the button or thumbnail that shows "Copied" (owner, 2026-10-23: the toast sits
 // behind the preview, so Copy felt unresponsive there).
@@ -12066,7 +12066,7 @@ async function copyNodeImage(nodeId,imageId,feedback){
     // The promise is handed over as it is, so Safari still counts the click as the reason to copy.
     await navigator.clipboard.write([new ClipboardItem({'image/png':nodeImagePngBlob(ref.img)})]);
     showCopiedOn(feedback);
-  }catch(err){ showToast('Could not copy the picture — try Download'); }
+  }catch(err){ showToast(err&&err.pictureMissing?PICTURE_MISSING_WORDS:'Could not copy the picture — try Download'); }
 }
 // "Copied" right where the copy was asked for: a header button turns into a check, a thumbnail
 // shows a small badge, for a moment. With nothing to show it on, the usual toast.
@@ -12164,7 +12164,7 @@ function buildNodeImageStrip(node){
     const thumb=document.createElement('button'); thumb.type='button'; thumb.className='node-image-thumb'; thumb.dataset.imageId=img.id; thumb.dataset.index=String(i);
     thumb.dataset.tip=(img.caption?img.caption+' — ':'')+'click to enlarge';
     thumb.setAttribute('aria-label',img.caption?('Image: '+img.caption):('Image '+(i+1)+' of '+node.images.length));
-    const pic=document.createElement('img'); pic.src=pictureDisplaySrc(img.src); pic.alt=img.caption||''; pic.loading='lazy'; pic.draggable=false;
+    const pic=document.createElement('img'); showPictureIn(pic,img.src); pic.alt=img.caption||''; pic.loading='lazy'; pic.draggable=false;
     thumb.appendChild(pic);
     if(Array.isArray(img.annotations)&&img.annotations.length){
       const marks=document.createElementNS('http://www.w3.org/2000/svg','svg');
@@ -12634,7 +12634,7 @@ function refreshNodeImageViewer(){
   const ref=_nodeImageRef(_nivState.nodeId,_nivState.imageId);
   if(!ref){ closeNodeImageViewer(); return; }
   const img=ref.img;
-  const pic=ov.querySelector('.niv-img'); const shown=pictureDisplaySrc(img.src); if(pic.getAttribute('src')!==shown)pic.src=shown; pic.alt=img.caption||'';
+  const pic=ov.querySelector('.niv-img'); const shown=pictureDisplaySrc(img.src); if(pic.getAttribute('src')!==shown)showPictureIn(pic,img.src); pic.alt=img.caption||'';
   // The level (e.g. 42% for a big picture fitted in) is known once the picture has loaded.
   if(!pic.complete)pic.addEventListener('load',()=>_nivZoomApply(false),{once:true}); else requestAnimationFrame(()=>_nivZoomApply(false));
   const fig=ov.querySelector('.niv-figure');
@@ -14675,33 +14675,81 @@ async function picturesKeptOnDevice(rows){
 }
 // What to show for a picture: the picture itself when it's been read, else what's stored (the grey
 // "Picture" box for a reference, while it's read).
-function pictureDisplaySrc(src){ try{ const k=pictureRefKey(src); return k&&_picCache.has(k)?_picCache.get(k):src; }catch(e){ return src; } }
+// What to show for a picture: the picture itself when it's been read. For one that hasn't (yet), a
+// box that reads on light and dark pages and says whether it's loading or missing. The reference
+// stored in the document is never changed for this: it's a storage format older apps rely on.
+const _picBox={};
+function pictureBoxSrc(missing){
+  const k=missing?'m':'l';
+  if(!_picBox[k]){
+    const words=missing?'Not here yet':'Loading…';
+    _picBox[k]='data:image/svg+xml;charset=utf-8,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="160" height="90" viewBox="0 0 160 90"><rect width="160" height="90" rx="4" fill="#8a8780" fill-opacity="0.16"/><g fill="none" stroke="#8a8780" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="68" y="18" width="24" height="19" rx="2"/><circle cx="74.5" cy="24" r="2"/><path d="M90 33l-6-6-12 10"/></g><text x="80" y="62" text-anchor="middle" font-family="system-ui,sans-serif" font-size="14" fill="#8a8780">'+words+'</text></svg>');
+  }
+  return _picBox[k];
+}
+function pictureDisplaySrc(src){
+  try{
+    const k=pictureRefKey(src); if(!k)return src;
+    if(_picCache.has(k))return _picCache.get(k);
+    return pictureBoxSrc(_picMissingAt.has(k));
+  }catch(e){ return src; }
+}
+// The picture itself, for copying or downloading: read first if it's still a reference. Throws (with
+// pictureMissing) when it isn't on this device or in the account, rather than handing over the box.
+const PICTURE_MISSING_WORDS='This picture hasn\u2019t reached this device yet';
+async function pictureSrcForUse(src){
+  let k=null; try{ k=pictureRefKey(src); }catch(e){}
+  if(!k)return src;
+  const v=await readPicture(k);
+  if(!v){ const e=new Error('picture missing'); e.pictureMissing=true; throw e; }
+  return v;
+}
+// Shows a picture in an <img>. One still being read is marked with its key, so it's swapped in place
+// when it arrives (no redraw: the row being typed in is left alone).
+function showPictureIn(img,src){
+  img.src=pictureDisplaySrc(src);
+  let k=null; try{ k=pictureRefKey(src); }catch(e){}
+  if(k&&!_picCache.has(k)){
+    img.dataset.picKey=k;
+    const tip=_picMissingAt.has(k)?(currentUser?'This picture hasn’t reached your account yet. It appears once the device that added it is online.':'Sign in to load this picture from your account.'):'';
+    if(tip)img.dataset.tip=tip; else delete img.dataset.tip;
+  } else { delete img.dataset.picKey; if(k)delete img.dataset.tip; }
+}
 // The open document's references replaced by their pictures, in memory only (what's saved is the
-// same either way). Those not in memory are read, then the document is drawn again. Called by render().
-let _picHydrating=false;
+// same either way). Those not in memory are read; each one is put in place as it arrives. Called by render().
 function hydrateOpenDocPictures(){ try{ hydrateOpenDocPicturesNow(); }catch(e){} }
 function hydrateOpenDocPicturesNow(){
   if(!Array.isArray(nodes))return;
-  let missing=null;
   for(const n of nodes){
     if(!n||!Array.isArray(n.images))continue;
     for(const im of n.images){
       const k=im?pictureRefKey(im.src):null; if(!k)continue;
       if(_picCache.has(k)){ im.src=_picCache.get(k); continue; }
       const at=_picMissingAt.get(k); if(at&&Date.now()-at<60000)continue; // looked for a minute ago
-      (missing||(missing=new Set())).add(k);
+      fetchPictureIntoPage(k);
     }
   }
-  if(!missing||_picHydrating)return;
-  _picHydrating=true;
-  Promise.all([...missing].map(k=>readPicture(k).then(v=>{ if(!v)_picMissingAt.set(k,Date.now()); return v; }))).then(found=>{
-    _picHydrating=false;
-    if(!found.some(Boolean))return;
-    render();
-    const ov=el('preview-overlay');
-    if(ov&&ov.getClientRects().length&&!document.body.classList.contains('printing-preview'))renderPreviewBody();
-  }).catch(()=>{ _picHydrating=false; });
 }
+const _picFetching=new Set();
+function fetchPictureIntoPage(key){
+  if(_picFetching.has(key))return;
+  _picFetching.add(key);
+  readPicture(key).then(v=>{
+    _picFetching.delete(key);
+    if(v){ _picMissingAt.delete(key); putPictureInPage(key,v); }
+    else{ _picMissingAt.set(key,Date.now()); markPictureMissingInPage(key); }
+  }).catch(()=>{ _picFetching.delete(key); });
+}
+function putPictureInPage(key,src){
+  const ref=pictureRefSrc(key);
+  if(Array.isArray(nodes))for(const n of nodes)if(n&&Array.isArray(n.images))for(const im of n.images)if(im&&im.src===ref)im.src=src;
+  document.querySelectorAll('img[data-pic-key="'+key+'"]').forEach(img=>{ img.src=src; delete img.dataset.tip; delete img.dataset.picKey; });
+}
+function markPictureMissingInPage(key){
+  document.querySelectorAll('img[data-pic-key="'+key+'"]').forEach(img=>showPictureIn(img,pictureRefSrc(key)));
+}
+// Back online: pictures that weren't found are looked for again.
+window.addEventListener('online',()=>{ try{ _picMissingAt.clear(); hydrateOpenDocPictures(); }catch(e){} });
 // The rows as sent to the account: each big picture goes to users/{uid}/pictures first and the row
 // keeps its reference. A picture this device can't read (a reference to one never stored here) is
 // left as its reference, and the account is asked whether it has it. One that can't be stored stays
@@ -35279,7 +35327,7 @@ function renderPreviewBody(){
           if(!im||!im.src)return;
           const fig=document.createElement('figure'); fig.className='pv-diagram-figure pv-node-image-figure'; fig.dataset.imageId=im.id||'';
           if(im.width)fig.style.width=im.width+'%'; else fig.classList.add('pv-node-image-auto');
-          const img=document.createElement('img'); img.className='pv-diagram-img pv-node-image'; img.src=pictureDisplaySrc(im.src); img.alt=im.caption||'';
+          const img=document.createElement('img'); img.className='pv-diagram-img pv-node-image'; showPictureIn(img,im.src); img.alt=im.caption||'';
           if(Array.isArray(im.annotations)&&im.annotations.length){
             // Marked-up picture: overlay its marks (relative coordinates) exactly over the image.
             const box=document.createElement('div'); box.className='pv-node-image-box';
