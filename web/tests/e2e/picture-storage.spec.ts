@@ -69,17 +69,22 @@ test('re-saving after the picture moved out is not a change: nothing is sent', a
   expect(sent).toBe(0);
 });
 
-test('a reference to a picture that is nowhere shows a grey box, and saving keeps the reference and the caption', async ({ page }) => {
+test('a reference to a picture that is nowhere says so, and saving keeps the reference and the caption', async ({ page }) => {
   const ref = await page.evaluate(() => (window as any).eval(`pictureRefSrc('p0123456789abcdef-zz')`) as string);
   const id = await page.evaluate((ref) => {
     const w = window as any; w.__ref = ref;
     w.eval(`createDoc(); nodes=[normalizeNode({id:1,depth:0,text:'Lost',images:[{id:'a',src:window.__ref,caption:'Keep me'}]})]; nextId=2; dirty=true; saveToStorage(); render();`);
     return w.eval('currentDocId') as string;
   }, ref);
-  await expect(page.locator('.node-image-strip img').first()).toHaveAttribute('src', ref);
+  const shown = page.locator('.node-image-strip img').first();
+  await expect.poll(async () => decodeURIComponent((await shown.getAttribute('src')) || '')).toContain('Not here yet');
+  await expect(shown).toHaveAttribute('data-tip', /Sign in to load this picture/);
   await page.evaluate(() => (window as any).eval(`nodes[0].text='Lost, edited'; dirty=true; saveToStorage();`));
   const rec = JSON.parse(await stored(page, id));
   expect(rec.nodes[0].images).toEqual([expect.objectContaining({ src: ref, caption: 'Keep me' })]);
+  // Download and Copy say the picture isn't here, rather than handing over the box.
+  await page.evaluate(() => (window as any).eval(`downloadNodeImage(1,'a',false)`));
+  await expect(page.locator('.toast, #toast, [class*="toast"]').filter({ hasText: 'hasn’t reached this device yet' }).first()).toBeVisible();
 });
 
 // The account, with the in-memory Firestore stand-in other sync tests use.
@@ -129,8 +134,12 @@ test('another device reads the picture from the account and keeps it', async ({ 
   await page.evaluate((key) => {
     const w = window as any;
     w.eval(`createDoc(); nodes=[normalizeNode({id:1,depth:0,text:'From the phone',images:[{id:'a',src:pictureRefSrc('${key}'),caption:'Cap'}]})]; nextId=2; render();`);
+    // Count redraws from here: the picture arriving is put in place without one.
+    w.__renders = 0; const orig = w.render; w.render = (...a: unknown[]) => { w.__renders++; return orig(...a); };
   }, key);
   await expect.poll(() => page.locator('.node-image-strip img').first().getAttribute('src')).toBe(big);
+  expect(await page.evaluate(() => (window as any).__renders)).toBe(0);
+  expect(await page.evaluate(() => (window as any).eval('nodes[0].images[0].src'))).toBe(big);
   await expect.poll(() => page.evaluate((k) => (window as any).eval(`idbGet('pic:${k}')`), key)).toBe(big);
 });
 
