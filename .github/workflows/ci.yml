@@ -60,6 +60,7 @@ jobs:
     # Pinned: ubuntu-latest moved to 26.04, which Playwright 1.56 can't install Chromium on.
     # Move back to ubuntu-latest when Playwright is upgraded to a release that supports it.
     runs-on: ubuntu-24.04
+    timeout-minutes: 20 # about 3 minutes normally; see web-e2e
     steps:
       - uses: actions/checkout@v4
 
@@ -95,6 +96,9 @@ jobs:
     needs: changes
     if: needs.changes.outputs.docs_only != 'true'
     runs-on: ubuntu-24.04 # pinned, see web-checks
+    # A shard takes about 4 minutes. On 2026-12-04 one hung in the browser download for 36 minutes,
+    # and with no limit it would have held the PR until GitHub's 6-hour cut-off.
+    timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
@@ -118,8 +122,15 @@ jobs:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
 
+      # Each try is cut off after 4 minutes and tried up to 3 times, so a stalled download fails or
+      # recovers in minutes instead of hanging the shard.
       - name: Install Playwright browsers
-        run: npx playwright install --with-deps chromium webkit
+        run: |
+          for i in 1 2 3; do
+            timeout 240 npx playwright install --with-deps chromium webkit && exit 0
+            echo "Browser install try $i failed or stalled"
+          done
+          exit 1
 
       - name: Build (some tests check the built output)
         run: npm run build -w sakura-web

@@ -40,9 +40,13 @@ test('Done hides the toolbar even when no row is being edited any more', async (
   const bar = page.locator('#phone-edit-bar');
   await page.locator('.node-row', { hasText: 'Second' }).first().locator('.node-label').tap();
   await expect(bar).toBeVisible();
-  // Force the stale state the owner saw: the bar up, nothing being edited.
-  await page.evaluate(() => (window as any).eval('editingId = null; document.getElementById("phone-edit-bar").hidden = false;'));
-  await bar.locator('[data-act="done"]').tap();
+  // Force the stale state the owner saw: the bar up, nothing being edited. Any redraw of the
+  // editor (a save finishing after the tap above) rightly puts the bar away again before the tap
+  // lands, which timed out on CI (WebKit, 2026-12-04): set it up again until Done is tapped.
+  await expect(async () => {
+    await page.evaluate(() => (window as any).eval('editingId = null; document.getElementById("phone-edit-bar").hidden = false;'));
+    await bar.locator('[data-act="done"]').tap({ timeout: 1000 });
+  }).toPass({ timeout: 10000 });
   await expect(bar).toBeHidden();
 });
 
