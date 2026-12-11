@@ -6102,6 +6102,19 @@ function updateVaultStatusUI(){
   el('vault-lock-btn')?.style.setProperty('display',(active&&unlocked)?'':'none');
   el('vault-disable-btn')?.style.setProperty('display',(active&&unlocked)?'':'none');
   updateVaultChip();
+  applySecureStorageVisibility();
+}
+// Secure storage only encrypts your own (BYOK) keys, so on Sakura Hosted AI, or with AI switched
+// off, it's noise — hidden there unless it's already set up: saved BYOK keys can still serve as
+// fallbacks on Hosted, and Lock now / Turn off must stay reachable. Uses featureHidden, which
+// filterSettingsPanel skips, so a settings search doesn't surface it either.
+function applySecureStorageVisibility(){
+  const sec=el('settings-section-ai-secure-storage'); if(!sec)return;
+  const show=(featureAiEnabled&&aiProvider!==AI_HOSTED_PROVIDER_ID)||vaultActive();
+  const wasHidden=sec.dataset.featureHidden==='1';
+  sec.dataset.featureHidden=show?'':'1';
+  if(!show){ sec.style.display='none'; return; }
+  if(wasHidden)filterSettingsPanel(el('settings-search')?.value||'');
 }
 // Status bar quick-access for unlocking — added because Settings → Secure Storage was the
 // only path in, and unlocking is a once-per-session chore worth surfacing somewhere one
@@ -17560,6 +17573,7 @@ function applyFeatureVisibility(){
   });
   filterSettingsByFeatures();
   filterHelpByFeatures();
+  applySecureStorageVisibility();
   // The auto-rewrite status-bar chip isn't gated by a feature-off-* CSS rule (it's a
   // JS-controlled display:none, like the other status-bar items) — it needs an explicit
   // refresh here so switching "AI Capabilities" off hides it immediately, not just after
@@ -31390,6 +31404,7 @@ function applyAiProviderModeUI(){
   // while already locked updates the tip immediately instead of waiting for the next
   // lock-state change to happen to re-render it.
   if(typeof updateVaultChip==='function')updateVaultChip();
+  applySecureStorageVisibility();
 }
 // Switching to "Bring your own key" restores whichever BYOK provider was last active — a plain
 // in-session variable, not persisted separately, so it only survives within one page load; a
