@@ -6104,13 +6104,13 @@ function updateVaultStatusUI(){
   updateVaultChip();
   applySecureStorageVisibility();
 }
-// Secure storage only encrypts your own (BYOK) keys, so on Sakura Hosted AI, or with AI switched
-// off, it's noise — hidden there unless it's already set up: saved BYOK keys can still serve as
-// fallbacks on Hosted, and Lock now / Turn off must stay reachable. Uses featureHidden, which
-// filterSettingsPanel skips, so a settings search doesn't surface it either.
+// Secure storage only encrypts your own (BYOK) keys, and Sakura Hosted AI never uses them (no
+// fallback between the two modes), so it shows only with Bring your own key and AI switched on.
+// Saved keys stay encrypted while it's hidden. Uses featureHidden, which filterSettingsPanel
+// skips, so a settings search doesn't surface it either.
 function applySecureStorageVisibility(){
   const sec=el('settings-section-ai-secure-storage'); if(!sec)return;
-  const show=(featureAiEnabled&&aiProvider!==AI_HOSTED_PROVIDER_ID)||vaultActive();
+  const show=featureAiEnabled&&aiProvider!==AI_HOSTED_PROVIDER_ID;
   const wasHidden=sec.dataset.featureHidden==='1';
   sec.dataset.featureHidden=show?'':'1';
   if(!show){ sec.style.display='none'; return; }
@@ -6125,12 +6125,12 @@ function applySecureStorageVisibility(){
 // (see setupVaultPassphrase/unlockVault above), just re-sized to the app's small-icon
 // convention (13x13, stroke-width 2) so it reads consistently at status-bar scale.
 const SB_VAULT_LOCKED_ICON='<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>';
-// Whether unlocking would actually unblock anything right now. requireAiKey()'s hosted branch
-// never touches the vault (checks currentUser instead), so a BYOK key only matters for the
-// active provider or an enabled fallback provider. On Sakura Hosted AI with no fallback keys, the
-// vault holds nothing worth unlocking, so the status-bar chip has nothing useful to nudge toward.
+// Whether unlocking would actually unblock anything right now. Sakura Hosted AI never uses a
+// BYOK key (no fallback between the two modes), so only BYOK mode can need it: a key for the
+// active provider or an enabled fallback provider.
 function vaultUnlockWouldHelp(){
-  if(aiProvider!==AI_HOSTED_PROVIDER_ID&&hasRawAiKeyForProvider(aiProvider))return true;
+  if(aiProvider===AI_HOSTED_PROVIDER_ID)return false;
+  if(hasRawAiKeyForProvider(aiProvider))return true;
   if(aiFallbackEnabled&&aiFallbackOrder.some(entry=>entry.id!==AI_HOSTED_PROVIDER_ID&&entry.enabled&&hasRawAiKeyForProvider(entry.id)))return true;
   return false;
 }
@@ -6142,9 +6142,7 @@ function updateVaultChip(){
   // actionable left to show once you've unlocked; and if nothing vault-gated is even in use
   // (e.g. Sakura Hosted AI with no fallback keys saved), nagging to unlock
   // is just noise.
-  // On Sakura Hosted AI the vault only holds fallback keys, which aren't needed until the hosted
-  // call actually fails — callAiByShapeWithFallback asks to unlock at that point instead.
-  if(!vaultActive()||vaultUnlocked()||!vaultUnlockWouldHelp()||aiProvider===AI_HOSTED_PROVIDER_ID){ chip.style.display='none'; divider.style.display='none'; refreshStatusbarDividers(); return; }
+  if(!vaultActive()||vaultUnlocked()||!vaultUnlockWouldHelp()){ chip.style.display='none'; divider.style.display='none'; refreshStatusbarDividers(); return; }
   chip.style.display=''; divider.style.display=''; chip.style.color='';
   chip.innerHTML=SB_VAULT_LOCKED_ICON+'<span>Locked</span>';
   chip.dataset.tip='Secure Storage is locked — click to unlock and use AI Rewrite';
@@ -6289,8 +6287,10 @@ function updateAiUsageDisplay(){
   }
   if(aiFallbackEnabled)renderFallbackOrderList();
 }
+// Fallback is BYOK only: Sakura Hosted AI never falls back to your own keys, which would send
+// the text straight to another provider instead of through Sakura's server (owner, 2026-12-14).
 function getEffectiveFallbackChain(){
-  if(!aiFallbackEnabled)return[];
+  if(!aiFallbackEnabled||aiProvider===AI_HOSTED_PROVIDER_ID)return[];
   const all=getAllAiProviders();
   const chain=aiFallbackOrder
     .filter(e=>e.enabled&&e.id!==aiProvider)
@@ -30639,9 +30639,8 @@ async function callAiByShapeWithFallback(shape,baseUrl,key,model,systemPrompt,us
     recordAiUsage(providerId,false,err&&err.message);
     if(!isFallbackable)throw err;
     let chain=getEffectiveFallbackChain();
-    // Locked Secure Storage hides saved fallback keys from the chain. On Sakura Hosted AI the
-    // status-bar chip no longer nags about that up front, so ask for the passphrase here, at
-    // the one moment unlocking actually changes the outcome.
+    // Locked Secure Storage hides saved fallback keys from the chain: ask for the passphrase
+    // here, at the one moment unlocking actually changes the outcome.
     if(!chain.length&&vaultActive()&&!vaultUnlocked()&&vaultUnlockWouldHelp()){ await unlockVault(); chain=getEffectiveFallbackChain(); }
     if(!chain.length)throw err;
     const primaryLabel=getAiProviderById(aiProvider).label;

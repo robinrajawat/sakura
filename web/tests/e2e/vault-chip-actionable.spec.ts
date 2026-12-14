@@ -93,8 +93,8 @@ test.describe('The Secure Storage status-bar chip only nags when unlocking would
     await expect(chip).toHaveAttribute('data-tip', 'Secure Storage is locked — click to unlock and use AI Rewrite');
   });
 
-  // Fallback keys only matter once a hosted call fails, so the chip stays out of the way on
-  // Hosted AI and callAiByShapeWithFallback asks for the passphrase at that point instead.
+  // Hosted AI never uses BYOK keys (no fallback between the two modes), so there is nothing
+  // for unlocking to help with.
   test('stays hidden on Hosted AI even when an enabled fallback provider has a saved BYOK key', async ({ page }) => {
     await page.goto('file://' + indexPath);
     await dismissOverlays(page);
