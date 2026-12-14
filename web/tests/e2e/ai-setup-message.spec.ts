@@ -22,7 +22,7 @@ test('Rewrite with no AI key says what to set up and opens AI settings', async (
   await page.locator('.node-row').first().click({ button: 'right' });
   await page.locator('#context-quickbar [data-action="ai-rewrite"]').click();
   await expect(page.locator('#sakura-modal-title')).toHaveText('Set up AI');
-  await expect(page.locator('#sakura-modal-body')).toContainText('Settings › AI Rewrite');
+  await expect(page.locator('#sakura-modal-body')).toContainText('Settings › AI, or switch');
   await expect(page.locator('#sakura-modal-actions button')).toHaveText(['Not now', 'Open settings']);
   await page.locator('#sakura-modal-actions button', { hasText: 'Open settings' }).click();
   await expect(page.locator('#sakura-modal-overlay')).not.toHaveClass(/open/);
@@ -38,3 +38,34 @@ test('a real provider failure keeps its message, titled with the provider name',
   await expect(page.locator('#sakura-modal-body')).toHaveText('Quota exceeded');
   await expect(page.locator('#sakura-modal-actions button')).toHaveText(['Copy', 'Dismiss']);
 });
+
+test('Hosted AI out of allowance says when it resets and offers your own key', async ({ page }) => {
+  await page.evaluate(() => {
+    // @ts-expect-error — global from index.html
+    showAiErrorModal('Sakura Hosted AI', new Error('Daily AI quota exceeded'));
+  });
+  await expect(page.locator('#sakura-modal-title')).toHaveText('Today’s AI allowance is used up');
+  await expect(page.locator('#sakura-modal-body')).toContainText('It resets tomorrow');
+  await expect(page.locator('#sakura-modal-actions button')).toHaveText(['Not now', 'Open settings']);
+});
+
+// The "Auto-rewrite paused" chip: on Hosted AI, unlocking Secure Storage can't help (Hosted never
+// uses your keys), so it opens AI settings instead of asking for the passphrase; on BYOK it unlocks.
+for (const hosted of [true, false]) {
+  test(`paused auto-rewrite chip on ${hosted ? 'Hosted AI opens settings' : 'BYOK asks to unlock'} while Secure Storage is locked`, async ({ page }) => {
+    await page.evaluate((h) => {
+      localStorage.setItem('sakura_vault_meta_v1', JSON.stringify({ salt: 'x', verifier: 'y' }));
+      // @ts-expect-error — globals from index.html
+      vaultCryptoKey = null; aiProvider = h ? AI_HOSTED_PROVIDER_ID : 'gemini';
+      // @ts-expect-error
+      autoRewriteEnabled = true; autoRewriteQueue = new Set([1]); _autoRewritePausedNoKey = true;
+      document.getElementById('sb-auto-rewrite-chip')?.click();
+    }, hosted);
+    if (hosted) {
+      await expect(page.locator('#settings-panel')).toHaveClass(/open/);
+      await expect(page.locator('#sakura-modal-overlay')).not.toHaveClass(/open/);
+    } else {
+      await expect(page.locator('#sakura-modal-title')).toHaveText('Unlock Secure Storage');
+    }
+  });
+}
