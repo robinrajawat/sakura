@@ -84,7 +84,9 @@ function iconSvg({ theme, shape, flowerScale }) {
   }
   const S = 1024;
   const tile = shape === 'tile';
-  const half = tile ? S * 0.41 : S / 2; // tile = 82% of the canvas, as macOS's icon grid
+  // tile = 90% of the canvas, the size of the icons before #964 (owner 2026-12-14: "the pwa logo can be
+  // bigger"). #970's 82% (macOS's icon grid) looked small on Windows and Chrome, which show the PNG as-is.
+  const half = tile ? S * 0.45 : S / 2;
   const cy = tile ? S / 2 - 6 : S / 2;
   const bg = tile ? squircle(S / 2, cy, half) : `M0 0H${S}V${S}H0Z`;
   const k = (half * 2 * flowerScale) / 512;
@@ -113,14 +115,14 @@ function tabSvg() {
 }
 
 const TARGETS = [
-  // file, size, theme, shape, flowerScale
-  ['icon-512-pwa.png', 512, 'light', 'tile', 0.70],
-  ['icon-192-pwa.png', 192, 'light', 'tile', 0.70],
-  ['icon-192.png', 192, 'light', 'tile', 0.70],
-  ['icon-192-dark.png', 192, 'dark', 'tile', 0.70],
-  ['apple-touch-icon.png', 180, 'light', 'full', 0.62],
-  ['apple-touch-icon-dark.png', 180, 'dark', 'full', 0.62],
-  ['icon-512-maskable.png', 512, 'light', 'full', 0.52], // inside the 80% safe circle
+  // file, size, theme, shape, flowerScale (as before #964: flower ~79% of the tile, ~67% of the phone icon)
+  ['icon-512-pwa.png', 512, 'light', 'tile', 1.0],
+  ['icon-192-pwa.png', 192, 'light', 'tile', 1.0],
+  ['icon-192.png', 192, 'light', 'tile', 1.0],
+  ['icon-192-dark.png', 192, 'dark', 'tile', 1.0],
+  ['apple-touch-icon.png', 180, 'light', 'full', 0.85],
+  ['apple-touch-icon-dark.png', 180, 'dark', 'full', 0.85],
+  ['icon-512-maskable.png', 512, 'light', 'full', 0.66], // flower ~52% across, well inside the 80% safe circle
   ['favicon-192.png', 192, 'neutral', 'glyph'],
   ['icon-glyph-192.png', 192, 'neutral', 'glyph'],
 ];
