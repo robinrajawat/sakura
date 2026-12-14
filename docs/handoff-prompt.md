@@ -186,11 +186,11 @@ Not built: a Cancel for AI actions (the 90 s timeout, #938, bounds them for now)
 
 ### Latest changes
 
+- **To-Dos: Add subtask in the task menu (2026-12-14, owner: "add subtask only comes when I click outside the task text… what is standard practice").** The ⋯ / right-click menu now starts with **Add subtask** (`openSubtaskInput`: unfolds the task, focuses its subtask box), as in Asana, Linear and ClickUp; the open task's foot keeps its own. Not offered on a repeating task. No hover "+" per row (clutter, nothing on touch). Help and `todos-grouped.spec.ts` (which pins the menu) updated.
+
 - **"Verify your email" for a verified account, and Restore while signed in (2026-12-14, owner: "I have verified my email before multiple times").** Not a Firebase problem (Details said verified): `filterSettingsPanel` shows every row of the open Settings page whenever Settings opens or changes page, and `CONDITIONAL_SETTINGS_FIELDS`, the list it re-hides afterwards, was empty. So opening Account re-showed the code-hidden Verify row, and Data re-showed Restore from backup and Undo last restore for signed-in accounts. All three are now registered there (`verifyEmailRowNeeded`, `!currentUser`, `_preRestoreSnapshotShown`). Test: `settings-hidden-rows.spec.ts`.
 
 - **CI: browser install no longer fails on Microsoft's package source (2026-12-14, owner: "Any polishing needed?").** `playwright install --with-deps` runs `apt-get update`, which fails outright when any source does; the runner's `packages.microsoft.com` source started answering 403 and failed all three tries of a shard twice in an hour (#984's PR and `main` after it). The install step in `.github/workflows/ci.yml` now drops every apt source naming packages.microsoft.com first (`|| true`, since GitHub runs steps with pipefail); the browsers need nothing from it.
-
-- **Bigger app icons at platform-standard sizes (2026-12-14, owner: "the pwa logo can be bigger", then "adopt the standard size").** `web/scripts/render-icons.mjs`: the desktop tile stays at macOS's icon grid (82% of the image) with the flower ~70% of the tile (was ~54%); the phone icons iOS and Android round themselves ~67% (was ~49%); Android's maskable ~52% (was ~41%, inside the 80% safe circle). The icons before #964 were bigger but off-grid (90% tile, flower ~79%); deliberately not copied. #970's soft-lit look is unchanged; tab favicons untouched. Service worker cache v17. Installed apps pick up the new icon when the browser next refreshes the manifest (Chrome: within about a day; iOS: only on re-adding to the home screen).
 
 ### In progress / not built
 

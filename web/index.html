@@ -4678,7 +4678,7 @@ html.calm-layout #sb-auto-rewrite-chip.is-quiet:hover,html.calm-layout #sb-auto-
 <li>One task list for all your work. Open it from the To-Dos icon on the left rail or <span class="help-kbd">Ctrl/Cmd</span> + <span class="help-kbd">Shift</span> + <span class="help-kbd">T</span></li>
 <li>Type a task and press <span class="help-kbd">Enter</span>; <span class="help-kbd">Shift</span> + <span class="help-kbd">Enter</span> is a new line</li>
 <li>Sections: Pinned, Today, Upcoming, Anytime and Waiting. Checked tasks go to Done at the bottom</li>
-<li>Click a task to open its subtasks and link; right-click (or ⋯) for Pin, Waiting for…, Due date…, Repeat, Link…, Copy and Delete</li>
+<li>Click a task to open its subtasks and link; right-click (or ⋯) for Add subtask, Pin, Waiting for…, Due date…, Repeat, Link…, Copy and Delete</li>
 <li>A task repeats or has subtasks, not both. Checking a repeating task moves its date on</li>
 <li>Type <span class="help-kbd">@</span> for a name or date and # for a tag inside a task</li>
 </ul>
@@ -39261,6 +39261,9 @@ function todosHistorySummary(list) {
     const hasSubtasks=!!(t.subtasks && t.subtasks.length);
     const CHECK='<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>';
     if(!t.done){
+      // The discoverable way in, besides the open task's foot (owner 2026-12-14: "add subtask only comes
+      // when I click outside the task text"). A repeating task can't have subtasks.
+      if(!t.repeat) items.push({label:'Add subtask', icon:'<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>', onClick:()=>openSubtaskInput(t.id)});
       items.push({label: t.pinned?'Unpin':'Pin', icon:PIN_SVG(13), onClick:()=>setTodoPinned(t.id,!t.pinned)});
       const waiting=isWaiting(t);
       const HOURGLASS='<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2h12M6 22h12M7 2v4a5 5 0 0 0 10 0V2M7 22v-4a5 5 0 0 1 10 0v4"/></svg>';

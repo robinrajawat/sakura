@@ -80,11 +80,11 @@ test('older lists migrate on open: Now and In progress become pinned, Waiting / 
   expect(saved.find((t: { id: string }) => t.id === 'b')).toMatchObject({ waitingFor: 'Karsten' });
 });
 
-test('the task menu is short and plain: Pin, Waiting for…, Due date…, Repeat, Link…, Rewrite, Copy, Delete', async ({ page }) => {
+test('the task menu is short and plain: Add subtask, Pin, Waiting for…, Due date…, Repeat, Link…, Rewrite, Copy, Delete', async ({ page }) => {
   await openWith(page, [{ id: 'a', text: 'Plain task' }]);
   await openMenu(page, 'a');
   const labels = await page.locator('.sb-context-menu:not(.sb-context-submenu) > .sb-context-item .sb-context-label').allTextContents();
-  expect(labels.map((l) => l.trim())).toEqual(['Pin', 'Waiting for…', 'Due date…', 'Repeat', 'Link…', 'Rewrite', 'Copy', 'Delete']);
+  expect(labels.map((l) => l.trim())).toEqual(['Add subtask', 'Pin', 'Waiting for…', 'Due date…', 'Repeat', 'Link…', 'Rewrite', 'Copy', 'Delete']);
   await expect(page.locator('.todo-edit-card, .todo-props')).toHaveCount(0);
 });
 
@@ -223,4 +223,23 @@ test('the due date picker is the shared calendar: the due day is marked and a cl
   await pop.locator('.due-pop-cal-day[data-date]').first().click();
   await expect(pop).not.toHaveClass(/open/);
   expect((await stored(page))[0].dueDate).toMatch(/^\d{4}-\d{2}-01$/);
+});
+
+test('Add subtask in the task menu opens the task with its subtask input focused', async ({ page }) => {
+  await openWith(page, [{ id: 'a', text: 'Plain task' }]);
+  await openMenu(page, 'a');
+  await menuItem(page, 'Add subtask').click();
+  const input = page.locator('#todos-body .todo-subtask-input-row[data-id="a"] .todo-subtask-input');
+  await expect(input).toBeVisible();
+  await expect(input).toBeFocused();
+  await input.fill('First step');
+  await input.press('Enter');
+  await expect.poll(async () => (await stored(page)).find((t: { id: string }) => t.id === 'a').subtasks.map((x: { text: string }) => x.text)).toEqual(['First step']);
+});
+
+test('a repeating task offers no Add subtask (a task repeats or has subtasks, not both)', async ({ page }) => {
+  await openWith(page, [{ id: 'r', text: 'Daily review', repeat: 'daily', dueDate: new Date().toISOString().slice(0, 10) }]);
+  await openMenu(page, 'r');
+  await expect(menuItem(page, 'Pin')).toBeVisible();
+  await expect(menuItem(page, 'Add subtask')).toHaveCount(0);
 });
