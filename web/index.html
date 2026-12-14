@@ -18562,11 +18562,13 @@ function noteEmailVerifiedCheck(user,err,source){
 // carries the state from when it signed in, so it could say unverified for an address verified since,
 // and the row flashed up and went again (owner 2026-11-22). If asking failed, it stays hidden and is
 // asked again when Sakura comes back to the screen or Settings opens.
+function verifyEmailRowNeeded(user){
+  const c=_emailVerifiedCheck, confirmed=!!(user&&c&&c.uid===user.uid&&!c.error);
+  return !!(user&&confirmed&&user.email&&!user.emailVerified&&(user.providerData||[]).some(p=>p&&p.providerId==='password'));
+}
 function updateVerifyEmailRow(user){
   const row=el('settings-verify-email-row'); if(!row)return;
-  const c=_emailVerifiedCheck, confirmed=!!(user&&c&&c.uid===user.uid&&!c.error);
-  const needs=!!(user&&confirmed&&user.email&&!user.emailVerified&&(user.providerData||[]).some(p=>p&&p.providerId==='password'));
-  row.style.display=needs?'':'none';
+  row.style.display=verifyEmailRowNeeded(user)?'':'none';
 }
 // The link in the email is opened elsewhere (Mail, Safari), so check again whenever Sakura comes back
 // to the screen or Settings opens, while the row still shows (owner 2026-11-21: verified, but the
@@ -21470,7 +21472,16 @@ document.querySelectorAll('.settings-rail-btn').forEach(btn=>{btn.addEventListen
     applyHelpCategory(btn.dataset.cat);
   }
 })});
-const CONDITIONAL_SETTINGS_FIELDS={};
+// Rows that code shows and hides. filterSettingsPanel shows every row of the open page whenever
+// Settings opens or changes page, so each is put back here; without it a verified account was asked to
+// "Verify your email" again on opening Account, and a signed-in one was offered Restore from backup
+// (owner 2026-12-14: "I have verified my email before multiple times").
+let _preRestoreSnapshotShown=false; // set by updatePreRestoreSnapshotStatus (it reads IndexedDB)
+const CONDITIONAL_SETTINGS_FIELDS={
+  'settings-verify-email-row':()=>verifyEmailRowNeeded(currentUser),
+  'sb-restore-row':()=>!currentUser,
+  'sb-undo-restore-row':()=>!currentUser&&_preRestoreSnapshotShown,
+};
 function reapplyConditionalSettingsFieldVisibility(){Object.entries(CONDITIONAL_SETTINGS_FIELDS).forEach(([id,shouldShow])=>{const fieldEl=el(id); if(fieldEl)fieldEl.style.display=shouldShow()?'':'none'})}
 applySettingsCategory('general');
 applyHelpCategory('overview');
@@ -33699,10 +33710,11 @@ async function restoreFromPreRestoreSnapshot(){
 }
 async function updatePreRestoreSnapshotStatus(){
   const row=el('sb-undo-restore-row'); const note=el('sb-undo-restore-status'); if(!row||!note)return;
+  _preRestoreSnapshotShown=false;
   if(currentUser){ row.style.display='none'; return; } // signed in: no whole-workspace restore (applyDataSettingsForAccount)
   try{
     const entry=await idbGet('preRestoreSnapshot');
-    if(entry&&entry.savedAt){ row.style.display=''; note.textContent=`From ${formatRelativeTime(entry.savedAt)}, before a ${entry.reason||'restore'}`; }
+    if(entry&&entry.savedAt){ _preRestoreSnapshotShown=true; row.style.display=''; note.textContent=`From ${formatRelativeTime(entry.savedAt)}, before a ${entry.reason||'restore'}`; }
     else{ row.style.display='none'; }
   }catch(e){ row.style.display='none'; }
 }
