@@ -186,11 +186,11 @@ Not built: a Cancel for AI actions (the 90 s timeout, #938, bounds them for now)
 
 ### Latest changes
 
+- **"Verify your email" for a verified account, and Restore while signed in (2026-12-14, owner: "I have verified my email before multiple times").** Not a Firebase problem (Details said verified): `filterSettingsPanel` shows every row of the open Settings page whenever Settings opens or changes page, and `CONDITIONAL_SETTINGS_FIELDS`, the list it re-hides afterwards, was empty. So opening Account re-showed the code-hidden Verify row, and Data re-showed Restore from backup and Undo last restore for signed-in accounts. All three are now registered there (`verifyEmailRowNeeded`, `!currentUser`, `_preRestoreSnapshotShown`). Test: `settings-hidden-rows.spec.ts`.
+
 - **CI: browser install no longer fails on Microsoft's package source (2026-12-14, owner: "Any polishing needed?").** `playwright install --with-deps` runs `apt-get update`, which fails outright when any source does; the runner's `packages.microsoft.com` source started answering 403 and failed all three tries of a shard twice in an hour (#984's PR and `main` after it). The install step in `.github/workflows/ci.yml` now drops every apt source naming packages.microsoft.com first (`|| true`, since GitHub runs steps with pipefail); the browsers need nothing from it.
 
 - **Bigger app icons at platform-standard sizes (2026-12-14, owner: "the pwa logo can be bigger", then "adopt the standard size").** `web/scripts/render-icons.mjs`: the desktop tile stays at macOS's icon grid (82% of the image) with the flower ~70% of the tile (was ~54%); the phone icons iOS and Android round themselves ~67% (was ~49%); Android's maskable ~52% (was ~41%, inside the 80% safe circle). The icons before #964 were bigger but off-grid (90% tile, flower ~79%); deliberately not copied. #970's soft-lit look is unchanged; tab favicons untouched. Service worker cache v17. Installed apps pick up the new icon when the browser next refreshes the manifest (Chrome: within about a day; iOS: only on re-adding to the home screen).
-
-- **Hosted/BYOK polish (2026-12-14, owner: "Any polishing needed?").** Hosted AI's used-up daily allowance (worker 429 `Daily AI quota exceeded`) gets its own message in `AI_SETUP_PROBLEMS`: resets tomorrow, or your own key in Settings › AI (Hosted no longer falls back to your keys). The paused auto-rewrite chip no longer asks for the Secure Storage passphrase on Hosted (it opens AI settings); `openAiSettings` only focuses the key field in BYOK; messages say "Settings › AI" (the page's name), not "Settings › AI Rewrite". Test: `ai-setup-message.spec.ts`.
 
 ### In progress / not built
 
@@ -235,6 +235,7 @@ Not built: a Cancel for AI actions (the 90 s timeout, #938, bounds them for now)
 
 ### Standing lessons
 
+- A Settings row that code shows and hides (`style.display`) must also be in `CONDITIONAL_SETTINGS_FIELDS`: `filterSettingsPanel` shows every row of the open page whenever Settings opens or changes page, and only re-hides the rows listed there (2026-12-14: a verified account kept being asked to verify).
 - CI and merging (owner, 2026-11-22): `verify-web` is a gate job over `web-checks` and four `web-e2e` shards; keep that job name, which the `ProtectMain` ruleset requires (with `verify-worker`, `verify-rules`, branches up to date with `main`, no deletions or force pushes, empty bypass list). Deploy runs on every push to `main` without waiting for CI there, so the PR run is the protection. A push to a PR cancels its running CI: the cancelled run's `verify-web` then reports failure; check the current head's run, not that one.
 - Startup runs last in index.html’s main script (“Start the app”, kept there by `tests/unit/startupOrder.test.ts`). Never call startup code (`render()`, loading documents) from the middle of the script: the first draw can reach declarations further down that aren’t set up yet, which froze the app on iPhone Safari (2026-11-20).
 - Anything a top-level call shows from a saved setting (a switch, a text box) must be set again after `loadPrefs` in “Start the app”: it ran before the saved settings were read, and showed the default (PDF mark, 2026-11-20; test: `settings-after-start.spec.ts`).
