@@ -4555,7 +4555,7 @@ html.calm-layout #sb-auto-rewrite-chip.is-quiet:hover,html.calm-layout #sb-auto-
 <li>Checkbox: the Insert list or right-click (on a phone, the checkbox on the keyboard bar, or press and hold the row); a parent shows how many of its children are done, and checks itself when all are</li>
 <li>Type <span class="help-kbd">@</span> to link another row by name. The link follows a rename; if the row is deleted, the link becomes plain words</li>
 <li>Tags: right-click a row → Tags (on a computer). Click or tap a #tag on a row to show only rows with that tag</li>
-<li>Numbered list: in any row of a list, type <kbd>1.</kbd> and a space in an empty row, type <kbd>/numbered</kbd>, or press <kbd>Ctrl/Cmd+Shift+7</kbd> (again, or <kbd>/bulleted</kbd>, for dots). Or right-click the row above the list → More → Row › Numbered list (on a phone, long-press it). The rows show 1, 2, 3; move one and the numbers follow</li>
+<li>Numbered list: in any row of a list, type <kbd>1.</kbd> and a space in an empty row, type <kbd>/numbered</kbd>, or press <kbd>Ctrl/Cmd+Shift+7</kbd> (again, or <kbd>/bulleted</kbd>, for dots). Or right-click a row of the list → More → Row › Numbered list (on a phone, long-press it); on a row with rows under it, that numbers those rows. The rows show 1, 2, 3; move one and the numbers follow</li>
 </ul>
 </div>
           <div class="help-section" data-cat="writing">
@@ -25214,6 +25214,12 @@ function listOwnerIndex(id){
   const i=getIndex(nodes,id); if(i<0)return -1;
   const p=getParentIndex(nodes,i); return p>=0?p:(nodeHasChildren(nodes,i)?i:-1);
 }
+// The row-menu entry (right-click, phone sheet): on a row with rows under it, those rows, as
+// before; on any other row, the list it's in (owner 2026-12-14: reachable from the child rows too).
+function menuListOwnerIndex(id){
+  const i=getIndex(nodes,id); if(i<0)return -1;
+  return nodeHasChildren(nodes,i)?i:getParentIndex(nodes,i);
+}
 // on: true/false, or null to switch. Keeps the caret where it was when the row is being edited.
 function setRowListNumbered(id,on=null){
   const p=listOwnerIndex(id);
@@ -25323,7 +25329,7 @@ const NODE_QA_ACTION_META={
 const CTX_GROUP_ORDER=['insert','structure','ai','notes','delete']; // order for leftover items in the More panel
 
 function _ctxNoteLabelText(){const idx=getIndex(nodes,contextMenuNodeId??selectedId); if(idx<0)return 'Note…'; const n=nodes[idx]; const hasNote=!!(n.note&&n.note.trim()); return hasNote?'Edit note…':'Add note…'}
-function ctxDynamicLabel(actionId){ if(actionId==='note')return _ctxNoteLabelText(); if(actionId==='no-export'){ const i=getIndex(nodes,contextMenuNodeId??selectedId); return i>=0&&nodes[i].noExport?'Include in export':'Leave out of export'; } if(actionId==='numbered'){ const i=getIndex(nodes,contextMenuNodeId??selectedId); return i>=0&&nodes[i].numbered?'Bulleted list':'Numbered list'; } return CTX_ACTION_META[actionId].label; }
+function ctxDynamicLabel(actionId){ if(actionId==='note')return _ctxNoteLabelText(); if(actionId==='no-export'){ const i=getIndex(nodes,contextMenuNodeId??selectedId); return i>=0&&nodes[i].noExport?'Include in export':'Leave out of export'; } if(actionId==='numbered'){ const i=menuListOwnerIndex(contextMenuNodeId??selectedId); return i>=0&&nodes[i].numbered?'Bulleted list':'Numbered list'; } return CTX_ACTION_META[actionId].label; }
 
 // Builds the entire merged top row of the context menu in one pass: the fixed
 // Agreed/Follow-up/Out of scope marker strip (mirrors the node-marker popover's quick-mark
@@ -25383,7 +25389,7 @@ function ctxActionEnabled(){
   const single=roots.length===1?roots[0]:null; const one=selectedId!==null&&!selectAllMode;
   return {child:one, above:one, below:one, duplicate:hasSelection, focus:one&&multiSelectedIds.length<=1, tags:one,
     up:roots.length===1&&single!==0, down:single!==null&&getSubtreeEnd(nodes,single)<nodes.length,
-    delete:hasSelection||selectAllMode, sort:single!==null&&nodeHasChildren(nodes,single), numbered:single!==null&&nodeHasChildren(nodes,single)};
+    delete:hasSelection||selectAllMode, sort:single!==null&&nodeHasChildren(nodes,single), numbered:single!==null&&menuListOwnerIndex(nodes[single]?.id)>=0};
 }
 function ctxMenuItems(nodeId,moreOpen){
   const on=ctxActionEnabled(); const enabled=a=>on[a]!==false;
@@ -29729,7 +29735,7 @@ async function runQuickAction(action,ctxNodeId,anchorRect){
   if(action==='date-time'){if(selectedId!==null)insertDateTime(); return}
   if(action==='tags'){if(_ctxNodeId!==null)openTagManager(_ctxNodeId,anchorRect); return}
   if(action==='version-history'){if(_ctxNodeId!==null)openNodeVersionHistory(_ctxNodeId); return}
-  if(action==='numbered'){if(_ctxNodeId===null)return; const _ni=getIndex(nodes,_ctxNodeId); if(_ni<0||!nodeHasChildren(nodes,_ni))return; setNodeNumbered(_ctxNodeId,!nodes[_ni].numbered); return}
+  if(action==='numbered'){if(_ctxNodeId===null)return; const _ni=menuListOwnerIndex(_ctxNodeId); if(_ni<0)return; setNodeNumbered(nodes[_ni].id,!nodes[_ni].numbered); return}
   if(action==='no-export'){if(_ctxNodeId===null)return; const _ni=getIndex(nodes,_ctxNodeId); if(_ni<0)return; const ids=multiSelectedIds.length>1&&multiSelectedIds.includes(_ctxNodeId)?multiSelectedIds.slice():[_ctxNodeId]; setNodesNoExport(ids,!nodes[_ni].noExport); return}
   if(action==='toggle-checkbox'){const _ri=getIndex(nodes,_ctxNodeId); if(_ri>=0){if(nodes[_ri].isCheckbox)removeCheckbox(_ctxNodeId); else convertToCheckbox(_ctxNodeId);} return}
   if(action==='toggle-checked'){if(multiSelectedIds.length>1)toggleCheckboxMulti(); else{const _ri2=getIndex(nodes,_ctxNodeId); if(_ri2>=0&&isCheckboxNode(nodes[_ri2]))toggleCheckbox(_ctxNodeId);} return}
@@ -33432,8 +33438,9 @@ function swipeAxis(dx, dy, slop = 10) {
     menuNodeId=id;
     menu.querySelector('.prm-title').textContent=nodes[i].text||'Untitled row';
     menu.querySelector('[data-act="checkbox"]').textContent=isCheckboxNode(nodes[i])?'Remove checkbox':'Checkbox';
-    // Numbered list (owner 2026-11-26: it was only in the computer's menu): rows with children only.
-    const nb=menu.querySelector('[data-act="numbered"]'); nb.hidden=!nodeHasChildren(nodes,i); nb.textContent=nodes[i].numbered?'Bulleted list':'Numbered list';
+    // Numbered list (owner 2026-11-26: it was only in the computer's menu): on a row with rows under
+    // it, those; on a row inside a list, that list (owner 2026-12-14).
+    const nb=menu.querySelector('[data-act="numbered"]'); const li=menuListOwnerIndex(id); nb.hidden=li<0; nb.textContent=li>=0&&nodes[li].numbered?'Bulleted list':'Numbered list';
     menu.querySelector('[data-act="note"]').textContent=nodes[i].note&&String(nodes[i].note).trim()?'Edit note':'Add a note';
     menu.querySelector('[data-act="thread"]').textContent=nodeThread(id).length?'Add to thread':'Start a thread';
     menu.querySelectorAll('[data-act^="m-"]').forEach(b=>b.setAttribute('aria-pressed',String((nodes[i].marker||'')===b.dataset.act.slice(2))));
@@ -33474,7 +33481,7 @@ function swipeAxis(dx, dy, slop = 10) {
     else if(act==='thread')runQuickAction('remark',id);
     else if(/^m-(confirmed|followup|parked)$/.test(act)){ setNodeMarker(id,act.slice(2)); render(); }
     else if(act==='checkbox')runQuickAction('toggle-checkbox',id);
-    else if(act==='numbered'){ const j=getIndex(nodes,id); if(j>=0)setNodeNumbered(id,!nodes[j].numbered); }
+    else if(act==='numbered'){ const j=menuListOwnerIndex(id); if(j>=0)setNodeNumbered(nodes[j].id,!nodes[j].numbered); }
     else if(act==='delete')runQuickAction('delete',id);
     else if(/^h[123]$/.test(act))applyHeadingOption(Number(act.slice(1)));
   });
