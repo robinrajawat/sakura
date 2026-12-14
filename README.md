@@ -189,6 +189,7 @@ What Sakura protects, and where the limits are:
 | Search and commands | Ctrl/Cmd+/ |
 | Bold / italic / underline / strikethrough | Ctrl/Cmd+B / I / U / Shift+S |
 | Heading 1–3 / body text | Ctrl/Cmd+Alt+1–3 / Ctrl/Cmd+Alt+0 |
+| Numbered / bulleted list (the list the row is in) | Ctrl/Cmd+Shift+7 |
 | Zoom into a branch / back out | Ctrl/Cmd+. / Ctrl/Cmd+, |
 | Next / previous open item | F8 / Shift+F8 |
 | Find / find and replace in the document | Ctrl/Cmd+F / Ctrl/Cmd+H |

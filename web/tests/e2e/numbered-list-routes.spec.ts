@@ -1,0 +1,127 @@
+import { test, expect, type Page } from '@playwright/test';
+import path from 'path';
+import { fileURLToPath } from 'url';
+
+// Starting a numbered list from inside it (owner 2026-12-14): the right-click entry sits on the row
+// above the list, so it was hard to find. Now, from any row in the list: Ctrl/Cmd+Shift+7 (as in
+// Google Docs and Word), "/numbered" in the Insert list, or typing "1. " in an empty row.
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const indexPath = path.resolve(__dirname, '../../index.html');
+const mod = process.platform === 'darwin' ? 'Meta' : 'Control';
+
+async function open(page: Page) {
+  await page.addInitScript(() => {
+    localStorage.setItem('sakura_welcome_seen', '1');
+    sessionStorage.setItem('sakura_landing_dismissed', 'true');
+  });
+  await page.setViewportSize({ width: 1400, height: 800 });
+  await page.goto('file://' + indexPath);
+  await page.waitForFunction('typeof render === "function" && typeof nodes !== "undefined"');
+  await page.evaluate(() => { document.getElementById('sakura-landing-overlay')?.remove(); document.getElementById('welcome-overlay')?.remove(); });
+  await page.evaluate(() => (window as any).eval(`
+    const n = (id, depth, text) => normalizeNode({ id, depth, text, parentId: null, isCheckbox: false, checked: false, note: '', tags: [], styles: {} });
+    nodes = [n(1, 0, 'Steps'), n(2, 1, 'Open the file'), n(3, 1, 'Edit it'), n(4, 1, ''), n(5, 0, 'Loose row')];
+    rebuildParentIds(); nextId = 6; collapsedIds = new Set(); selectedId = null; multiSelectedIds = []; editingId = null; undoStack = []; redoStack = []; render();`));
+}
+const numbered = (page: Page) => page.evaluate(() => !!(window as any).eval('nodes[0].numbered'));
+const nums = (page: Page) => page.evaluate(() => Array.from(document.querySelectorAll('.node-row')).map((r) => (r.querySelector('.is-num') as HTMLElement | null)?.dataset.num || ''));
+const editRow = (page: Page, id: number) => page.locator(`.node-row[data-id="${id}"] .node-label`).click();
+
+test('Ctrl/Cmd+Shift+7 in a child row numbers its list, keeps editing, and switches back', async ({ page }) => {
+  await open(page);
+  await editRow(page, 3);
+  await page.keyboard.press(`${mod}+Shift+7`);
+  expect(await numbered(page)).toBe(true);
+  expect(await nums(page)).toEqual(['', '1.', '2.', '3.', '']);
+  // Still typing in the same row.
+  expect(await page.evaluate(() => (window as any).eval('editingId'))).toBe(3);
+  await page.keyboard.type('!');
+  expect(await page.evaluate(() => (window as any).eval('nodes[2].text'))).toContain('!');
+  await page.keyboard.press(`${mod}+Shift+7`);
+  expect(await numbered(page)).toBe(false);
+});
+
+test('the shortcut works on a selected row too, and a lone top-level row says to indent', async ({ page }) => {
+  await open(page);
+  await page.evaluate(() => (window as any).eval('setSingleSelection(2); render();'));
+  await page.keyboard.press(`${mod}+Shift+7`);
+  expect(await numbered(page)).toBe(true);
+  await page.evaluate(() => (window as any).eval('setSingleSelection(5); render();'));
+  await page.keyboard.press(`${mod}+Shift+7`);
+  await expect(page.locator('#toast')).toContainText('indent this row first');
+});
+
+test('"/num" in a child row offers Numbered list; "/bul" switches it back', async ({ page }) => {
+  await open(page);
+  await editRow(page, 4);
+  await page.keyboard.type('/num');
+  const menu = page.locator('#insert-menu');
+  await expect(menu.locator('.sb-context-active')).toContainText('Numbered list');
+  await page.keyboard.press('Enter');
+  expect(await numbered(page)).toBe(true);
+  expect(await page.evaluate(() => (window as any).eval('nodes[3].text'))).toBe('');
+  await page.keyboard.type('/bul');
+  await expect(menu.locator('.sb-context-active')).toContainText('Bulleted list');
+  await page.keyboard.press('Enter');
+  expect(await numbered(page)).toBe(false);
+});
+
+test('the short "/" list offers the one that would change it', async ({ page }) => {
+  await open(page);
+  await editRow(page, 4);
+  await page.keyboard.type('/');
+  const menu = page.locator('#insert-menu');
+  await expect(menu.getByText('Numbered list', { exact: true })).toHaveCount(1);
+  await expect(menu.getByText('Bulleted list', { exact: true })).toHaveCount(0);
+});
+
+test('typing "1. " in an empty child row numbers the list; undo gives the "1. " back as text', async ({ page }) => {
+  await open(page);
+  await editRow(page, 4);
+  await page.keyboard.type('1. ');
+  expect(await numbered(page)).toBe(true);
+  expect(await page.evaluate(() => (window as any).eval('nodes[3].text'))).toBe('');
+  expect(await page.evaluate(() => (window as any).eval('editingId'))).toBe(4);
+  await page.keyboard.type('Save it');
+  await expect.poll(() => page.evaluate(() => (window as any).eval('nodes[3].text'))).toBe('Save it');
+  expect(await nums(page)).toEqual(['', '1.', '2.', '3.', '']);
+  await page.keyboard.press('Escape');
+  await page.keyboard.press(`${mod}+z`);
+  await page.keyboard.press(`${mod}+z`);
+  expect(await numbered(page)).toBe(false);
+  expect(await page.evaluate(() => (window as any).eval('nodes[3].text'))).toBe('1. ');
+});
+
+test('"1. " stays as typed in a row with words or a top-level row', async ({ page }) => {
+  await open(page);
+  // A row with words: typed at the start.
+  await editRow(page, 2);
+  await page.keyboard.press('Home');
+  await page.keyboard.type('1. ');
+  expect(await numbered(page)).toBe(false);
+  expect(await page.evaluate(() => (window as any).eval('nodes[1].text'))).toBe('1. Open the file');
+  await page.keyboard.press('Escape');
+  // A top-level row: no list to number.
+  await page.evaluate(() => (window as any).eval(`nodes.push(normalizeNode({ id: 6, depth: 0, text: '', parentId: null, isCheckbox: false, checked: false, note: '', tags: [], styles: {} })); rebuildParentIds(); nextId = 7; render();`));
+  await editRow(page, 6);
+  await page.keyboard.type('1. ');
+  expect(await page.evaluate(() => (window as any).eval('nodes[5].text'))).toBe('1. ');
+});
+
+test('Ctrl/Cmd+Z right after "1. " (still in the row) gives the text back', async ({ page }) => {
+  await open(page);
+  await editRow(page, 4);
+  await page.keyboard.type('1. ');
+  expect(await numbered(page)).toBe(true);
+  await page.keyboard.press(`${mod}+z`);
+  expect(await numbered(page)).toBe(false);
+  await expect.poll(() => page.evaluate(() => (window as any).eval('nodes[3].text'))).toBe('1. ');
+});
+
+test('where Shift+7 types "/" (Danish, German), Ctrl/Cmd+Shift+7 stays Open Search', async ({ page }) => {
+  await open(page);
+  await page.evaluate(() => (window as any).eval('setSingleSelection(2); render();'));
+  await page.evaluate((m) => document.dispatchEvent(new KeyboardEvent('keydown', { key: '/', code: 'Digit7', shiftKey: true, ctrlKey: m === 'Control', metaKey: m === 'Meta', bubbles: true, cancelable: true })), mod);
+  expect(await numbered(page)).toBe(false);
+  await expect(page.locator('#qa-dropdown')).toHaveClass(/\bopen\b/);
+});
