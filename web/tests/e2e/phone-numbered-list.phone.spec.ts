@@ -44,7 +44,17 @@ test('a long-press offers Numbered list on a row with children, and it toggles',
   expect(await nums(page)).toEqual(['', '', '', '']);
 });
 
-test('a row without children is not offered it', async ({ page }) => {
+test('a row inside a list offers it for that list (owner 2026-12-14)', async ({ page }) => {
+  const item = page.locator('#phone-row-menu [data-act="numbered"]');
+  await longPress(page, 'Confirm');
+  await expect(item).toHaveText('Numbered list');
+  await item.tap();
+  expect(await nums(page)).toEqual(['', '1.', '2.', '']);
+  await longPress(page, 'Create');
+  await expect(item).toHaveText('Bulleted list');
+});
+
+test('a top-level row without children is not offered it', async ({ page }) => {
   await longPress(page, 'Plain');
   await expect(page.locator('#phone-row-menu')).toBeVisible();
   await expect(page.locator('#phone-row-menu [data-act="numbered"]')).toBeHidden();

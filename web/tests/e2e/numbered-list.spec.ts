@@ -56,7 +56,21 @@ test('the menu offers Bulleted list once numbered, and moving a row renumbers', 
   expect(await nums(page)).toEqual(['', '', '1.', '2.', '', '3.', '']);
 });
 
-test('a row without children cannot be numbered', async ({ page }) => {
+test('right-click a row inside a list numbers that list; a row with rows under it keeps numbering those (owner 2026-12-14)', async ({ page }) => {
+  // Row 5 has no children: its list (under row 2) is numbered.
+  await toggleFromMenu(page, 5);
+  expect(await nums(page)).toEqual(['', '', '1.', '', '2.', '3.', '']);
+  // Row 3 has a row under it: that row is numbered, as before.
+  await toggleFromMenu(page, 3);
+  expect(await nums(page)).toEqual(['', '', '1.', '1.', '2.', '3.', '']);
+  // The entry reads Bulleted list on any row of a numbered list.
+  await page.locator('.node-row[data-id="6"]').click({ button: 'right' });
+  await page.locator('#context-more-toggle').click();
+  await page.locator('#context-more-panel [data-flyout="row"]').hover();
+  await expect(page.locator('#context-menu [data-action="numbered"]')).toContainText('Bulleted list');
+});
+
+test('a top-level row without children cannot be numbered', async ({ page }) => {
   await page.locator('.node-row[data-id="1"]').click({ button: 'right' });
   await page.locator('#context-more-toggle').click();
   await page.locator('#context-more-panel [data-flyout="row"]').hover();
