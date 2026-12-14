@@ -113,14 +113,16 @@ function tabSvg() {
 }
 
 const TARGETS = [
-  // file, size, theme, shape, flowerScale
-  ['icon-512-pwa.png', 512, 'light', 'tile', 0.70],
-  ['icon-192-pwa.png', 192, 'light', 'tile', 0.70],
-  ['icon-192.png', 192, 'light', 'tile', 0.70],
-  ['icon-192-dark.png', 192, 'dark', 'tile', 0.70],
-  ['apple-touch-icon.png', 180, 'light', 'full', 0.62],
-  ['apple-touch-icon-dark.png', 180, 'dark', 'full', 0.62],
-  ['icon-512-maskable.png', 512, 'light', 'full', 0.52], // inside the 80% safe circle
+  // file, size, theme, shape, flowerScale. Platform-standard sizes (owner 2026-12-14: "the pwa logo can be
+  // bigger" / "adopt the standard size"): the flower fills ~70% of the macOS-grid tile, ~67% of the phone
+  // icon iOS and Android round themselves, and ~52% of the maskable icon (inside its 80% safe circle).
+  ['icon-512-pwa.png', 512, 'light', 'tile', 0.89],
+  ['icon-192-pwa.png', 192, 'light', 'tile', 0.89],
+  ['icon-192.png', 192, 'light', 'tile', 0.89],
+  ['icon-192-dark.png', 192, 'dark', 'tile', 0.89],
+  ['apple-touch-icon.png', 180, 'light', 'full', 0.85],
+  ['apple-touch-icon-dark.png', 180, 'dark', 'full', 0.85],
+  ['icon-512-maskable.png', 512, 'light', 'full', 0.66], // flower ~52% across, well inside the 80% safe circle
   ['favicon-192.png', 192, 'neutral', 'glyph'],
   ['icon-glyph-192.png', 192, 'neutral', 'glyph'],
 ];
