@@ -24586,13 +24586,17 @@ function openAiSettings(){
   el('help-panel')?.classList.remove('open'); el('export-menu')?.classList.remove('open'); el('docs-menu')?.classList.remove('open');
   el('settings-panel')?.classList.add('open');
   applySettingsCategory('ai');
-  setTimeout(()=>{ el('ai-api-key-input')?.scrollIntoView({block:'center',behavior:'smooth'}); el('ai-api-key-input')?.focus(); },50);
+  // The key field only exists in Bring your own key; on Hosted the page opens at the top.
+  if(aiProvider!==AI_HOSTED_PROVIDER_ID)setTimeout(()=>{ el('ai-api-key-input')?.scrollIntoView({block:'center',behavior:'smooth'}); el('ai-api-key-input')?.focus(); },50);
 }
 // No key, signed out on Hosted AI, or Secure Storage locked aren't failures of the provider: say
 // what to set up and offer the one step that fixes it, instead of "<provider> error".
 const AI_SETUP_PROBLEMS=[
-  {match:/^No AI key set/,title:'Set up AI',body:'AI features need an AI service. Add your own API key in Settings › AI Rewrite, or switch to Sakura Hosted AI there.',action:'Open settings',run:()=>openAiSettings()},
-  {match:/^Sign in to use Sakura Hosted AI/,title:'Sign in to use AI',body:'Sakura Hosted AI works once you\u2019re signed in. You can also use your own API key in Settings › AI Rewrite.',action:'Open settings',run:()=>openAiSettings()},
+  {match:/^No AI key set/,title:'Set up AI',body:'AI features need an AI service. Add your own API key in Settings › AI, or switch to Sakura Hosted AI there.',action:'Open settings',run:()=>openAiSettings()},
+  {match:/^Sign in to use Sakura Hosted AI/,title:'Sign in to use AI',body:'Sakura Hosted AI works once you\u2019re signed in. You can also use your own API key in Settings › AI.',action:'Open settings',run:()=>openAiSettings()},
+  // Hosted AI's daily allowance (worker: 429 'Daily AI quota exceeded'). No fallback to your own keys
+  // on Hosted (owner, 2026-12-14), so say when it comes back and where your own key goes instead.
+  {match:/^Daily AI quota exceeded/,title:'Today\u2019s AI allowance is used up',body:'You\u2019ve used today\u2019s Sakura Hosted AI allowance. It resets tomorrow, or switch to your own API key in Settings › AI.',action:'Open settings',run:()=>openAiSettings()},
   {match:/^Secure Storage is locked/,title:'Unlock Secure Storage',body:'Your AI key is saved in Secure Storage, which is locked. Unlock it to use AI features.',action:'Unlock',run:()=>unlockVault()},
 ];
 function aiProviderName(provider){
@@ -30527,13 +30531,13 @@ function hasUsableAiKey(){return aiProvider===AI_HOSTED_PROVIDER_ID?!!currentUse
 // Centralize the check so the error matches what's actually wrong.
 function requireAiKey(){
   if(aiProvider===AI_HOSTED_PROVIDER_ID){
-    if(!currentUser)throw new Error('Sign in to use Sakura Hosted AI — open Settings › AI Rewrite, or switch to your own API key');
+    if(!currentUser)throw new Error('Sign in to use Sakura Hosted AI — open Settings › AI, or switch to your own API key');
     return AI_HOSTED_PROVIDER_ID; // placeholder — the hosted call path below never uses a BYOK key
   }
   const key=getAiKey();
   if(key)return key;
   if(vaultActive()&&!vaultUnlocked()&&hasRawAiKeyForProvider(aiProvider))throw new Error('Secure Storage is locked — unlock it in Settings › Secure Storage to use AI Rewrite');
-  throw new Error('No AI key set — open Settings › AI Rewrite');
+  throw new Error('No AI key set — open Settings › AI');
 }
 function saveAiKey(k){
   if(vaultActive()){
@@ -33706,7 +33710,8 @@ async function updatePreRestoreSnapshotStatus(){
 el('sb-undo-restore-btn')?.addEventListener('click',()=>restoreFromPreRestoreSnapshot());
 el('sb-auto-rewrite-chip')?.addEventListener('click',()=>{
   if(_autoRewritePausedNoKey&&autoRewriteEnabled&&autoRewriteQueue.size>0){
-    if(vaultActive()&&!vaultUnlocked()){ unlockVault(); return; }
+    // Unlocking only helps in Bring your own key: Hosted never uses your keys (signing in fixes it there).
+    if(aiProvider!==AI_HOSTED_PROVIDER_ID&&vaultActive()&&!vaultUnlocked()){ unlockVault(); return; }
     // No key at all (vault not the issue) — jump straight to where one gets saved, rather
     // than just toggling the feature off, which wouldn't actually resolve anything.
     openAiSettings();
