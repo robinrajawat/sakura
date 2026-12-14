@@ -124,8 +124,12 @@ jobs:
 
       # Each try is cut off after 4 minutes and tried up to 3 times, so a stalled download fails or
       # recovers in minutes instead of hanging the shard.
+      # --with-deps runs apt-get update first, which fails outright when any package source does.
+      # The runner's Microsoft source (packages.microsoft.com) started answering 403 on 2026-12-14
+      # and failed every try; the browsers need nothing from it, so it is dropped first.
       - name: Install Playwright browsers
         run: |
+          grep -rlZ packages.microsoft.com /etc/apt/sources.list.d/ 2>/dev/null | sudo xargs -0 -r rm -f || true
           for i in 1 2 3; do
             timeout 240 npx playwright install --with-deps chromium webkit && exit 0
             echo "Browser install try $i failed or stalled"
