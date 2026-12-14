@@ -130,6 +130,10 @@ jobs:
       - name: Install Playwright browsers
         run: |
           grep -rlZ packages.microsoft.com /etc/apt/sources.list.d/ 2>/dev/null | sudo xargs -0 -r rm -f || true
+          # `timeout` stops npx but not the sudo apt-get it started, which keeps running and holds the
+          # dpkg lock; the next try then failed at once with "Could not get lock" (#989, a slow
+          # mirror). Let apt wait for the lock, and retry a stalled download itself.
+          printf 'DPkg::Lock::Timeout "180";\nAcquire::Retries "3";\nAcquire::http::Timeout "30";\n' | sudo tee /etc/apt/apt.conf.d/99ci-retries >/dev/null
           for i in 1 2 3; do
             timeout 240 npx playwright install --with-deps chromium webkit && exit 0
             echo "Browser install try $i failed or stalled"

@@ -186,11 +186,11 @@ Not built: a Cancel for AI actions (the 90 s timeout, #938, bounds them for now)
 
 ### Latest changes
 
+- **CI: browser install retries no longer die on the apt lock (2026-12-14, found on #989).** A try that stalled on a slow Ubuntu mirror was stopped by `timeout`, but its `sudo apt-get` kept running and held the dpkg lock, so tries 2 and 3 failed at once ("Could not get lock"). The install step now writes `/etc/apt/apt.conf.d/99ci-retries` (lock wait 180 s, 3 download retries, 30 s HTTP timeout) before the retry loop.
+
 - **Numbered list from inside the list (2026-12-14, owner: "only accessible via right click menu… standard practice?").** From any row of a list: **Ctrl/Cmd+Shift+7** (Google Docs/Word), **/numbered** / **/bulleted** in the Insert list (the short list offers the one that would change it), or typing **1.** and a space in an empty row (Docs/Notion; Ctrl/Cmd+Z gives the "1. " back as text). All act on the row's parent (`listOwnerIndex`; a top-level row falls back to its own children). Deliberately narrow: "1. " converts only in an empty child row of an unnumbered list, so "1. Introduction" stays as typed; this is the one typed conversion since typed "[ ] "/"# " were removed (2026-10-22). Where Shift+7 types "/" (Danish, German) the press stays Open Search; the shortcut can be rebound in Settings › Keyboard. Tests: `numbered-list-routes.spec.ts`.
 
 - **To-Dos: Add subtask in the task menu (2026-12-14, owner: "add subtask only comes when I click outside the task text… what is standard practice").** The ⋯ / right-click menu now starts with **Add subtask** (`openSubtaskInput`: unfolds the task, focuses its subtask box), as in Asana, Linear and ClickUp; the open task's foot keeps its own. Not offered on a repeating task. No hover "+" per row (clutter, nothing on touch). Help and `todos-grouped.spec.ts` (which pins the menu) updated.
-
-- **"Verify your email" for a verified account, and Restore while signed in (2026-12-14, owner: "I have verified my email before multiple times").** Not a Firebase problem (Details said verified): `filterSettingsPanel` shows every row of the open Settings page whenever Settings opens or changes page, and `CONDITIONAL_SETTINGS_FIELDS`, the list it re-hides afterwards, was empty. So opening Account re-showed the code-hidden Verify row, and Data re-showed Restore from backup and Undo last restore for signed-in accounts. All three are now registered there (`verifyEmailRowNeeded`, `!currentUser`, `_preRestoreSnapshotShown`). Test: `settings-hidden-rows.spec.ts`.
 
 ### In progress / not built
 
