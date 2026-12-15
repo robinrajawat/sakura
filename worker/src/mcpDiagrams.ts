@@ -97,7 +97,7 @@ export async function toolSuggestDiagramChange(db: FirestoreReader, write: Fires
     ...from, kind: 'diagram', docId, docTitle: loaded.entry.title, diagramId, diagramTitle,
     xml, baseSig: diagramXmlSig(currentXml), summary, createdAt: t
   });
-  await write.create(`notifications/${uid}/items`, { type: 'diagram_suggestion', ...from, docId: id, docTitle: diagramTitle, createdAt: t, read: false });
+  await write.create(`notifications/${uid}/items`, { type: 'diagram_suggestion', ...from, docId: id, docTitle: loaded.entry.title, createdAt: t, read: false });
   for (const old of earlier) {
     const notices = await write.findIds(`notifications/${uid}/items`, 'docId', old);
     await Promise.all([write.remove(`suggestions/${uid}/items/${old}`), ...notices.map((n) => write.remove(`notifications/${uid}/items/${n}`))]);
