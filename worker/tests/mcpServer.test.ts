@@ -67,3 +67,18 @@ describe('prompts and guidance', () => {
     expect(bad.error.code).toBe(-32602);
   });
 });
+
+describe('what a connection is offered, by its permissions', () => {
+  it('send_document and suggest_diagram_change only with their own permission; get_diagram always', async () => {
+    const { toolsFor, instructionsFor } = await import('../src/mcpServer');
+    const names = (s: string[]) => toolsFor(s).map((t) => t.name);
+    expect(names(['notes:read'])).toContain('get_diagram');
+    expect(names(['notes:read'])).not.toContain('send_document');
+    expect(names(['notes:read'])).not.toContain('suggest_diagram_change');
+    expect(names(['notes:read', 'suggest:write'])).toContain('suggest_diagram_change');
+    expect(names(['notes:read', 'suggest:write'])).not.toContain('send_document');
+    expect(names(['notes:read', 'inbox:write'])).toContain('send_document');
+    expect(instructionsFor(['notes:read', 'suggest:write'])).toContain('suggest_diagram_change');
+    expect(instructionsFor(['notes:read'])).not.toContain('suggest_diagram_change');
+  });
+});

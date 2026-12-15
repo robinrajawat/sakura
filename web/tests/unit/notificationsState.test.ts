@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import {
   notifText,
+  inboxPayloadCollection,
   combinedNotifItems,
   initNotificationsState,
   bootLocalNotifications,
@@ -29,6 +30,23 @@ describe('notifText (pure)', () => {
       'Someone sent you a copy of "a document"'
     );
     expect(notifText({ id: '1', type: 'doc_copy', docTitle: 'Doc', addedDocId: 'd9' })).toBe('Added "Doc" to your documents');
+  });
+
+  it('formats a diagram suggestion from the AI assistant', () => {
+    expect(notifText({ id: '1', type: 'diagram_suggestion', docTitle: 'Login flow' })).toBe(
+      'Your AI assistant suggested a change to the diagram "Login flow"'
+    );
+    expect(notifText({ id: '1', type: 'diagram_suggestion' })).toBe(
+      'Your AI assistant suggested a change to the diagram "Untitled diagram"'
+    );
+  });
+
+  it('knows where the content a notice points at is kept', () => {
+    expect(inboxPayloadCollection({ type: 'doc_copy', docId: 'c1' })).toBe('copies');
+    expect(inboxPayloadCollection({ type: 'diagram_suggestion', docId: 's1' })).toBe('suggestions');
+    expect(inboxPayloadCollection({ type: 'diagram_suggestion' })).toBeNull();
+    expect(inboxPayloadCollection({ type: 'share', docId: 'd1' })).toBeNull();
+    expect(inboxPayloadCollection(undefined)).toBeNull();
   });
 
   it('falls back to the message field, then a generic string, for unknown types', () => {

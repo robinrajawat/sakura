@@ -1570,6 +1570,22 @@ body:has(#diagram-viewer.open) .sb-context-menu,body:has(#node-image-viewer.open
 .history-row-extras{margin-left:8px;font-size:var(--fs-xs);color:var(--muted);white-space:nowrap}
 .inbox-preview-actions{display:flex;gap:8px}
 .inbox-preview-heading{font-weight:600}
+/* Suggested change to a diagram from your AI assistant: the diagram now and as suggested, side by
+   side (stacked on a narrow screen), each fitted to its pane; "Actual size" lets each pane scroll. */
+.history-modal.diagram-suggestion-modal{width:min(1100px,calc(100vw - 32px));height:min(760px,calc(100vh - 48px));max-height:none}
+.diagram-suggestion-modal .inbox-preview-actions{margin-left:auto}
+.diagram-suggestion-body{display:flex;flex-direction:column;gap:10px;padding:12px 16px}
+.diagram-suggestion-summary{margin:0;font-size:var(--fs-sm);line-height:1.45;color:var(--fg);max-width:75ch}
+.diagram-suggestion-warning{margin:0;padding:8px 10px;border-radius:8px;font-size:var(--fs-xs);line-height:1.4;color:var(--fg);background:color-mix(in srgb,var(--warning) 14%,transparent);border:1px solid color-mix(in srgb,var(--warning) 40%,transparent)}
+.diagram-suggestion-compare{display:grid;grid-template-columns:1fr 1fr;gap:12px;flex:1;min-height:0}
+.diagram-suggestion-compare figure{margin:0;display:flex;flex-direction:column;gap:6px;min-height:0;min-width:0}
+.diagram-suggestion-compare figcaption{font:600 11px 'Inter',sans-serif;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.diagram-suggestion-pane{flex:1;min-height:220px;border:1px solid var(--border);border-radius:10px;background:var(--edit-bg);display:flex;align-items:center;justify-content:center;overflow:hidden;padding:8px}
+.diagram-suggestion-pane img{max-width:100%;max-height:100%;object-fit:contain;cursor:zoom-in;background:#fff;border-radius:4px}
+#diagram-suggestion-overlay.actual-size .diagram-suggestion-pane{overflow:auto;align-items:flex-start;justify-content:flex-start}
+#diagram-suggestion-overlay.actual-size .diagram-suggestion-pane img{max-width:none;max-height:none;cursor:zoom-out}
+.diagram-suggestion-empty{color:var(--muted);font-size:var(--fs-xs);text-align:center;max-width:36ch;line-height:1.4}
+@media (max-width:760px){.diagram-suggestion-compare{grid-template-columns:1fr;grid-auto-rows:minmax(220px,1fr)}.history-modal.diagram-suggestion-modal{height:calc(100vh - 24px)}}
 .notif-from-assistant .notif-item-text::before{content:"\2726";margin-right:6px;color:var(--accent)}
 /* Tables (plain, polished, and every Show as display) as the computer draws them. Shared by
    index.html and the phone's reader (hub.html), which shows the computer's ready-made copy of each
@@ -4375,7 +4391,7 @@ html.calm-layout #sb-auto-rewrite-chip.is-quiet:hover,html.calm-layout #sb-auto-
           <div class="settings-section" data-cat="account" id="settings-section-account-assistants" data-feature-hidden="1" style="display:none">
             <div class="settings-section-title">AI assistants</div>
             <div class="settings-list">
-              <div class="settings-list-row"><div class="settings-row-text"><span class="settings-switch-text">Connect an assistant</span><span class="settings-row-desc">Lets Claude, ChatGPT or another assistant that supports MCP read your documents, and, if you allow it, send new drafts to your inbox for you to preview and add. It never changes your existing documents. Add this address as a connector in the assistant, then allow it when Sakura asks. What it reads goes to that assistant's provider.</span><code id="mcp-connect-url" class="mcp-connect-url">https://ai.sakura-notes.com/mcp</code></div><button type="button" class="btn" id="mcp-copy-url-btn">Copy address</button></div>
+              <div class="settings-list-row"><div class="settings-row-text"><span class="settings-switch-text">Connect an assistant</span><span class="settings-row-desc">Lets Claude, ChatGPT or another assistant that supports MCP read your documents, and, if you allow it, send new drafts to your inbox for you to preview and add, and suggest changes to your diagrams for you to compare and apply. Nothing in your documents changes unless you apply it. Add this address as a connector in the assistant, then allow it when Sakura asks. What it reads goes to that assistant's provider.</span><code id="mcp-connect-url" class="mcp-connect-url">https://ai.sakura-notes.com/mcp</code></div><button type="button" class="btn" id="mcp-copy-url-btn">Copy address</button></div>
             </div>
             <div id="mcp-connections-status" class="muted-help mcp-connections-status"></div>
             <div class="settings-list" id="mcp-connections-list" hidden></div>
@@ -4724,6 +4740,7 @@ html.calm-layout #sb-auto-rewrite-chip.is-quiet:hover,html.calm-layout #sb-auto-
 <li>Let Claude, ChatGPT or another assistant that supports MCP read your documents while you're signed in: add https://ai.sakura-notes.com/mcp as a connector in the assistant (in Claude: Settings → Connectors → Add custom connector)</li>
 <li>The assistant opens Sakura; sign in if asked, then Allow. It can list, read and search your documents, find what's still open, say what changed lately, and go through your To-Dos; never change anything. Documents in Trash are left out</li>
 <li>Ask it to "put this in Sakura" and, if you allowed it when connecting, it sends a new draft to your inbox (the bell): preview it, then Add (it starts as a Draft) or Decline. Drafts you never add are removed after 30 days. Before you add it, ask for changes and it replaces the draft. It never changes your existing documents</li>
+<li>Refine a diagram: ask it to change one ("in my <i>Login</i> document, add a retry step to the sequence diagram"). If you allowed suggestions when connecting, it reads the drawing and sends a suggested change to your inbox: Review shows the diagram now and as suggested, side by side, with what it changed; Apply (a version of the document is kept first, and Undo is offered) or Discard. Ask again to revise it; the new suggestion replaces the old one. Nothing changes until you apply it</li>
 <li>Not sure what to ask? Just say "Sakura": the assistant lists your recent documents and what it can do. In Claude, the Sakura connector also offers ready-made starters: Work on a document, What's still open, Search my notes</li>
 <li>Useful phrases: "Be my assistant for my Sakura document <i>System landscape</i>", "What's still open in <i>…</i>?", "Search my Sakura notes for <i>…</i>". It re-reads a document before answering, so it sees your latest edits</li>
 <li>What it reads goes to that assistant's provider. Settings → Account → AI assistants shows what's connected and when each last used it, so one you removed in the assistant stands out; Disconnect ends access at once</li>
@@ -5370,6 +5387,26 @@ html.calm-layout #sb-auto-rewrite-chip.is-quiet:hover,html.calm-layout #sb-auto-
       <div class="history-modal-footer">
         <span class="history-modal-footer-hint">Not in your documents until you add it</span>
         <span class="inbox-preview-actions"><button id="inbox-preview-decline" class="btn">Decline</button><button id="inbox-preview-add" class="btn primary">Add to my documents</button></span>
+      </div>
+    </div>
+  </div>
+  <div id="diagram-suggestion-overlay" class="history-modal-overlay" role="dialog" aria-modal="true" aria-label="Suggested change to a diagram">
+    <div class="history-modal diagram-suggestion-modal">
+      <div class="app-modal-head">
+        <div><h2 id="diagram-suggestion-title"></h2><div class="cs-sub" id="diagram-suggestion-sub"></div></div>
+        <button id="diagram-suggestion-close-x" class="app-modal-close-btn" aria-label="Close"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="4" y1="4" x2="20" y2="20"/><line x1="20" y1="4" x2="4" y2="20"/></svg></button>
+      </div>
+      <div class="history-modal-body diagram-suggestion-body">
+        <p id="diagram-suggestion-summary" class="diagram-suggestion-summary"></p>
+        <p id="diagram-suggestion-warning" class="diagram-suggestion-warning" role="alert" hidden>This diagram was changed after your AI assistant read it. Applying the suggestion replaces those changes too; they stay in Version history.</p>
+        <div class="diagram-suggestion-compare">
+          <figure><figcaption>Now</figcaption><div id="diagram-suggestion-now" class="diagram-suggestion-pane"></div></figure>
+          <figure><figcaption>Suggested</figcaption><div id="diagram-suggestion-new" class="diagram-suggestion-pane"></div></figure>
+        </div>
+      </div>
+      <div class="history-modal-footer">
+        <button id="diagram-suggestion-zoom" class="btn" type="button">Actual size</button>
+        <span class="inbox-preview-actions"><button id="diagram-suggestion-discard" class="btn">Discard</button><button id="diagram-suggestion-apply" class="btn primary">Apply</button></span>
       </div>
     </div>
   </div>
@@ -16532,29 +16569,36 @@ function diagramIsOrphaned(d){
 // override into an already-open session, so it can't hit the corruption path documented on the
 // 'save' handler above — this is a fresh, throwaway frame that's torn down right after.
 function regenerateDiagramThumbnail(id,{silent=false}={}){
+  const d=findDiagram(id); if(!d)return Promise.resolve();
+  if(!d.xml){ if(!silent)showToast('Nothing to regenerate yet — this diagram has no content'); return Promise.resolve(); }
+  return renderDiagramXmlPicture(d.xml).then(data=>{
+    if(data){ d.previewSvg=data; d.previewBorder=DIAGRAM_EXPORT_BORDER; d.pageSvgs=[{name:'',svg:data}]; markDirty(); scheduleAutoSave(); render(); if(!silent)showToast('Thumbnail updated'); }
+  });
+}
+// The picture of a drawing (its first page), made in a fresh hidden draw.io frame that only ever
+// sees this XML: resolves the picture's data URL, or '' when draw.io can't be reached in time.
+function renderDiagramXmlPicture(xml,timeoutMs=8000){
   return new Promise(resolve=>{
-  const d=findDiagram(id); if(!d){ resolve(); return; }
-  if(!d.xml){ if(!silent)showToast('Nothing to regenerate yet — this diagram has no content'); resolve(); return; }
+  if(!xml){ resolve(''); return; }
   const iframe=document.createElement('iframe');
   iframe.style.cssText='position:fixed;left:-9999px;top:-9999px;width:800px;height:600px;border:0;visibility:hidden';
   iframe.src='https://embed.diagrams.net/?embed=1&proto=json&spin=1';
   document.body.appendChild(iframe);
   let done=false;
-  const cleanup=()=>{ if(done)return; done=true; window.removeEventListener('message',handler); iframe.remove(); resolve(); };
+  const cleanup=(data)=>{ if(done)return; done=true; window.removeEventListener('message',handler); iframe.remove(); resolve(typeof data==='string'?data:''); };
   const handler=e=>{
     if(!iframe.contentWindow||e.source!==iframe.contentWindow)return;
     let msg; try{ msg=typeof e.data==='string'?JSON.parse(e.data):e.data; }catch(err){ return; }
     if(!msg||!msg.event)return;
     if(msg.event==='init'){
-      iframe.contentWindow.postMessage(JSON.stringify({action:'load',xml:d.xml||''}),'*');
+      iframe.contentWindow.postMessage(JSON.stringify({action:'load',xml}),'*');
       setTimeout(()=>{ if(!done&&iframe.contentWindow)iframe.contentWindow.postMessage(JSON.stringify({action:'export',format:'xmlsvg',border:DIAGRAM_EXPORT_BORDER}),'*'); },400);
     } else if(msg.event==='export'){
-      if(msg.data){ d.previewSvg=msg.data; d.previewBorder=DIAGRAM_EXPORT_BORDER; d.pageSvgs=[{name:'',svg:msg.data}]; markDirty(); scheduleAutoSave(); render(); if(!silent)showToast('Thumbnail updated'); }
-      cleanup();
+      cleanup(msg.data||'');
     }
   };
   window.addEventListener('message',handler);
-  setTimeout(cleanup,8000); // safety timeout so a stuck/unresponsive frame doesn't leak forever
+  setTimeout(cleanup,timeoutMs); // safety timeout so a stuck/unresponsive frame doesn't leak forever
   });
 }
 // A diagram with content but no preview image -- after a Version History restore (revisions don't
@@ -18416,6 +18460,7 @@ async function deleteAccountCloudData(uid){
   for(const sub of ['docs','templates','meta','deletedDocs','pictures'])await clear(['users',uid,sub]);
   await clear(['notifications',uid,'items']);
   await clear(['copies',uid,'items']);
+  await clear(['suggestions',uid,'items']);
   // The lookup entry that let others send this account a copy.
   const email=(currentUser&&currentUser.uid===uid&&currentUser.email)||'';
   if(email){
@@ -18837,7 +18882,7 @@ function declineInboxCopy(n){
   renderNotifList();
   let undone=false;
   const timer=setTimeout(()=>{ if(undone)return; deleteNotification(n.id).finally(()=>{ _decliningCopies.delete(n.id); renderNotifList(); }); },DECLINE_UNDO_MS);
-  showActionToast('Declined \u201c'+(n.docTitle||'a document')+'\u201d','Undo',()=>{ undone=true; clearTimeout(timer); _decliningCopies.delete(n.id); renderNotifList(); },DECLINE_UNDO_MS);
+  showActionToast((n.type==='diagram_suggestion'?'Discarded the suggested change to \u201c'+(n.docTitle||'the diagram'):'Declined \u201c'+(n.docTitle||'a document'))+'\u201d','Undo',()=>{ undone=true; clearTimeout(timer); _decliningCopies.delete(n.id); renderNotifList(); },DECLINE_UNDO_MS);
 }
 // Drafts from your AI assistant that you never added are removed after 30 days (owner 2026-11-25),
 // as long as versions are kept; a colleague's copy waits until you decide.
@@ -18846,12 +18891,109 @@ var _expiringDrafts=new Set();
 function sweepExpiredAssistantDrafts(){
   const now=Date.now();
   for(const n of notifItems){
-    if(!isAssistantCopy(n)||n.addedDocId||_expiringDrafts.has(n.id))continue;
+    if(!(isAssistantCopy(n)||isAssistantSuggestion(n))||n.addedDocId||_expiringDrafts.has(n.id))continue;
     if(now-(Number(n.createdAt)||now)<ASSISTANT_DRAFT_KEEP_MS)continue;
     _expiringDrafts.add(n.id);
     deleteNotification(n.id).finally(()=>_expiringDrafts.delete(n.id));
   }
 }
+// ===== Diagram suggestions from your AI assistant (owner 2026-12-15) =====
+// Refining a diagram with the assistant: it reads the drawing (MCP get_diagram) and suggests a revised
+// one (suggest_diagram_change), kept in suggestions/{uid}/items with a diagram_suggestion notice. Nothing
+// changes until the person compares the diagram as it is with the suggestion and taps Apply, which
+// keeps a version of the document first and offers Undo. Only the account's own assistant can write
+// there (firestore.rules), and a notice that didn't come from it is not shown.
+function isAssistantSuggestion(n){ return !!(n&&n.type==='diagram_suggestion'&&n.docId&&isFromMe(n.fromUid)); }
+let _suggestionReview=null; // {n, s, docId, diagramId, picture}
+const SUGGESTION_BUTTONS=['diagram-suggestion-apply','diagram-suggestion-discard'];
+function setSuggestionBusy(on){ SUGGESTION_BUTTONS.forEach(id=>{ const b=el(id); if(b)b.disabled=on; }); }
+// Waits for a diagram's drawing to load from this device's storage (documents keep it apart).
+async function waitForDiagramDrawing(id,ms=4000){
+  const start=Date.now();
+  for(;;){
+    const d=findDiagram(id);
+    if(!d||d._hydrated||Date.now()-start>ms)return d||null;
+    await new Promise(r=>setTimeout(r,40));
+  }
+}
+function fillSuggestionPane(pane,picture,emptyText){
+  pane.innerHTML='';
+  if(picture){ const img=document.createElement('img'); img.src=picture; img.alt=''; img.draggable=false; pane.appendChild(img); }
+  else{ const e=document.createElement('div'); e.className='diagram-suggestion-empty'; e.textContent=emptyText; pane.appendChild(e); }
+}
+async function openDiagramSuggestion(n){
+  if(!currentUser||!isAssistantSuggestion(n))return;
+  let s;
+  try{
+    const {mod,db}=await loadFirestoreMods();
+    const snap=await mod.getDoc(mod.doc(db,'suggestions',currentUser.uid,'items',n.docId));
+    if(!snap.exists()){ showToast('This suggestion was already applied or discarded'); deleteNotification(n.id); return; }
+    s=snap.data();
+  }catch(e){ showToast('Could not open the suggestion — try again'); return; }
+  if(!s||s.fromUid!==currentUser.uid||s.kind!=='diagram'||typeof s.xml!=='string'){ showToast('This suggestion can’t be opened'); return; }
+  if(!loadActiveDocsIndex().some(d=>d.id===s.docId)){ showToast('That document is no longer in your documents'); return; }
+  if(currentDocId!==s.docId)switchDoc(s.docId);
+  const d=await waitForDiagramDrawing(s.diagramId);
+  if(!d||currentDocId!==s.docId){ showToast('That diagram is no longer in this document'); return; }
+  const review={n,s,docId:s.docId,diagramId:s.diagramId,picture:''};
+  _suggestionReview=review;
+  const title=d.title||s.diagramTitle||'Untitled diagram';
+  el('diagram-suggestion-title').textContent='Suggested change: '+title;
+  el('diagram-suggestion-sub').textContent='From your AI assistant · '+(s.docTitle||'this document')+' · '+formatRelativeTime(Number(s.createdAt)||Date.now());
+  const summary=el('diagram-suggestion-summary'); summary.textContent=String(s.summary||''); summary.hidden=!s.summary;
+  // The diagram was changed after the assistant read it: applying replaces those changes too.
+  el('diagram-suggestion-warning').hidden=!s.baseSig||diagramXmlSig(d.xml||'')===s.baseSig;
+  const overlay=el('diagram-suggestion-overlay');
+  overlay.classList.remove('actual-size'); updateSuggestionZoomLabel();
+  fillSuggestionPane(el('diagram-suggestion-now'),d.previewSvg||'',d.xml?'Drawing the picture…':'This diagram is empty');
+  fillSuggestionPane(el('diagram-suggestion-new'),'','Drawing the picture…');
+  setSuggestionBusy(false);
+  overlay.classList.add('open');
+  setTimeout(()=>el('diagram-suggestion-apply')?.focus(),30);
+  const unreachable='Couldn’t draw the picture (draw.io can’t be reached). You can still apply it and look at it in the editor.';
+  if(!d.previewSvg&&d.xml)renderDiagramXmlPicture(d.xml).then(pic=>{ if(_suggestionReview===review)fillSuggestionPane(el('diagram-suggestion-now'),pic,unreachable); });
+  const pic=await renderDiagramXmlPicture(s.xml,15000);
+  if(_suggestionReview!==review)return;
+  review.picture=pic;
+  fillSuggestionPane(el('diagram-suggestion-new'),pic,unreachable);
+}
+function closeDiagramSuggestion(){ el('diagram-suggestion-overlay')?.classList.remove('open'); _suggestionReview=null; }
+function updateSuggestionZoomLabel(){
+  const b=el('diagram-suggestion-zoom'); if(!b)return;
+  b.textContent=el('diagram-suggestion-overlay')?.classList.contains('actual-size')?'Fit to window':'Actual size';
+}
+function toggleSuggestionZoom(){ el('diagram-suggestion-overlay')?.classList.toggle('actual-size'); updateSuggestionZoomLabel(); }
+async function applyDiagramSuggestion(){
+  const r=_suggestionReview; if(!r)return;
+  const d=currentDocId===r.docId?findDiagram(r.diagramId):null;
+  if(!d){ closeDiagramSuggestion(); showToast('That diagram is no longer open'); return; }
+  setSuggestionBusy(true);
+  commitEdit();
+  // The document as it was is kept in Version history first (owner: apply is undoable and recoverable).
+  try{ await recordDocRevision(r.docId,currentDocRevisionContent(),'Before your AI assistant’s change'); }catch(e){ console.warn('[sakura] could not keep a version before applying a suggestion:',e); }
+  if(_suggestionReview!==r||currentDocId!==r.docId){ setSuggestionBusy(false); return; }
+  const prev={xml:d.xml,previewSvg:d.previewSvg,previewBorder:d.previewBorder,pageSvgs:d.pageSvgs,pageCount:d.pageCount,modifiedAt:d.modifiedAt};
+  d.xml=r.s.xml; d.modifiedAt=Date.now(); d.pageCount=splitMxfilePages(d.xml).length;
+  d._hydrated=true; d._hydrationFailed=false;
+  if(r.picture){ d.previewSvg=r.picture; d.previewBorder=DIAGRAM_EXPORT_BORDER; d.pageSvgs=[{name:'',svg:r.picture}]; }
+  else{ d.previewSvg=''; d.pageSvgs=[]; } // drawn again once draw.io can be reached
+  markDirty(); scheduleAutoSave(); render(); regenerateMissingDiagramPreviews();
+  closeDiagramSuggestion();
+  deleteNotification(r.n.id); // the suggestion goes with its notice
+  const docId=r.docId, id=r.diagramId, appliedXml=d.xml;
+  showActionToast('Applied the suggested change to “'+(d.title||'the diagram')+'”','Undo',()=>{
+    const live=currentDocId===docId?findDiagram(id):null;
+    if(!live||live.xml!==appliedXml){ showToast('The diagram changed since — its earlier drawing is in Version history'); return; }
+    Object.assign(live,prev); markDirty(); scheduleAutoSave(); render();
+  });
+}
+el('diagram-suggestion-close-x')?.addEventListener('click',closeDiagramSuggestion);
+el('diagram-suggestion-zoom')?.addEventListener('click',toggleSuggestionZoom);
+el('diagram-suggestion-overlay')?.addEventListener('click',e=>{ if(e.target.closest('.diagram-suggestion-pane img'))toggleSuggestionZoom(); });
+el('diagram-suggestion-apply')?.addEventListener('click',applyDiagramSuggestion);
+el('diagram-suggestion-discard')?.addEventListener('click',()=>{ const r=_suggestionReview; closeDiagramSuggestion(); if(r)declineInboxCopy(r.n); });
+el('diagram-suggestion-overlay')?.addEventListener('keydown',e=>{ if(e.key==='Escape'){ e.stopPropagation(); closeDiagramSuggestion(); } });
+onOverlayBackdropClick(el('diagram-suggestion-overlay'),closeDiagramSuggestion);
 // Recipient side: a doc_copy notification's docId is the id of the copy in copies/{uid}/items.
 // One document per inbox item, whatever happens (owner 2026-11-25: "should not end up in duplicate"):
 // its id comes from the inbox item's id (docIdForCopy), so Add twice, or on two devices at once,
@@ -19059,6 +19201,8 @@ function notifText(n) {
         const from = n.fromDisplayName || n.fromEmail || 'Someone';
         return `${from} sent you a copy of "${title}"`;
     }
+    if (n.type === 'diagram_suggestion')
+        return `Your AI assistant suggested a change to the diagram "${n.docTitle || 'Untitled diagram'}"`;
     return n.message || 'New notification';
 }
 /** The cloud (Firestore) and local (device-only) notification channels merged, newest first. */
@@ -19168,10 +19312,24 @@ async function markNotificationRead(id) {
         console.warn('[sakura] markNotificationRead failed:', e);
     }
 }
-/** Best-effort removal of a sent copy (copies/{uid}/items/{copyId}) whose notification is gone. */
-async function deleteSentCopy(mod, db, uid, copyId) {
+/** Where the content an inbox notice points at is kept (its docId), or null when it points at none:
+ * a sent copy in copies/{uid}/items, an AI assistant's diagram suggestion in suggestions/{uid}/items. */
+function inboxPayloadCollection(n) {
+    if (!n || !n.docId)
+        return null;
+    if (n.type === 'doc_copy')
+        return 'copies';
+    if (n.type === 'diagram_suggestion')
+        return 'suggestions';
+    return null;
+}
+/** Best-effort removal of what a notice pointed at (a sent copy or a suggestion) once the notice is gone. */
+async function deleteSentCopy(mod, db, uid, n) {
+    const col = inboxPayloadCollection(n);
+    if (!col || !n || !n.docId)
+        return;
     try {
-        await mod.deleteDoc(mod.doc(db, 'copies', uid, 'items', copyId));
+        await mod.deleteDoc(mod.doc(db, col, uid, 'items', n.docId));
     }
     catch (e) {
         console.warn('[sakura] could not remove a sent copy:', e);
@@ -19197,8 +19355,7 @@ async function deleteNotification(id) {
         const item = notifItems.find((x) => x.id === id);
         await mod.deleteDoc(mod.doc(db, 'notifications', user.uid, 'items', id));
         // A dismissed sent copy goes too, so it doesn't linger unseen in the recipient's inbox.
-        if (item && item.type === 'doc_copy' && item.docId)
-            await deleteSentCopy(mod, db, user.uid, item.docId);
+        await deleteSentCopy(mod, db, user.uid, item);
         // No local-array splice needed for this branch — the Firestore onSnapshot listener already
         // updates notifItems and re-renders on its own once the delete round-trips back.
     }
@@ -19217,13 +19374,13 @@ async function clearAllNotifications() {
     saveLocalNotifItems();
     // Cloud items: best-effort parallel delete. A failure on one doesn't block the rest.
     const cloudIds = notifItems.map((n) => n.id);
-    const copyIds = notifItems.filter((n) => n.type === 'doc_copy' && n.docId).map((n) => n.docId);
+    const withPayload = notifItems.filter((n) => inboxPayloadCollection(n));
     const user = d.getCurrentUser();
     if (cloudIds.length && user) {
         try {
             const { mod, db } = await d.loadFirestoreMods();
             await Promise.all(cloudIds.map((id) => mod.deleteDoc(mod.doc(db, 'notifications', user.uid, 'items', id)).catch((e) => console.warn('[sakura] clearAllNotifications: one delete failed:', e))));
-            await Promise.all(copyIds.map((copyId) => deleteSentCopy(mod, db, user.uid, copyId)));
+            await Promise.all(withPayload.map((n) => deleteSentCopy(mod, db, user.uid, n)));
         }
         catch (e) {
             console.warn('[sakura] clearAllNotifications failed:', e);
@@ -19275,7 +19432,8 @@ function renderNotifList(){
   const list=el('notif-list'); if(!list)return;
   list.innerHTML='';
   if(typeof _expiringDrafts!=='undefined')sweepExpiredAssistantDrafts();
-  const items=combinedNotifItems().filter(n=>typeof _decliningCopies==='undefined'||!_decliningCopies.has(n.id));
+  // A diagram suggestion only ever comes from your own AI assistant; any other is not shown.
+  const items=combinedNotifItems().filter(n=>(typeof _decliningCopies==='undefined'||!_decliningCopies.has(n.id))&&(n.type!=='diagram_suggestion'||isAssistantSuggestion(n)));
   const clearBtn=el('notif-clear-all-btn'); if(clearBtn)clearBtn.style.display=items.length?'':'none';
   if(!items.length){
     const empty=document.createElement('div'); empty.className='notif-empty'; empty.textContent="You're all caught up";
@@ -19292,6 +19450,19 @@ function renderNotifList(){
     // A sent copy says plainly that nothing happens until you choose (owner, 2026-10-30): Add or
     // Decline, then Open once added. Clicking the text itself never accepts it.
     const isCopy=n.type==='doc_copy'&&n.docId;
+    const isSuggestion=isAssistantSuggestion(n);
+    if(isSuggestion){
+      item.classList.add('notif-copy','notif-from-assistant');
+      text.textContent='';
+      const strong=document.createElement('span'); strong.className='notif-copy-title'; strong.textContent=n.docTitle||'Untitled diagram';
+      text.append('Your AI assistant suggested a change to ',strong);
+      meta.textContent='Nothing changes until you apply it \u00B7 '+formatRelativeTime(n.createdAt||Date.now());
+      const actions=document.createElement('div'); actions.className='notif-copy-actions';
+      const btn=(label,primary,fn)=>{ const b=document.createElement('button'); b.type='button'; b.className='notif-copy-btn'+(primary?' primary':''); b.textContent=label; b.addEventListener('click',e=>{ e.stopPropagation(); fn(); }); actions.appendChild(b); };
+      btn('Review',true,()=>{ toggleNotifMenu(false); if(!n.read)markNotificationRead(n.id); openDiagramSuggestion(n); });
+      btn('Discard',false,()=>declineInboxCopy(n));
+      body.appendChild(actions);
+    }
     if(isCopy){
       item.classList.add('notif-copy');
       const fromAssistant=isAssistantCopy(n);
@@ -19321,7 +19492,7 @@ function renderNotifList(){
     const dismiss=document.createElement('button'); dismiss.type='button'; dismiss.className='notif-item-dismiss'; dismiss.dataset.tip='Dismiss';
     dismiss.innerHTML='<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><line x1="4" y1="4" x2="20" y2="20"/><line x1="20" y1="4" x2="4" y2="20"/></svg>';
     dismiss.addEventListener('click',e=>{ e.stopPropagation(); deleteNotification(n.id); });
-    if(!isCopy||n.addedDocId)item.appendChild(dismiss); // an open copy has Decline instead
+    if(!isSuggestion&&(!isCopy||n.addedDocId))item.appendChild(dismiss); // an open copy has Decline, a suggestion Discard
     item.addEventListener('click',()=>{ if(!n.read)markNotificationRead(n.id); });
     list.appendChild(item);
   });
@@ -19664,7 +19835,7 @@ async function refreshMcpConnections(){
     const row=document.createElement('div'); row.className='settings-list-row';
     const text=document.createElement('div'); text.className='settings-row-text';
     const name=document.createElement('span'); name.className='settings-switch-text'; name.textContent=String(c.name||'AI assistant');
-    const when=document.createElement('span'); when.className='settings-row-desc'; when.textContent='Connected '+new Date(Number(c.connectedAt)||Date.now()).toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'})+' \u00b7 '+(c.lastUsedAt?'last used '+formatRelativeTime(c.lastUsedAt):'not used yet')+' \u00b7 can read your documents'+(c.canSend?' and send drafts to your inbox':'');
+    const when=document.createElement('span'); when.className='settings-row-desc'; when.textContent='Connected '+new Date(Number(c.connectedAt)||Date.now()).toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'})+' \u00b7 '+(c.lastUsedAt?'last used '+formatRelativeTime(c.lastUsedAt):'not used yet')+' \u00b7 can read your documents'+[c.canSend?'send drafts to your inbox':'',c.canSuggest?'suggest diagram changes':''].filter(Boolean).map(function(t,i,a){return (i===a.length-1?' and ':', ')+t;}).join('');
     text.append(name,when);
     const btn=document.createElement('button'); btn.type='button'; btn.className='btn'; btn.textContent='Disconnect';
     btn.addEventListener('click',()=>disconnectMcpConnection(c.id,String(c.name||'AI assistant'),btn));
@@ -20686,7 +20857,25 @@ function shouldApplyIncomingSyncCore(cloudUpdatedAt, localUpdatedAt, lastPushedT
 // match the current drawing is ignored. Pictures past the size below are left out (the diagram's
 // account record holds at most 1 MiB, drawing included); those devices redraw as before.
 const DIAGRAM_PREVIEW_SYNC_MAX_CHARS=700000;
-function diagramXmlSig(xml){ const t=String(xml||''); let h=5381; for(let i=0;i<t.length;i++)h=(Math.imul(h,33)^t.charCodeAt(i))>>>0; return t.length+':'+h.toString(36); }
+/* GENERATED:diagramSig:START — DO NOT EDIT BY HAND. Source of truth: src/utils/diagramSig.ts (tests: tests/unit/diagramSig.test.ts). Regenerate with `npm run generate` after changing the source; CI fails if this block drifts from what the generator produces (see .github/workflows/ci.yml and scripts/generate-index-blocks.mjs). */
+/**
+ * A short fingerprint of a diagram's drawing (its draw.io XML): length plus a djb2 hash. Says
+ * whether two drawings are the same one without comparing up to 700k characters. Used by the app
+ * (pictures synced with the drawing they were made from) and by the Worker (an AI assistant's
+ * diagram suggestion records which drawing it was made from, so the app can say when the diagram
+ * changed since; owner 2026-12-15).
+ *
+ * Wired into index.html via scripts/generate-index-blocks.mjs's `diagramSig` block.
+ */
+function diagramXmlSig(xml) {
+    const t = String(xml || '');
+    let h = 5381;
+    for (let i = 0; i < t.length; i++)
+        h = (Math.imul(h, 33) ^ t.charCodeAt(i)) >>> 0;
+    return t.length + ':' + h.toString(36);
+}
+
+/* GENERATED:diagramSig:END */
 function diagramPreviewForSync(xml,previewSvg){
   if(!previewSvg||typeof previewSvg!=='string'||String(xml||'').length+previewSvg.length>DIAGRAM_PREVIEW_SYNC_MAX_CHARS)return null;
   return {previewSvg,previewOf:diagramXmlSig(xml)};

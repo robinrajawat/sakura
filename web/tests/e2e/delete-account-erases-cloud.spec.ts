@@ -35,7 +35,7 @@ async function open(page: Page) {
     ['users/u1', 'users/u1/docs/d1', 'users/u1/docs/d2', 'users/u1/docs/d1/versions/100', 'users/u1/docs/d1/versions/100~1',
      'users/u1/docs/d1/diagrams/g1', 'users/u1/docs/d2/previews/p1', 'users/u1/docs/d2/attachments/a1',
      'users/u1/templates/t1', 'users/u1/meta/prefs', 'users/u1/deletedDocs/d9', 'profiles/u1',
-     'notifications/u1/items/n1', 'copies/u1/items/c1'].forEach(put);
+     'notifications/u1/items/n1', 'copies/u1/items/c1', 'suggestions/u1/items/s1'].forEach(put);
     // Someone else's account: must not be touched.
     ['users/u2/docs/d1', 'users/u2/docs/d1/versions/1', 'profiles/u2', 'copies/u2/items/c1'].forEach(put);
     // Over one batch's worth of versions.

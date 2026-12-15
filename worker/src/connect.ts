@@ -20,6 +20,7 @@ import type { JWTVerifyGetKey } from 'jose';
 import { verifyFirebaseIdToken } from './auth';
 import { idTokenFor, forgetIdToken, SignInExpiredError, type FetchLike } from './firestoreRest';
 import { INBOX_SCOPE } from './mcpSend';
+import { SUGGEST_SCOPE } from './mcpDiagrams';
 import { lastUsed, forgetUsed, type LastUsedKV } from './lastUsed';
 
 export const CONNECT_PAGE = 'https://www.sakura-notes.com/connect.html';
@@ -107,8 +108,9 @@ export async function handleAuthorizePost(request: Request, deps: AuthorizeDeps)
       if (e instanceof SignInExpiredError) return notConfirmed();
       throw e;
     }
-    // Reading is always granted; sending drafts to the inbox only when the person ticked it.
-    const scope = form.get('send') === '1' ? [MCP_SCOPE, INBOX_SCOPE] : [MCP_SCOPE];
+    // Reading is always granted; sending drafts and suggesting diagram changes only when the person
+    // ticked each.
+    const scope = [MCP_SCOPE, ...(form.get('send') === '1' ? [INBOX_SCOPE] : []), ...(form.get('suggest') === '1' ? [SUGGEST_SCOPE] : [])];
     const approved = await deps.oauth.approveConsent(request, handle, { scope });
     const client = await deps.oauth.lookupClient(approved.request.clientId);
     const props: ConnectionProps = { uid, refreshToken };
@@ -128,13 +130,13 @@ export async function handleAuthorizePost(request: Request, deps: AuthorizeDeps)
 
 /** GET /connections: this person's connected assistants (no tokens, nothing secret). */
 export async function handleConnectionsGet(uid: string, oauth: OAuthHelpers, kv: LastUsedKV): Promise<Response> {
-  const items: Array<{ id: string; name: string; connectedAt: number; canSend: boolean; lastUsedAt: number | null; clientId: string }> = [];
+  const items: Array<{ id: string; name: string; connectedAt: number; canSend: boolean; canSuggest: boolean; lastUsedAt: number | null; clientId: string }> = [];
   let cursor: string | undefined;
   do {
     const page = await oauth.listUserGrants(uid, { limit: 100, cursor });
     for (const g of page.items) {
       const meta = (g.metadata && typeof g.metadata === 'object' ? g.metadata : {}) as Record<string, unknown>;
-      items.push({ id: g.id, name: typeof meta.name === 'string' ? meta.name : 'AI assistant', connectedAt: Number(meta.connectedAt) || g.createdAt, canSend: Array.isArray(g.scope) && g.scope.includes(INBOX_SCOPE), lastUsedAt: null, clientId: g.clientId });
+      items.push({ id: g.id, name: typeof meta.name === 'string' ? meta.name : 'AI assistant', connectedAt: Number(meta.connectedAt) || g.createdAt, canSend: Array.isArray(g.scope) && g.scope.includes(INBOX_SCOPE), canSuggest: Array.isArray(g.scope) && g.scope.includes(SUGGEST_SCOPE), lastUsedAt: null, clientId: g.clientId });
     }
     cursor = page.cursor;
   } while (cursor);

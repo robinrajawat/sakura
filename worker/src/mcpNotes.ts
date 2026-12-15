@@ -93,7 +93,7 @@ export function documentToMarkdown(doc: Rec): string {
       const status = STATUS_LABEL[str(n.marker)];
       if (status) mentions.push('Status: ' + status);
       for (const im of arr(n.images)) mentions.push('Picture' + (str(im.caption) ? ': ' + str(im.caption) : ''));
-      for (const d of diagrams.filter((d) => d.anchorNodeId != null && String(d.anchorNodeId) === String(n.id))) mentions.push('Diagram' + (str(d.title) ? ': ' + str(d.title) : ''));
+      for (const d of diagrams.filter((d) => d.anchorNodeId != null && String(d.anchorNodeId) === String(n.id))) mentions.push('Diagram' + (str(d.title) ? ': ' + str(d.title) : '') + (str(d.id) ? ' (id ' + str(d.id) + ')' : ''));
       mentions.push(...threadLines(remarks.filter((r) => r.anchorNodeId != null && String(r.anchorNodeId) === String(n.id))));
       // Each table with its "show as" line, so the assistant sees how it is displayed.
       const tbls = (Array.isArray(n.tables) ? n.tables : [])

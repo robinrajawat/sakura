@@ -95,6 +95,21 @@ await t('recipient cannot change it either', assertFails(updateDoc(d(me, 'copies
 await t('recipient reads it', assertSucceeds(getDoc(d(me, 'copies/u1/items/c1'))));
 await t('recipient deletes it', assertSucceeds(deleteDoc(d(me, 'copies/u1/items/c1'))));
 
+// Diagram suggestions from your own AI assistant (suggest_diagram_change): only you write and read them.
+const sug = { fromUid: 'u1', fromEmail: '', fromDisplayName: 'Claude', kind: 'diagram', docId: 'd1', docTitle: 'Plan', diagramId: 'g1', diagramTitle: 'Flow', xml: '<mxGraphModel/>', baseSig: '1:a', summary: 'Renamed a box.', createdAt: 1 };
+await t('your assistant suggests a change', assertSucceeds(setDoc(d(me, 'suggestions/u1/items/s1'), sug)));
+await t('someone else cannot suggest into your inbox', assertFails(setDoc(d(other, 'suggestions/u1/items/s2'), { ...sug, fromUid: 'u2' })));
+await t('suggestion claiming another sender refused', assertFails(setDoc(d(me, 'suggestions/u1/items/s3'), { ...sug, fromUid: 'u2' })));
+await t('suggestion with an extra field refused', assertFails(setDoc(d(me, 'suggestions/u1/items/s4'), { ...sug, extra: 1 })));
+await t('suggestion of another kind refused', assertFails(setDoc(d(me, 'suggestions/u1/items/s5'), { ...sug, kind: 'doc' })));
+await t('suggestion over 300k refused', assertFails(setDoc(d(me, 'suggestions/u1/items/s6'), { ...sug, xml: 'x'.repeat(300001) })));
+await t('suggestion summary over 2000 refused', assertFails(setDoc(d(me, 'suggestions/u1/items/s7'), { ...sug, summary: 'x'.repeat(2001) })));
+await t('a suggestion cannot be changed', assertFails(updateDoc(d(me, 'suggestions/u1/items/s1'), { xml: '<mxfile/>' })));
+await t('someone else cannot read your suggestion', assertFails(getDoc(d(other, 'suggestions/u1/items/s1'))));
+await t('you find your suggestions for a diagram', assertSucceeds(getDocs(query(collection(me, 'suggestions/u1/items'), where('diagramId', '==', 'g1')))));
+await t('you read it', assertSucceeds(getDoc(d(me, 'suggestions/u1/items/s1'))));
+await t('you delete it', assertSucceeds(deleteDoc(d(me, 'suggestions/u1/items/s1'))));
+
 // Feedback: anyone files one (signed out too); only admins read, triage and delete.
 await t('signed out files feedback', assertSucceeds(setDoc(d(anon, 'feedback/f1'), { kind: 'error', message: 'boom' })));
 await t('empty message refused', assertFails(setDoc(d(anon, 'feedback/f2'), { kind: 'feedback', message: '' })));

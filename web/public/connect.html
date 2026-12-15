@@ -84,8 +84,9 @@
         <li>read your documents, with their notes, tables and threads</li>
         <li>search across them</li>
       </ul>
-      <p>It can't change or delete anything you have. What it reads goes to that assistant's provider, under their terms.</p>
+      <p>On its own it can't change or delete anything you have. What it reads goes to that assistant's provider, under their terms.</p>
       <label class="opt"><input type="checkbox" id="send-input" checked> <span><strong>Also let it send new drafts to your inbox.</strong> When you ask it to put something in Sakura, it sends a new document to your inbox; you preview it and choose to add it, as a Draft, or decline it. It never changes your existing documents.</span></label>
+      <label class="opt"><input type="checkbox" id="suggest-input" checked> <span><strong>Also let it suggest changes to your diagrams.</strong> When you ask it to change a diagram, it sends a suggestion to your inbox; you compare the diagram before and after and choose to apply it or discard it. Nothing changes until you apply it, and you can undo it.</span></label>
       <p class="muted">Signed in as <strong id="account-email"></strong>. You can disconnect it at any time in Sakura: Settings → Account → AI assistants.</p>
       <p class="warn" id="loopback-warning" hidden>Access goes to an app on this computer. Allow it only if you just started connecting from that app.</p>
       <div class="actions"><button type="button" id="deny-btn">Don't allow</button><button type="button" class="primary" id="allow-btn">Allow</button></div>
@@ -101,6 +102,7 @@
   <input type="hidden" name="idToken">
   <input type="hidden" name="refreshToken">
   <input type="hidden" name="send">
+  <input type="hidden" name="suggest">
 </form>
 <script type="module">
   const FIREBASE_SDK_VERSION = '10.14.1';
@@ -177,6 +179,7 @@
       form.elements.handle.value = handle;
       form.elements.decision.value = allow ? 'allow' : 'deny';
       form.elements.send.value = allow && $('send-input').checked ? '1' : '';
+      form.elements.suggest.value = allow && $('suggest-input').checked ? '1' : '';
       if (allow) {
         if (!user) { show('signin'); return; }
         show('sending');
