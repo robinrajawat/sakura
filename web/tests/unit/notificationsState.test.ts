@@ -32,12 +32,12 @@ describe('notifText (pure)', () => {
     expect(notifText({ id: '1', type: 'doc_copy', docTitle: 'Doc', addedDocId: 'd9' })).toBe('Added "Doc" to your documents');
   });
 
-  it('formats a diagram suggestion from the AI assistant', () => {
-    expect(notifText({ id: '1', type: 'diagram_suggestion', docTitle: 'Login flow' })).toBe(
-      'Your AI assistant suggested a change to the diagram "Login flow"'
+  it('formats a diagram suggestion from the AI assistant, naming its document', () => {
+    expect(notifText({ id: '1', type: 'diagram_suggestion', docTitle: 'Plan' })).toBe(
+      'Your AI assistant suggested a change to a diagram in "Plan"'
     );
     expect(notifText({ id: '1', type: 'diagram_suggestion' })).toBe(
-      'Your AI assistant suggested a change to the diagram "Untitled diagram"'
+      'Your AI assistant suggested a change to a diagram in "Untitled"'
     );
   });
 

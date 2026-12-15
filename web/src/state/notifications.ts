@@ -119,7 +119,8 @@ export function notifText(n: NotifItem): string {
     const from = n.fromDisplayName || n.fromEmail || 'Someone';
     return `${from} sent you a copy of "${title}"`;
   }
-  if (n.type === 'diagram_suggestion') return `Your AI assistant suggested a change to the diagram "${n.docTitle || 'Untitled diagram'}"`;
+  // The notice names the document; the review window names the diagram.
+  if (n.type === 'diagram_suggestion') return `Your AI assistant suggested a change to a diagram in "${n.docTitle || 'Untitled'}"`;
   return n.message || 'New notification';
 }
 

@@ -18880,7 +18880,7 @@ function declineInboxCopy(n){
   renderNotifList();
   let undone=false;
   const timer=setTimeout(()=>{ if(undone)return; deleteNotification(n.id).finally(()=>{ _decliningCopies.delete(n.id); renderNotifList(); }); },DECLINE_UNDO_MS);
-  showActionToast((n.type==='diagram_suggestion'?'Discarded the suggested change to \u201c'+(n.docTitle||'the diagram'):'Declined \u201c'+(n.docTitle||'a document'))+'\u201d','Undo',()=>{ undone=true; clearTimeout(timer); _decliningCopies.delete(n.id); renderNotifList(); },DECLINE_UNDO_MS);
+  showActionToast((n.type==='diagram_suggestion'?'Discarded the suggested diagram change in \u201c'+(n.docTitle||'the document'):'Declined \u201c'+(n.docTitle||'a document'))+'\u201d','Undo',()=>{ undone=true; clearTimeout(timer); _decliningCopies.delete(n.id); renderNotifList(); },DECLINE_UNDO_MS);
 }
 // Drafts from your AI assistant that you never added are removed after 30 days (owner 2026-11-25),
 // as long as versions are kept; a colleague's copy waits until you decide.
@@ -19205,8 +19205,9 @@ function notifText(n) {
         const from = n.fromDisplayName || n.fromEmail || 'Someone';
         return `${from} sent you a copy of "${title}"`;
     }
+    // The notice names the document; the review window names the diagram.
     if (n.type === 'diagram_suggestion')
-        return `Your AI assistant suggested a change to the diagram "${n.docTitle || 'Untitled diagram'}"`;
+        return `Your AI assistant suggested a change to a diagram in "${n.docTitle || 'Untitled'}"`;
     return n.message || 'New notification';
 }
 /** The cloud (Firestore) and local (device-only) notification channels merged, newest first. */
@@ -19458,8 +19459,8 @@ function renderNotifList(){
     if(isSuggestion){
       item.classList.add('notif-copy','notif-from-assistant');
       text.textContent='';
-      const strong=document.createElement('span'); strong.className='notif-copy-title'; strong.textContent=n.docTitle||'Untitled diagram';
-      text.append('Your AI assistant suggested a change to ',strong);
+      const strong=document.createElement('span'); strong.className='notif-copy-title'; strong.textContent=n.docTitle||'Untitled';
+      text.append('Your AI assistant suggested a change to a diagram in ',strong);
       meta.textContent='Nothing changes until you apply it \u00B7 '+formatRelativeTime(n.createdAt||Date.now());
       const actions=document.createElement('div'); actions.className='notif-copy-actions';
       const btn=(label,primary,fn)=>{ const b=document.createElement('button'); b.type='button'; b.className='notif-copy-btn'+(primary?' primary':''); b.textContent=label; b.addEventListener('click',e=>{ e.stopPropagation(); fn(); }); actions.appendChild(b); };

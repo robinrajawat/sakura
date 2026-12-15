@@ -58,8 +58,8 @@ async function setup(page: Page, { drawio = true, baseSig = 'match' }: { drawio?
     const docId = g('currentDocId') as string;
     const sig = baseSig === 'match' ? (g('diagramXmlSig') as (x: string) => string)(OLD) : 'stale';
     store['suggestions/me/items/s1'] = { fromUid: 'me', fromEmail: '', fromDisplayName: 'Claude', kind: 'diagram', docId, docTitle: 'Plan', diagramId: 'g1', diagramTitle: 'Login flow', xml: NEW, baseSig: sig, summary: 'Renamed the box to New.', createdAt: Date.now() };
-    store['notifications/me/items/n1'] = { type: 'diagram_suggestion', fromUid: 'me', docId: 's1', docTitle: 'Login flow', createdAt: Date.now(), read: false };
-    g(`notifItems = [{ id: 'n1', type: 'diagram_suggestion', fromUid: 'me', fromDisplayName: 'Claude', docId: 's1', docTitle: 'Login flow', createdAt: Date.now(), read: false },
+    store['notifications/me/items/n1'] = { type: 'diagram_suggestion', fromUid: 'me', docId: 's1', docTitle: 'Plan', createdAt: Date.now(), read: false };
+    g(`notifItems = [{ id: 'n1', type: 'diagram_suggestion', fromUid: 'me', fromDisplayName: 'Claude', docId: 's1', docTitle: 'Plan', createdAt: Date.now(), read: false },
                      { id: 'n2', type: 'diagram_suggestion', fromUid: 'someone-else', docId: 'sX', docTitle: 'Sneaky', createdAt: Date.now(), read: false }];
       toggleNotifMenu(true); renderNotifList();`);
     return docId;
@@ -72,7 +72,7 @@ test('review compares the diagram before and after; Apply keeps a version, repla
   // Only the assistant's own suggestion is in the inbox; one written by anyone else is not shown.
   const item = page.locator('#notif-list .notif-item');
   await expect(item).toHaveCount(1);
-  await expect(item).toContainText('Your AI assistant suggested a change to Login flow');
+  await expect(item).toContainText('Your AI assistant suggested a change to a diagram in Plan');
   await item.getByRole('button', { name: 'Review' }).click();
 
   const overlay = page.locator('#diagram-suggestion-overlay');

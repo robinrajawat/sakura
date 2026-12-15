@@ -84,7 +84,7 @@ describe('suggesting a diagram change', () => {
     expect(s).toMatchObject({ fromUid: 'u1', fromDisplayName: ASSISTANT_NAME, kind: 'diagram', docId: 'd1', docTitle: 'Auth design', diagramId: 'g1', diagramTitle: 'Sequence', xml: NEW, baseSig: diagramXmlSig(OLD), summary: 'Renamed Login to Sign in.', createdAt: NOW });
     // Exactly the keys firestore.rules allows.
     expect(Object.keys(s).sort()).toEqual(['baseSig', 'createdAt', 'diagramId', 'diagramTitle', 'docId', 'docTitle', 'fromDisplayName', 'fromEmail', 'fromUid', 'kind', 'summary', 'xml']);
-    expect(f.created[1][1]).toEqual({ type: 'diagram_suggestion', fromUid: 'u1', fromEmail: '', fromDisplayName: ASSISTANT_NAME, docId: 'sug1', docTitle: 'Sequence', createdAt: NOW, read: false });
+    expect(f.created[1][1]).toEqual({ type: 'diagram_suggestion', fromUid: 'u1', fromEmail: '', fromDisplayName: ASSISTANT_NAME, docId: 'sug1', docTitle: 'Auth design', createdAt: NOW, read: false });
     expect(f.removed).toEqual([]);
   });
   it('a new suggestion for the same diagram replaces the one still waiting', async () => {
