@@ -7,3 +7,15 @@
 .node-row.drag-over-below::after{bottom:1px}
 .node-row.drag-over-child{background:color-mix(in srgb,var(--accent) 10%, transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 26%, transparent)}
 #editor-pane.drag-over-end{box-shadow:inset 0 -2px 0 0 var(--accent)}
+/* The drag handle (owner 2026-12-15, Notion-style): the one way to move a row. In the margin left
+   of the row's dot, shown only while the pointer is over the row; on a touch screen without hover,
+   on the selected row. Its background covers a guide line it sits on. Never on a phone or in print. */
+.node-handle{position:absolute;top:calc((var(--row-line) - 18px) / 2 + 1px * var(--editor-scale) * var(--row-density));width:18px;height:18px;display:inline-flex;align-items:center;justify-content:center;border-radius:4px;color:var(--muted);background:var(--bg);cursor:grab;opacity:0;transition:opacity .12s;user-select:none;z-index:1}
+.node-handle.beside-chev{transform:translateX(-18px)}
+.node-row:hover>.node-handle{opacity:.55}
+.node-handle:hover{opacity:1 !important;background:var(--hover);color:var(--fg)}
+.node-row.dragging>.node-handle,body.node-dragging .node-handle{opacity:0}
+.node-row.drag-armed .node-handle{cursor:grabbing}
+@media (hover:none){.node-row.primary-selection>.node-handle{opacity:.55}}
+html.phone .node-handle{display:none}
+@media print{.node-handle{display:none !important}}

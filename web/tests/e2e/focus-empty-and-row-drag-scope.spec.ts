@@ -131,7 +131,11 @@ test.describe('Zooming into a childless node lets you actually add a first child
   });
 });
 
-test.describe('Node rows arm drag-reorder via a long press on the leading dot only, Dynalist-style', () => {
+test.describe('Node rows move by the drag handle only (owner 2026-12-15, Notion-style)', () => {
+  // Until 2026-12-15 a long press on the leading dot armed a reorder (Dynalist-style). Now the one
+  // way to move a row is the ⋮⋮ handle in the margin, shown while the pointer is over the row
+  // (as in Notion and Sakura's own To-Dos); the dot only selects (leaf) or folds (parent), and a
+  // move from it, or from the words, into another row still selects the range.
   // Dragging is tracked manually (mousemove/mouseup against dragState), not via native HTML5
   // draggable/dragstart -- a browser only recognizes a mousedown+move as a drag gesture near its
   // own start, so flipping `draggable` true mid-hold (after the long-press timer fires, with the
@@ -237,7 +241,7 @@ test.describe('Node rows arm drag-reorder via a long press on the leading dot on
     await page.mouse.up();
   });
 
-  test('pressing and holding on the leaf node-dot arms dragging, past the long-press threshold', async ({ page }) => {
+  test('pressing and holding on the leaf node-dot no longer arms dragging', async ({ page }) => {
     await page.goto('file://' + indexPath);
     await dismissOverlays(page);
 
@@ -259,9 +263,24 @@ test.describe('Node rows arm drag-reorder via a long press on the leading dot on
     await dot.dispatchEvent('mousedown', { bubbles: true, clientX: 10, clientY: 10 });
     await page.waitForTimeout(400);
 
-    await expect(row).toHaveClass(/drag-armed/);
-    await page.mouse.up();
     await expect(row).not.toHaveClass(/drag-armed/);
+    await page.mouse.up();
+  });
+
+  test('the handle is hidden until the pointer is over the row, and is not on a phone-sized screen', async ({ page }) => {
+    await page.goto('file://' + indexPath);
+    await dismissOverlays(page);
+    await page.evaluate(() => {
+      // @ts-expect-error
+      nodes = [{ id: 1, depth: 0, text: 'Alpha', parentId: null, isCheckbox: false, checked: false, note: '', tags: [], styles: {} }];
+      // @ts-expect-error
+      collapsedIds = new Set(); selectedId = null; multiSelectedIds = []; selectAllMode = false; editingId = null; nextId = 2; render();
+    });
+    const handle = page.locator('.node-row[data-id="1"] .node-handle');
+    await page.mouse.move(2, 2);
+    await expect(handle).toHaveCSS('opacity', '0');
+    await page.locator('.node-row[data-id="1"] .node-label').hover();
+    await expect.poll(async () => Number(await handle.evaluate((h) => getComputedStyle(h).opacity))).toBeGreaterThan(0.3);
   });
 
   test('a quick tap (no drag) on the leaf node-dot does not enter edit mode or move anything', async ({ page }) => {
@@ -290,34 +309,20 @@ test.describe('Node rows arm drag-reorder via a long press on the leading dot on
     expect(editingIdAfter).toBe(null);
   });
 
-  // A real mouse/trackpad is never perfectly still during a deliberate hold -- natural hand
-  // tremor easily drifts a few pixels over 300ms. The jitter tolerance (checked only once, right
-  // when the long-press timer fires) must absorb that or a genuine long-press-to-drag attempt
-  // silently fails every time, which is exactly what was reported live.
-  test('small jitter on the dot, well within the jitter tolerance during the hold, does not cancel arming', async ({ page }) => {
+  test('a click on the handle selects the row and moves nothing', async ({ page }) => {
     await page.goto('file://' + indexPath);
     await dismissOverlays(page);
-
     await page.evaluate(() => {
       // @ts-expect-error
-      nodes = [{ id: 1, depth: 0, text: 'Alpha', parentId: null, isCheckbox: false, checked: false, note: '', tags: [], styles: {} }];
+      nodes = [{ id: 1, depth: 0, text: 'Alpha', parentId: null, isCheckbox: false, checked: false, note: '', tags: [], styles: {} }, { id: 2, depth: 0, text: 'Beta', parentId: null, isCheckbox: false, checked: false, note: '', tags: [], styles: {} }];
       // @ts-expect-error
-      collapsedIds = new Set();
-      // @ts-expect-error
-      selectedId = null; multiSelectedIds = []; selectAllMode = false; focusedId = null; undoStack = []; editingId = null;
-      // @ts-expect-error
-      nextId = 2;
-      // @ts-expect-error
-      render();
+      collapsedIds = new Set(); selectedId = null; multiSelectedIds = []; selectAllMode = false; editingId = null; nextId = 3; render();
     });
-
-    const row = page.locator('.node-row[data-id="1"]');
-    const dot = row.locator('.node-dot');
-    await dot.dispatchEvent('mousedown', { bubbles: true, clientX: 10, clientY: 10 });
-    await page.mouse.move(22, 22); // ~17px of drift -- plausible hand tremor, under the tolerance
-    await page.waitForTimeout(400);
-
-    await expect(row).toHaveClass(/drag-armed/);
+    await page.locator('.node-row[data-id="2"] .node-label').hover();
+    await page.locator('.node-row[data-id="2"] .node-handle').click();
+    // @ts-expect-error
+    const after = await page.evaluate(() => ({ sel: selectedId, order: nodes.map((n: any) => n.id), editing: editingId }));
+    expect(after).toEqual({ sel: 2, order: [1, 2], editing: null });
   });
 
   test('a quick click on the fold dot of a row with children still toggles collapse instantly, no drag', async ({ page }) => {
@@ -351,7 +356,7 @@ test.describe('Node rows arm drag-reorder via a long press on the leading dot on
     await expect(row).not.toHaveClass(/dragging/);
   });
 
-  test('a long press on the fold dot of a row with children also arms dragging, Dynalist-style, without toggling collapse', async ({ page }) => {
+  test('a long press on the fold dot never arms dragging; letting go still folds', async ({ page }) => {
     // The fold dot is the most natural, visible place to press on a collapsed/foldable row --
     // it used to be excluded from arming entirely (to not fight with its own instant-mousedown
     // collapse toggle), which silently broke dragging for anyone who pressed there instead of
@@ -382,7 +387,7 @@ test.describe('Node rows arm drag-reorder via a long press on the leading dot on
     await foldDot.dispatchEvent('mousedown', { bubbles: true, clientX: 50, clientY: 50 });
     await page.waitForTimeout(400);
 
-    await expect(row).toHaveClass(/drag-armed/);
+    await expect(row).not.toHaveClass(/drag-armed/);
 
     // Releasing without ever moving resets it back to unarmed, same as the rest of the row, and
     // never toggled collapse (that only happens via onTap, when no drag ever started).
@@ -393,7 +398,7 @@ test.describe('Node rows arm drag-reorder via a long press on the leading dot on
     expect(collapsedAfter).toEqual([1]); // a bare arm-then-release with no movement still counts as a tap
   });
 
-  test('a full long-press-then-drag on a parent with a visible child actually reorders it, child included', async ({ page }) => {
+  test('dragging a parent with a visible child by its handle reorders it, child included', async ({ page }) => {
     await seedWelcomeSeen(page);
     await page.goto('file://' + indexPath);
     await dismissOverlays(page);
@@ -416,7 +421,8 @@ test.describe('Node rows arm drag-reorder via a long press on the leading dot on
       render();
     });
 
-    const dot = page.locator('.node-row[data-id="1"] .fold-dot');
+    const dot = page.locator('.node-row[data-id="1"] .node-handle');
+    await page.locator('.node-row[data-id="1"] .node-label').hover();
     const box = (await dot.boundingBox())!;
     const gammaRow = page.locator('.node-row[data-id="4"]');
     const gammaBox = (await gammaRow.boundingBox())!;
@@ -439,7 +445,7 @@ test.describe('Node rows arm drag-reorder via a long press on the leading dot on
     expect(after.depths).toEqual([0, 0, 0, 1]); // Parent/Child keep their relative depth
   });
 
-  test('a full long-press-then-drag started on the fold dot also reorders the row', async ({ page }) => {
+  test('a drag by the handle starts at once, with no press-and-hold, and never folds', async ({ page }) => {
     await seedWelcomeSeen(page);
     await page.goto('file://' + indexPath);
     await dismissOverlays(page);
@@ -462,13 +468,14 @@ test.describe('Node rows arm drag-reorder via a long press on the leading dot on
       render();
     });
 
-    const dot = page.locator('.node-row[data-id="1"] .fold-dot');
+    const dot = page.locator('.node-row[data-id="1"] .node-handle');
+    await page.locator('.node-row[data-id="1"] .node-label').hover();
     const box = (await dot.boundingBox())!;
     const gammaBox = (await page.locator('.node-row[data-id="4"]').boundingBox())!;
 
     await page.mouse.move(box.x + 3, box.y + 3);
     await page.mouse.down();
-    await page.waitForTimeout(400);
+    // no hold: the handle drags at once
     await page.mouse.move(gammaBox.x + 10, gammaBox.y + gammaBox.height - 3, { steps: 15 });
     await page.waitForTimeout(50);
     await page.mouse.up();
@@ -504,7 +511,8 @@ test.describe('Node rows arm drag-reorder via a long press on the leading dot on
       render();
     });
 
-    const parentDot = page.locator('.node-row[data-id="1"] .fold-dot');
+    const parentDot = page.locator('.node-row[data-id="1"] .node-handle');
+    await page.locator('.node-row[data-id="1"] .node-label').hover();
     const box = (await parentDot.boundingBox())!;
     const childBox = (await page.locator('.node-row[data-id="2"] .node-label').boundingBox())!;
 
@@ -550,7 +558,8 @@ test.describe('Node rows arm drag-reorder via a long press on the leading dot on
       render();
     });
 
-    const lastDot = page.locator('.node-row[data-id="3"] .node-dot');
+    const lastDot = page.locator('.node-row[data-id="3"] .node-handle');
+    await page.locator('.node-row[data-id="3"] .node-label').hover();
     const lastBox = (await lastDot.boundingBox())!;
     const firstRowBox = (await page.locator('.node-row[data-id="1"]').boundingBox())!;
     const paneBox = (await page.locator('#editor-pane').boundingBox())!;
@@ -595,7 +604,8 @@ test.describe('Node rows arm drag-reorder via a long press on the leading dot on
       render();
     });
 
-    const firstDot = page.locator('.node-row[data-id="1"] .node-dot');
+    const firstDot = page.locator('.node-row[data-id="1"] .node-handle');
+    await page.locator('.node-row[data-id="1"] .node-label').hover();
     const firstBox = (await firstDot.boundingBox())!;
     const lastRowBox = (await page.locator('.node-row[data-id="3"]').boundingBox())!;
     const paneBox = (await page.locator('#editor-pane').boundingBox())!;

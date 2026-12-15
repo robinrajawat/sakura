@@ -86,3 +86,11 @@ describe('repairTypedNumbers', () => {
     expect(list[1].marks).toEqual([]);
   });
 });
+
+describe('checkbox rows in a numbered list (owner 2026-12-15)', () => {
+  it('show no number and the numbering skips them: 1, box, 2', () => {
+    expect(computeListNumbers([
+      { depth: 0, numbered: true }, { depth: 1 }, { depth: 1, isCheckbox: true }, { depth: 1 }
+    ])).toEqual([0, 1, 0, 2]);
+  });
+});

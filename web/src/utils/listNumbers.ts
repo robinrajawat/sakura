@@ -11,11 +11,13 @@
 export interface NumberableRow {
   depth: number;
   numbered?: boolean;
+  /** A checkbox row shows its box instead of a number and the numbering skips it (1, ☐, 2), owner 2026-12-15. */
+  isCheckbox?: boolean;
 }
 
 /**
  * Each row's number in its parent's numbered list, or 0 when its parent isn't numbered (or it has
- * no parent row). Parents are found from depth in list order, so a list that leaves rows out
+ * no parent row, or it is a checkbox row). Parents are found from depth in list order, so a list that leaves rows out
  * (rows left out of an export, a zoomed-in branch) numbers what it actually shows.
  */
 export function computeListNumbers(list: NumberableRow[]): number[] {
@@ -24,7 +26,7 @@ export function computeListNumbers(list: NumberableRow[]): number[] {
     const depth = Math.max(0, Math.floor(row.depth || 0));
     open.length = Math.min(open.length, depth);
     const parent = depth > 0 ? open[depth - 1] : undefined;
-    const n = parent && parent.numbered ? ++parent.count : 0;
+    const n = parent && parent.numbered && !row.isCheckbox ? ++parent.count : 0;
     open[depth] = { numbered: !!row.numbered, count: 0 };
     return n;
   });
