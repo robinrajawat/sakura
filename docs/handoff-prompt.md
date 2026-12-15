@@ -186,11 +186,11 @@ Not built: a Cancel for AI actions (the 90 s timeout, #938, bounds them for now)
 
 ### Latest changes
 
+- **Screen no longer jumps back to the row being typed in (2026-12-15, owner: "feels odd").** Typing in a row, scrolling away and folding or opening something in another row made `render()` re-focus the typing row, and the browser scrolled to it. Now the caret goes back with `preventScroll` when that row was off screen before the redraw; a new row made by Enter (on screen when pressed) still scrolls into view. Test: `edit-row-offscreen-no-jump.spec.ts` (fails without the fix: a 900px jump).
+
 - **Checkbox as a row type, and the drag handle (2026-12-15, owner: "build it the best possible way, as per standard practice").** A checkbox row's box takes the dot's place (Docs/Notion: one marker per row; still per row, so lists can mix). In a numbered list its box sits in the number's slot and the numbering skips it (1, ☐, 2; `computeListNumbers`, so editor, PDF and exports agree). A checkbox row with children folds with a hover chevron (`.fold-chev`) left of its box. Rows move only by a hover ⋮⋮ handle in the margin (`.node-handle`, drags at once; on touch without hover, on the selected row; none on phones); the dot no longer arms a reorder, and a drag from the dot or words into another row still selects a range. Tests: `checkbox-row-type.spec.ts`, rewritten `focus-empty-and-row-drag-scope.spec.ts`.
 
 - **AI drafts and Markdown pick a table's Show as (2026-12-15, owner: "let's build the mcp part too").** A `<!-- show as: Cards -->` line directly above a Markdown table sets its display on import, so `send_document` drafts can ask for Cards, a timeline, a chart and so on (the tool description lists each display and what it needs; "plain table is usually right"). Nothing is checked on the way in: a display that doesn't fit already shows as a plain table. Export (the app's and `get_document`'s) writes the line back, so displays round-trip. `web/src/utils/tableDisplayHint.ts`. A "Lanes by ‹column›" board or a moved timeline date column comes back as a plain Status board / Timeline. Merging redeploys the Worker.
-
-- **Typed number in a numbered list (2026-12-15, owner: "fix case b").** In a list that is already numbered, typing the row's own number ("2. " in the second row) in an empty row is absorbed, so it no longer shows twice ("2. 2. Analyse"); Ctrl/Cmd+Z gives it back as text. Any other number, or "2. " in an unnumbered list, stays as typed (only "1. " starts a list, as in Docs/Notion). `listFromTypedNumber`; tests in `numbered-list-routes.spec.ts`.
 
 ### In progress / not built
 
