@@ -30,6 +30,8 @@ export interface MdExportRow {
   noteMd?: string;
   /** Each table as rows of cell text (from mdTableToGrid). */
   tables?: string[][][];
+  /** Per table, its `<!-- show as: … -->` line (tableDisplayHint.ts), '' for a plain table. */
+  tableHints?: string[];
   /** One-line mentions of what Markdown can't hold: "Picture: Floor plan", "Diagram: Flow". */
   mentions?: string[];
 }
@@ -283,7 +285,13 @@ export function mdSerializeDocument(title: string, rows: MdExportRow[]): string 
   const blocksFor = (r: MdExportRow): string[] => {
     const b: string[] = [];
     if (r.noteMd && r.noteMd.trim()) b.push(...r.noteMd.split('\n'), '');
-    for (const t of r.tables || []) { const md = mdGridToTable(t); if (md.length) b.push(...md, ''); }
+    (r.tables || []).forEach((t, k) => {
+      const md = mdGridToTable(t);
+      if (!md.length) return;
+      const hint = r.tableHints?.[k];
+      if (hint) b.push(hint);
+      b.push(...md, '');
+    });
     for (const m of r.mentions || []) b.push('*\\[' + mdEscape(m) + '\\]*', '');
     while (b.length && b[b.length - 1] === '') b.pop();
     return b;

@@ -150,3 +150,14 @@ describe('numbered lists', () => {
   });
 });
 
+
+// Owner 2026-12-15: a document read by the assistant says how each table is shown.
+describe('table display hints when reading', () => {
+  it('writes a show-as line above a table shown as something other than a table', () => {
+    const md = documentToMarkdown({ title: 'Plan', nodes: [
+      { id: 1, depth: 0, text: 'Results', tables: ['<table data-table-display="board"><thead><tr><th>Item</th><th>Status</th></tr></thead><tbody><tr><td>A</td><td>Open</td></tr></tbody></table>', '<table><tbody><tr><td>x</td><td>y</td></tr></tbody></table>'] }
+    ] });
+    expect(md).toContain('<!-- show as: Status board -->\n  | Item | Status |');
+    expect(md.match(/show as/g)).toHaveLength(1);
+  });
+});

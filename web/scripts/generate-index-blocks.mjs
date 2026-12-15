@@ -436,6 +436,14 @@ initAiProvidersState({
     footer: ''
   },
   {
+    // "Show as" hints in Markdown (owner 2026-12-15): `<!-- show as: Cards -->` above a table.
+    // Read by Markdown import (and AI drafts), written by Markdown export.
+    name: 'tableDisplayHint',
+    sourceFile: 'src/utils/tableDisplayHint.ts',
+    testFile: 'tests/unit/tableDisplayHint.test.ts',
+    footer: ''
+  },
+  {
     // Markdown import (owner 2026-11-19, docs/markdown-plan.md): pure parser. importMarkdownText in
     // index.html turns its rows into nodes and sanitizes every note and table, like OPML.
     name: 'markdownImport',

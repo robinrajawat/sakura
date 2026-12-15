@@ -14,6 +14,7 @@
  */
 
 import { mdSerializeDocument, mdFromNoteHtml, mdTableToGrid, type MdExportRow } from '../../web/src/utils/markdownExport';
+import { tableDisplayHintLine } from '../../web/src/utils/tableDisplayHint';
 import { parseHtmlFragment, findFirst, htmlToText } from './htmlTree';
 import type { FirestoreReader } from './firestoreRest';
 
@@ -94,9 +95,10 @@ export function documentToMarkdown(doc: Rec): string {
       for (const im of arr(n.images)) mentions.push('Picture' + (str(im.caption) ? ': ' + str(im.caption) : ''));
       for (const d of diagrams.filter((d) => d.anchorNodeId != null && String(d.anchorNodeId) === String(n.id))) mentions.push('Diagram' + (str(d.title) ? ': ' + str(d.title) : ''));
       mentions.push(...threadLines(remarks.filter((r) => r.anchorNodeId != null && String(r.anchorNodeId) === String(n.id))));
-      const tables = (Array.isArray(n.tables) ? n.tables : [])
-        .map((t) => { const tb = findFirst(parseHtmlFragment(str(t)), 'TABLE'); return tb ? mdTableToGrid(tb) : []; })
-        .filter((g) => g.length);
+      // Each table with its "show as" line, so the assistant sees how it is displayed.
+      const tbls = (Array.isArray(n.tables) ? n.tables : [])
+        .map((t) => { const tb = findFirst(parseHtmlFragment(str(t)), 'TABLE'); return tb ? { grid: mdTableToGrid(tb), hint: tableDisplayHintLine((a) => tb.getAttribute?.(a)) } : null; })
+        .filter((t): t is { grid: string[][]; hint: string } => !!t && t.grid.length > 0);
       const styles = (n.styles && typeof n.styles === 'object' ? n.styles : {}) as Rec;
       return {
         text: str(n.text),
@@ -107,7 +109,8 @@ export function documentToMarkdown(doc: Rec): string {
         checked: !!n.checked,
         numbered: !!n.numbered,
         noteMd: str(n.note) ? mdFromNoteHtml(parseHtmlFragment(str(n.note))) : '',
-        tables,
+        tables: tbls.map((t) => t.grid),
+        tableHints: tbls.map((t) => t.hint),
         mentions
       };
     });

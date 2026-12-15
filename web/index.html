@@ -27764,6 +27764,94 @@ function serializeOpmlCore(scopeNodes, title, includeNotes, stripHtmlToText, dat
 }
 
 /* GENERATED:serializeOpml:END */
+/* GENERATED:tableDisplayHint:START — DO NOT EDIT BY HAND. Source of truth: src/utils/tableDisplayHint.ts (tests: tests/unit/tableDisplayHint.test.ts). Regenerate with `npm run generate` after changing the source; CI fails if this block drifts from what the generator produces (see .github/workflows/ci.yml and scripts/generate-index-blocks.mjs). */
+/**
+ * "Show as" hints in Markdown (owner 2026-12-15). A line `<!-- show as: Cards -->` directly above
+ * a Markdown table says how Sakura should display it: Markdown import (and so drafts an AI
+ * assistant sends) sets the table's display from it, and Markdown export writes it for every table
+ * not shown as a plain table, so a document round-trips. An HTML comment because other Markdown
+ * apps hide it.
+ *
+ * Only the display is set here, never checked: a display that doesn't fit the table's content
+ * shows as a plain table (the app's own fit rules, at render), so a wrong hint is harmless.
+ *
+ * Wired into index.html via scripts/generate-index-blocks.mjs's `tableDisplayHint` block.
+ */
+/** Each display: its name as written in the hint, and the table attributes that store it. */
+const TABLE_DISPLAY_HINTS = {
+    chips: { label: 'Chips', attrs: { 'data-table-display': 'chips' } },
+    inline: { label: 'Inline', attrs: { 'data-table-display': 'inline' } },
+    cards: { label: 'Cards', attrs: { 'data-feature-chart': '1', 'data-chart-type': 'cards' } },
+    rowcards: { label: 'Row cards', attrs: { 'data-table-display': 'rowcards' } },
+    progress: { label: 'Progress bars', attrs: { 'data-table-display': 'progress' } },
+    board: { label: 'Status board', attrs: { 'data-table-display': 'board' } },
+    proscons: { label: 'Pros & cons', attrs: { 'data-table-display': 'proscons' } },
+    api: { label: 'API request', attrs: { 'data-table-display': 'api' } },
+    timeline: { label: 'Timeline', attrs: { 'data-table-display': 'timeline' } },
+    'timeline:horizontal': { label: 'Horizontal timeline', attrs: { 'data-table-display': 'timeline', 'data-timeline-layout': 'horizontal' } },
+    'chart:bar': { label: 'Bar chart', attrs: { 'data-feature-chart': '1', 'data-chart-type': 'bar' } },
+    'chart:stackedBar': { label: 'Stacked bar chart', attrs: { 'data-feature-chart': '1', 'data-chart-type': 'stackedBar' } },
+    'chart:line': { label: 'Line chart', attrs: { 'data-feature-chart': '1', 'data-chart-type': 'line' } },
+    'chart:pie': { label: 'Pie chart', attrs: { 'data-feature-chart': '1', 'data-chart-type': 'pie' } },
+    'chart:doughnut': { label: 'Doughnut chart', attrs: { 'data-feature-chart': '1', 'data-chart-type': 'doughnut' } }
+};
+/** The display names a hint accepts, as the tool description lists them. */
+const TABLE_DISPLAY_HINT_NAMES = Object.values(TABLE_DISPLAY_HINTS).map((d) => d.label);
+function tdhSquash(s) {
+    return s.toLowerCase().replace(/&/g, 'and').replace(/[^a-z]/g, '');
+}
+/** Other spellings people (and assistants) write. */
+const TABLE_DISPLAY_ALIASES = {
+    table: 'table', plaintable: 'table', card: 'cards', kpicards: 'cards', rowcard: 'rowcards',
+    progress: 'progress', progressbar: 'progress', board: 'board', statusboard: 'board', kanban: 'board',
+    prosandcons: 'proscons', proscons: 'proscons', api: 'api', apirequest: 'api', verticaltimeline: 'timeline',
+    bar: 'chart:bar', barchart: 'chart:bar', stackedbar: 'chart:stackedBar', line: 'chart:line', linechart: 'chart:line',
+    pie: 'chart:pie', doughnut: 'chart:doughnut', donut: 'chart:doughnut', donutchart: 'chart:doughnut', codes: 'chips'
+};
+const TABLE_DISPLAY_HINT_RE = /^[ \t]*<!--[ \t]*show[ \t]+as[ \t]*:?[ \t]*([^<>]{1,40}?)[ \t]*-->[ \t]*$/i;
+/**
+ * The display a `<!-- show as: … -->` line names: a key ('cards', 'chart:bar', …), 'table' for a
+ * plain table, or null when the line isn't a hint or names no display Sakura has.
+ */
+function parseTableDisplayHint(line) {
+    const m = TABLE_DISPLAY_HINT_RE.exec(String(line ?? ''));
+    if (!m)
+        return null;
+    const name = tdhSquash(m[1]);
+    if (TABLE_DISPLAY_ALIASES[name])
+        return TABLE_DISPLAY_ALIASES[name];
+    for (const [key, d] of Object.entries(TABLE_DISPLAY_HINTS))
+        if (tdhSquash(d.label) === name)
+            return key;
+    return null;
+}
+/** The attributes (` data-…="…"`) a `<table` tag gets for a display key; '' for a plain table. */
+function tableDisplayHintAttrs(key) {
+    const d = key ? TABLE_DISPLAY_HINTS[key] : undefined;
+    if (!d)
+        return '';
+    return Object.entries(d.attrs).map(([k, v]) => ' ' + k + '="' + v + '"').join('');
+}
+/**
+ * The hint line for a table element, from the attributes that store its display; '' for a plain
+ * table. Reads attributes only, so it works on a DOM table or the Worker's minimal HTML tree.
+ */
+function tableDisplayHintLine(getAttr) {
+    const display = getAttr('data-table-display') || '';
+    let key = '';
+    if (display === 'timeline')
+        key = getAttr('data-timeline-layout') === 'horizontal' ? 'timeline:horizontal' : 'timeline';
+    else if (display)
+        key = display;
+    else if (getAttr('data-feature-chart') === '1') {
+        const t = getAttr('data-chart-type') || 'bar';
+        key = t === 'cards' ? 'cards' : 'chart:' + t;
+    }
+    const d = TABLE_DISPLAY_HINTS[key];
+    return d ? '<!-- show as: ' + d.label + ' -->' : '';
+}
+
+/* GENERATED:tableDisplayHint:END */
 /* GENERATED:markdownImport:START — DO NOT EDIT BY HAND. Source of truth: src/utils/markdownImport.ts (tests: tests/unit/markdownImport.test.ts). Regenerate with `npm run generate` after changing the source; CI fails if this block drifts from what the generator produces (see .github/workflows/ci.yml and scripts/generate-index-blocks.mjs). */
 /**
  * Markdown import (owner 2026-11-19, spec: docs/markdown-plan.md). Turns one `.md` file into the
@@ -28087,10 +28175,11 @@ function mdSplitTableRow(line) {
 function mdCellHtml(md) {
     return mdEscHtml(mdParseInline(md).text);
 }
-function mdTableToHtml(header, body) {
+/** `display` is a key from tableDisplayHint.ts (a `<!-- show as: … -->` line above the table). */
+function mdTableToHtml(header, body, display) {
     const cols = Math.max(1, header.length);
     const fit = (r) => Array.from({ length: cols }, (_, j) => r[j] ?? '');
-    return ('<table><thead><tr>' + fit(header).map((c) => '<th>' + mdCellHtml(c) + '</th>').join('') + '</tr></thead><tbody>' +
+    return ('<table' + tableDisplayHintAttrs(display) + '><thead><tr>' + fit(header).map((c) => '<th>' + mdCellHtml(c) + '</th>').join('') + '</tr></thead><tbody>' +
         body.map((r) => '<tr>' + fit(r).map((c) => '<td>' + mdCellHtml(c) + '</td>').join('') + '</tr>').join('') +
         '</tbody></table>');
 }
@@ -28158,6 +28247,14 @@ function parseMarkdown(input) {
         paraTarget = 'row';
     };
     const closeLists = () => { listStack = []; };
+    // A GitHub table starts at line j: a row of cells followed by a delimiter row.
+    const isTableStart = (j) => {
+        const l = lines[j];
+        const d = lines[j + 1];
+        return l !== undefined && d !== undefined && l.includes('|') && MD_TABLE_DELIM_RE.test(d) && d.includes('-') && mdSplitTableRow(d).length === mdSplitTableRow(l).length;
+    };
+    // The display a `<!-- show as: … -->` line just above the next table asked for.
+    let tableHint = null;
     let i = 0;
     // Front matter: a --- block at the very top.
     if (/^---[ \t]*$/.test(lines[0] ?? '')) {
@@ -28200,8 +28297,16 @@ function parseMarkdown(input) {
             blankSeen = false;
             continue;
         }
+        // A "show as" hint (tableDisplayHint.ts) directly above a table sets its display; anywhere
+        // else the line is an ordinary comment.
+        const hint = parseTableDisplayHint(line);
+        if (hint && isTableStart(i + 1)) {
+            flushPara();
+            tableHint = hint;
+            continue;
+        }
         // GitHub table: a row of cells followed by a delimiter row.
-        if (line.includes('|') && i + 1 < lines.length && MD_TABLE_DELIM_RE.test(lines[i + 1]) && lines[i + 1].includes('-') && mdSplitTableRow(lines[i + 1]).length === mdSplitTableRow(line).length) {
+        if (isTableStart(i)) {
             flushPara();
             const header = mdSplitTableRow(line);
             const body = [];
@@ -28214,7 +28319,8 @@ function parseMarkdown(input) {
             }
             i = j - 1;
             const target = inItem ? currentItem() : attachTarget();
-            target.tables.push(mdTableToHtml(header, body));
+            target.tables.push(mdTableToHtml(header, body, tableHint));
+            tableHint = null;
             blankSeen = false;
             continue;
         }
@@ -28635,11 +28741,15 @@ function mdSerializeDocument(title, rows) {
         const b = [];
         if (r.noteMd && r.noteMd.trim())
             b.push(...r.noteMd.split('\n'), '');
-        for (const t of r.tables || []) {
+        (r.tables || []).forEach((t, k) => {
             const md = mdGridToTable(t);
-            if (md.length)
-                b.push(...md, '');
-        }
+            if (!md.length)
+                return;
+            const hint = r.tableHints?.[k];
+            if (hint)
+                b.push(hint);
+            b.push(...md, '');
+        });
         for (const m of r.mentions || [])
             b.push('*\\[' + mdEscape(m) + '\\]*', '');
         while (b.length && b[b.length - 1] === '')
@@ -29161,8 +29271,9 @@ function exportMarkdown(){
     for(const d of diagrams.filter(d=>d.anchorNodeId===n.id)){ counts.diagram++; mentions.push('Diagram'+(d.title?': '+d.title:'')); }
     for(const q of qaItems.filter(q=>q.sourceNodeId===n.id)){ counts.thread++; const t=stripHtmlToText(q.question||q.text||'').trim(); mentions.push('Thread'+(t?': '+t:'')); }
     for(const r of remarks.filter(r=>r.anchorNodeId===n.id)){ counts.remark++; const t=stripHtmlToText(r.title||r.text||'').trim(); mentions.push('Remark'+(t?': '+t:'')); }
-    const tables=(Array.isArray(n.tables)?n.tables:[]).map(t=>{ const tb=htmlRoot(t).querySelector('table'); return tb?mdTableToGrid(tb):[]; }).filter(g=>g.length);
-    return {text:n.text||'',marks:rowMarksOf(n),depth:n.depth||0,heading:n.styles?.heading||0,isCheckbox:!!n.isCheckbox,checked:!!n.checked,numbered:!!n.numbered,noteMd:n.note?mdFromNoteHtml(htmlRoot(n.note)):'',tables,mentions};
+    // Each table with its "show as" line, so the display comes back on import (tableDisplayHint.ts).
+    const tbls=(Array.isArray(n.tables)?n.tables:[]).map(t=>{ const tb=htmlRoot(t).querySelector('table'); return tb?{grid:mdTableToGrid(tb),hint:tableDisplayHintLine(a=>tb.getAttribute(a))}:null; }).filter(t=>t&&t.grid.length);
+    return {text:n.text||'',marks:rowMarksOf(n),depth:n.depth||0,heading:n.styles?.heading||0,isCheckbox:!!n.isCheckbox,checked:!!n.checked,numbered:!!n.numbered,noteMd:n.note?mdFromNoteHtml(htmlRoot(n.note)):'',tables:tbls.map(t=>t.grid),tableHints:tbls.map(t=>t.hint),mentions};
   });
   const title=(getMeta().title||'').trim();
   const fileTitle=(title||'Untitled').replace(/[\\/:*?"<>|]+/g,'_');

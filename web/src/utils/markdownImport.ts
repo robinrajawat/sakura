@@ -12,6 +12,7 @@
  */
 
 import { repairTypedNumbers } from './listNumbers';
+import { parseTableDisplayHint, tableDisplayHintAttrs } from './tableDisplayHint';
 
 export interface MdMark {
   s: number;
@@ -317,11 +318,12 @@ function mdCellHtml(md: string): string {
   return mdEscHtml(mdParseInline(md).text);
 }
 
-export function mdTableToHtml(header: string[], body: string[][]): string {
+/** `display` is a key from tableDisplayHint.ts (a `<!-- show as: … -->` line above the table). */
+export function mdTableToHtml(header: string[], body: string[][], display?: string | null): string {
   const cols = Math.max(1, header.length);
   const fit = (r: string[]) => Array.from({ length: cols }, (_, j) => r[j] ?? '');
   return (
-    '<table><thead><tr>' + fit(header).map((c) => '<th>' + mdCellHtml(c) + '</th>').join('') + '</tr></thead><tbody>' +
+    '<table' + tableDisplayHintAttrs(display) + '><thead><tr>' + fit(header).map((c) => '<th>' + mdCellHtml(c) + '</th>').join('') + '</tr></thead><tbody>' +
     body.map((r) => '<tr>' + fit(r).map((c) => '<td>' + mdCellHtml(c) + '</td>').join('') + '</tr>').join('') +
     '</tbody></table>'
   );
@@ -386,6 +388,14 @@ export function parseMarkdown(input: string): MdImportResult {
     paraTarget = 'row';
   };
   const closeLists = () => { listStack = []; };
+  // A GitHub table starts at line j: a row of cells followed by a delimiter row.
+  const isTableStart = (j: number): boolean => {
+    const l = lines[j];
+    const d = lines[j + 1];
+    return l !== undefined && d !== undefined && l.includes('|') && MD_TABLE_DELIM_RE.test(d) && d.includes('-') && mdSplitTableRow(d).length === mdSplitTableRow(l).length;
+  };
+  // The display a `<!-- show as: … -->` line just above the next table asked for.
+  let tableHint: string | null = null;
 
   let i = 0;
   // Front matter: a --- block at the very top.
@@ -430,8 +440,17 @@ export function parseMarkdown(input: string): MdImportResult {
       continue;
     }
 
+    // A "show as" hint (tableDisplayHint.ts) directly above a table sets its display; anywhere
+    // else the line is an ordinary comment.
+    const hint = parseTableDisplayHint(line);
+    if (hint && isTableStart(i + 1)) {
+      flushPara();
+      tableHint = hint;
+      continue;
+    }
+
     // GitHub table: a row of cells followed by a delimiter row.
-    if (line.includes('|') && i + 1 < lines.length && MD_TABLE_DELIM_RE.test(lines[i + 1]) && lines[i + 1].includes('-') && mdSplitTableRow(lines[i + 1]).length === mdSplitTableRow(line).length) {
+    if (isTableStart(i)) {
       flushPara();
       const header = mdSplitTableRow(line);
       const body: string[][] = [];
@@ -443,7 +462,8 @@ export function parseMarkdown(input: string): MdImportResult {
       }
       i = j - 1;
       const target = inItem ? currentItem()! : attachTarget();
-      target.tables.push(mdTableToHtml(header, body));
+      target.tables.push(mdTableToHtml(header, body, tableHint));
+      tableHint = null;
       blankSeen = false;
       continue;
     }
