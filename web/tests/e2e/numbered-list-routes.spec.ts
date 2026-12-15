@@ -125,3 +125,40 @@ test('where Shift+7 types "/" (Danish, German), Ctrl/Cmd+Shift+7 stays Open Sear
   expect(await numbered(page)).toBe(false);
   await expect(page.locator('#qa-dropdown')).toHaveClass(/\bopen\b/);
 });
+
+// Owner 2026-12-15: in a list that's already numbered, typing the row's own number would show it
+// twice ("2. 2. Analyse"); it's taken as the number instead. Any other number stays as typed.
+test('in a numbered list, typing the row\'s own number is absorbed; another number stays', async ({ page }) => {
+  await open(page);
+  await page.evaluate(() => (window as any).eval('nodes[0].numbered = true; render();'));
+  await editRow(page, 4);
+  await page.keyboard.type('3. ');
+  await expect.poll(() => page.evaluate(() => (window as any).eval('nodes[3].text'))).toBe('');
+  expect(await page.evaluate(() => (window as any).eval('editingId'))).toBe(4);
+  await page.keyboard.type('Save it');
+  await expect.poll(() => page.evaluate(() => (window as any).eval('nodes[3].text'))).toBe('Save it');
+  expect(await numbered(page)).toBe(true);
+  // Ctrl/Cmd+Z right away gives the typed number back as text, list still numbered.
+  await page.keyboard.press('Escape');
+  await page.evaluate(() => (window as any).eval(`nodes[3].text = ''; render();`));
+  await editRow(page, 4);
+  await page.keyboard.type('3. ');
+  await expect.poll(() => page.evaluate(() => (window as any).eval('nodes[3].text'))).toBe('');
+  await page.keyboard.press(`${mod}+z`);
+  await expect.poll(() => page.evaluate(() => (window as any).eval('nodes[3].text'))).toBe('3. ');
+  expect(await numbered(page)).toBe(true);
+  // A number that isn't the row's own stays as typed.
+  await page.keyboard.press('Escape');
+  await page.evaluate(() => (window as any).eval(`nodes[3].text = ''; render();`));
+  await editRow(page, 4);
+  await page.keyboard.type('5. ');
+  await expect.poll(() => page.evaluate(() => (window as any).eval('nodes[3].text'))).toBe('5. ');
+});
+
+test('in a list that isn\'t numbered, "2. " stays as typed', async ({ page }) => {
+  await open(page);
+  await editRow(page, 4);
+  await page.keyboard.type('2. ');
+  expect(await numbered(page)).toBe(false);
+  await expect.poll(() => page.evaluate(() => (window as any).eval('nodes[3].text'))).toBe('2. ');
+});
