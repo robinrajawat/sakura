@@ -94,6 +94,8 @@ test('review compares the diagram before and after; Apply keeps a version, repla
   await expect(overlay).not.toHaveClass(/open/);
   await expect.poll(() => page.evaluate('diagrams[0].xml')).toContain('value="New"');
   expect(await page.evaluate('diagrams[0].previewSvg')).toBe(newPic);
+  // The result is shown: the diagram opens under its row.
+  expect(await page.evaluate('inlineExpandDiagramNodeIds.has(1)')).toBe(true);
   // The suggestion and its notice are gone; a version of the document as it was is kept.
   await expect.poll(() => storeKeys(page)).not.toContain('suggestions/me/items/s1');
   expect(await storeKeys(page)).not.toContain('notifications/me/items/n1');
