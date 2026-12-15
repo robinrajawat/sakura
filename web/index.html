@@ -25779,7 +25779,8 @@ const aiOutlineBtn=document.getElementById('es-ai-outline-btn'); if(aiOutlineBtn
   const iColor=node.styles.color?`var(--fc-${node.styles.color})`:'var(--node-fg)';
   // Phone: a checkbox row keeps its box while typed in, so the words don't jump left on every tap
   // (audit 2026-11-30). The desktop keeps its own behaviour.
-  if(isPhoneLayout()&&isCheckboxNode(node)){const cb=document.createElement('span'); cb.className='node-cb'+(node.checked?' cb-checked':''); cb.addEventListener('mousedown',e=>e.preventDefault()); cb.addEventListener('click',e=>{e.stopPropagation(); e.preventDefault(); commitEdit(); toggleCheckbox(node.id)}); row.appendChild(cb); if(node.checked)row.classList.add('cb-done')}
+  /* The box stays while the row is typed in (owner 2026-12-15: it vanished and the row shifted, now that it stands in for the dot). */
+  if((isPhoneLayout()||cbRow)&&isCheckboxNode(node)){const cb=document.createElement('span'); cb.className='node-cb'+(node.checked?' cb-checked':''); cb.addEventListener('mousedown',e=>e.preventDefault()); cb.addEventListener('click',e=>{e.stopPropagation(); e.preventDefault(); commitEdit(); toggleCheckbox(node.id)}); row.appendChild(cb); if(node.checked)row.classList.add('cb-done')}
   const input=document.createElement('div'); input.className='node-input'+stCls; input.contentEditable='true'; input.style.color=iColor;
   input.id='in-'+node.id; input.spellcheck=spellcheckEnabled;
 

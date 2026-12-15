@@ -54,3 +54,18 @@ test('a checkbox row with rows under it folds with its chevron; its box still ti
   await row(page, 6).locator('.node-cb').click();
   expect(await page.evaluate(() => (window as any).eval('nodes[5].checked'))).toBe(true);
 });
+
+test('typing in a checkbox row keeps its box in place; the words do not move', async ({ page }) => {
+  await open(page);
+  const left = () => page.evaluate(() => Math.round(document.querySelector('.node-row[data-id="6"] .node-cb')!.getBoundingClientRect().left));
+  const textLeft = () => page.evaluate(() => Math.round((document.querySelector('.node-row[data-id="6"] .node-label, .node-row[data-id="6"] .node-input') as HTMLElement).getBoundingClientRect().left));
+  const [boxBefore, textBefore] = [await left(), await textLeft()];
+  await row(page, 6).locator('.node-label').click();
+  expect(await page.evaluate(() => (window as any).eval('editingId'))).toBe(6);
+  await expect(row(page, 6).locator('.node-cb')).toHaveCount(1);
+  expect(await left()).toBe(boxBefore);
+  expect(Math.abs((await textLeft()) - textBefore)).toBeLessThanOrEqual(1);
+  // The box still ticks while typing.
+  await row(page, 6).locator('.node-cb').click();
+  expect(await page.evaluate(() => (window as any).eval('nodes[5].checked'))).toBe(true);
+});
