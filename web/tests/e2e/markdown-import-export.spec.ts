@@ -132,3 +132,28 @@ test('an .opml file still imports through the same Import item', async ({ page }
   await page.locator('#sakura-opml-file-input').setInputFiles({ name: 'x.opml', mimeType: 'text/x-opml', buffer: Buffer.from(opml) });
   await expect.poll(async () => (await docState(page)).rows.map((r) => [r.depth, r.text])).toEqual([[0, 'A'], [1, 'B']]);
 });
+
+// "Show as" hints (owner 2026-12-15): `<!-- show as: … -->` above a table sets its display on
+// import (AI drafts use the same import); a display that doesn't fit shows as a plain table; export
+// writes the hint back.
+test('a show-as line sets a table\'s display; one that does not fit shows as a table; export keeps it', async ({ page }) => {
+  const md = [
+    '# Hints', '',
+    '- Results', '  <!-- show as: Cards -->', '  | Metric | Value |', '  | --- | --- |', '  | Orders | 1,240 |', '  | Returns | 2% |', '',
+    '- Plan', '  <!-- show as: Timeline -->', '  | Date | Milestone |', '  | --- | --- |', '  | 2026-01-10 | Kick-off |', '  | 2026-03-01 | Go-live |', '',
+    '- Team', '  <!-- show as: Cards -->', '  | Name | Role |', '  | --- | --- |', '  | Sam | Lead |', '  | Alex | Design |', ''
+  ].join('\n');
+  await page.locator('#sakura-opml-file-input').setInputFiles({ name: 'hints.md', mimeType: 'text/markdown', buffer: Buffer.from(md) });
+  await expect.poll(async () => (await docState(page)).rows.length).toBe(3);
+  await expect(page.locator('.pv-table-card').first()).toBeVisible();
+  await expect(page.locator('.pv-table-card')).toHaveCount(2);
+  await expect(page.locator('.pv-timeline')).toHaveCount(1);
+  // "Team" has no numbers: Cards doesn't fit, so it shows as a plain table.
+  await expect(page.locator('table').filter({ hasText: 'Alex' }).first()).toBeVisible();
+
+  await page.locator('#doc-share-chip').click();
+  const [download] = await Promise.all([page.waitForEvent('download'), page.locator('#share-menu [data-save="md"]').click()]);
+  const out = fs.readFileSync((await download.path())!, 'utf8');
+  expect(out).toContain('<!-- show as: Cards -->\n  | Metric | Value |');
+  expect(out).toContain('<!-- show as: Timeline -->\n  | Date | Milestone |');
+});

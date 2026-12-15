@@ -120,3 +120,20 @@ describe('numbered lists in a draft', () => {
   });
 });
 
+
+// Owner 2026-12-15: the assistant can ask for a table's display with a "show as" line above it.
+describe('table display hints', () => {
+  it('a show-as line sets the table\'s display; tables without one stay plain', () => {
+    const md = ['- Results', '  <!-- show as: Cards -->', '  | Metric | Value |', '  | --- | --- |', '  | Orders | 1,240 |', '  | Returns | 2% |', '- Risks', '  | Risk | Owner |', '  | --- | --- |', '  | Delay | Sam |'].join('\n');
+    const built = buildDraft({ title: 'Plan', markdown: md }, 1);
+    if (typeof built === 'string') throw new Error(built);
+    const nodes = built.doc.nodes as Array<{ tables: string[] }>;
+    expect(nodes[0].tables[0]).toMatch(/^<table data-feature-chart="1" data-chart-type="cards">/);
+    expect(nodes[1].tables[0]).toMatch(/^<table><thead>/);
+  });
+  it('an unknown display name is ignored', () => {
+    const built = buildDraft({ title: 'Plan', markdown: ['- A', '  <!-- show as: hologram -->', '  | x | y |', '  | - | - |', '  | 1 | 2 |'].join('\n') }, 1);
+    if (typeof built === 'string') throw new Error(built);
+    expect((built.doc.nodes as Array<{ tables: string[] }>)[0].tables[0]).toMatch(/^<table><thead>/);
+  });
+});
