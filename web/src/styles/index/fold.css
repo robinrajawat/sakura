@@ -55,3 +55,13 @@
 @keyframes row-updated-glow{from{background:color-mix(in srgb,var(--accent) 18%,transparent)}to{background:transparent}}
 .row-updated{animation:row-updated-glow 2.4s ease-out 1}
 @media (prefers-reduced-motion:reduce){.row-updated{animation-duration:.01s}}
+/* A checkbox row (owner 2026-12-15): its box sits where the dot would be, in the same 18px slot, as
+   in Docs and Notion, so a row shows one marker. With rows under it, a chevron left of the box folds
+   them, shown on hover and always while folded. */
+.node-row.cb-row>.node-cb{margin-left:calc((18px - 14px * var(--editor-scale)) / 2);margin-right:calc((18px - 14px * var(--editor-scale)) / 2 + 6px)}
+.fold-chev{position:absolute;width:16px;height:18px;margin-left:-18px;align-self:flex-start;margin-top:calc((var(--row-line) - 18px) / 2);display:inline-flex;align-items:center;justify-content:center;color:var(--muted);cursor:pointer;border-radius:4px;opacity:0;transition:opacity .12s,transform .12s;user-select:none}
+.fold-chev::before{content:'';width:0;height:0;border-left:4px solid transparent;border-right:4px solid transparent;border-top:5px solid currentColor}
+.fold-chev.is-folded{transform:rotate(-90deg);opacity:.7}
+.node-row:hover>.fold-chev{opacity:.7}
+.fold-chev:hover{opacity:1 !important;color:var(--accent);background:var(--hover)}
+html.phone .fold-chev{opacity:.7;width:32px;height:40px;margin-left:-32px;margin-top:calc((var(--row-line) - 40px) / 2)}
