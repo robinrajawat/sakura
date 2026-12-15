@@ -186,11 +186,11 @@ Not built: a Cancel for AI actions (the 90 s timeout, #938, bounds them for now)
 
 ### Latest changes
 
+- **Typed number in a numbered list (2026-12-15, owner: "fix case b").** In a list that is already numbered, typing the row's own number ("2. " in the second row) in an empty row is absorbed, so it no longer shows twice ("2. 2. Analyse"); Ctrl/Cmd+Z gives it back as text. Any other number, or "2. " in an unnumbered list, stays as typed (only "1. " starts a list, as in Docs/Notion). `listFromTypedNumber`; tests in `numbered-list-routes.spec.ts`. Discussed, not built: letting the MCP assistant suggest a table's Show as display; owner to send a few real drafts first, then build it as a hint the app checks against the fit rules.
+
 - **Numbered list in the row menu of a child row (2026-12-14, owner: "Yes please" to the follow-up on #989).** Right-click → More → Row › Numbered list and the phone's long-press sheet now offer it on a row inside a list (it numbers that list), not only on the row above it. A row with rows under it still numbers those (`menuListOwnerIndex`; the shortcut, "/numbered" and typed "1. " use `listOwnerIndex`, always the row's own list). A top-level row without children still isn't offered it.
 
 - **CI: browser install retries no longer die on the apt lock (2026-12-14, found on #989).** A try that stalled on a slow Ubuntu mirror was stopped by `timeout`, but its `sudo apt-get` kept running and held the dpkg lock, so tries 2 and 3 failed at once ("Could not get lock"). The install step now writes `/etc/apt/apt.conf.d/99ci-retries` (lock wait 180 s, 3 download retries, 30 s HTTP timeout) before the retry loop.
-
-- **Numbered list from inside the list (2026-12-14, owner: "only accessible via right click menu… standard practice?").** From any row of a list: **Ctrl/Cmd+Shift+7** (Google Docs/Word), **/numbered** / **/bulleted** in the Insert list (the short list offers the one that would change it), or typing **1.** and a space in an empty row (Docs/Notion; Ctrl/Cmd+Z gives the "1. " back as text). All act on the row's parent (`listOwnerIndex`; a top-level row falls back to its own children). Deliberately narrow: "1. " converts only in an empty child row of an unnumbered list, so "1. Introduction" stays as typed; this is the one typed conversion since typed "[ ] "/"# " were removed (2026-10-22). Where Shift+7 types "/" (Danish, German) the press stays Open Search; the shortcut can be rebound in Settings › Keyboard. Tests: `numbered-list-routes.spec.ts`.
 
 ### In progress / not built
 

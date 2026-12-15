@@ -25234,16 +25234,21 @@ function setRowListNumbered(id,on=null){
 // Typing "1. " in an empty row (as in Google Docs and Notion) numbers the list it's in. Only in an
 // empty row, and only when that list isn't numbered yet, so "1. Introduction" typed or pasted into
 // a row with words stays as typed. Ctrl/Cmd+Z gives back the "1. " as text.
+// In a list that's already numbered (owner 2026-12-15), typing the row's own number ("2. " in the
+// second row) in an empty row is taken as that number, not words, so it doesn't show twice
+// ("2. 2. Analyse"). Any other number stays as typed.
 function listFromTypedNumber(input,id,e){
   if(!e||e.inputType!=='insertText')return false;
-  if((input.textContent||'').replace(/\u00a0/g,' ')!=='1. ')return false;
+  const m=/^(\d{1,3})\. $/.exec((input.textContent||'').replace(/\u00a0/g,' ')); if(!m)return false;
   const i=getIndex(nodes,id); if(i<0)return false;
-  const p=getParentIndex(nodes,i); if(p<0||nodes[p].numbered)return false;
+  const p=getParentIndex(nodes,i); if(p<0)return false;
+  const already=!!nodes[p].numbered;
+  if(already?Number(m[1])!==computeListNumbers(nodes)[i]:m[1]!=='1')return false;
   commitEdit();
   pushUndo(); nodes[i].text=''; setRowMarksOn(nodes[i],[]); nodes[i].modifiedAt=Date.now();
-  nodes[p].numbered=true; nodes[p].modifiedAt=Date.now();
+  if(!already){ nodes[p].numbered=true; nodes[p].modifiedAt=Date.now(); }
   markDirty(); scheduleAutoSave(); beginEditAt(id,0);
-  showToast('Numbered list — Ctrl/Cmd+Z to keep "1." as text');
+  showToast(already?'Already numbered — Ctrl/Cmd+Z to keep "'+m[1]+'." as text':'Numbered list — Ctrl/Cmd+Z to keep "1." as text');
   return true;
 }
 function setNodesNoExport(ids,on){
