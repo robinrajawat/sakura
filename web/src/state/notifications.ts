@@ -119,6 +119,7 @@ export function notifText(n: NotifItem): string {
     const from = n.fromDisplayName || n.fromEmail || 'Someone';
     return `${from} sent you a copy of "${title}"`;
   }
+  if (n.type === 'diagram_suggestion') return `Your AI assistant suggested a change to the diagram "${n.docTitle || 'Untitled diagram'}"`;
   return n.message || 'New notification';
 }
 
@@ -229,10 +230,20 @@ export async function markNotificationRead(id: string): Promise<void> {
   }
 }
 
-/** Best-effort removal of a sent copy (copies/{uid}/items/{copyId}) whose notification is gone. */
-async function deleteSentCopy(mod: NotifFirestoreModLike, db: unknown, uid: string, copyId: string): Promise<void> {
+/** Where the content an inbox notice points at is kept (its docId), or null when it points at none:
+ * a sent copy in copies/{uid}/items, an AI assistant's diagram suggestion in suggestions/{uid}/items. */
+export function inboxPayloadCollection(n: Pick<NotifItem, 'type' | 'docId'> | undefined): string | null {
+  if (!n || !n.docId) return null;
+  if (n.type === 'doc_copy') return 'copies';
+  if (n.type === 'diagram_suggestion') return 'suggestions';
+  return null;
+}
+/** Best-effort removal of what a notice pointed at (a sent copy or a suggestion) once the notice is gone. */
+async function deleteSentCopy(mod: NotifFirestoreModLike, db: unknown, uid: string, n: NotifItem | undefined): Promise<void> {
+  const col = inboxPayloadCollection(n);
+  if (!col || !n || !n.docId) return;
   try {
-    await mod.deleteDoc(mod.doc(db, 'copies', uid, 'items', copyId));
+    await mod.deleteDoc(mod.doc(db, col, uid, 'items', n.docId));
   } catch (e) {
     console.warn('[sakura] could not remove a sent copy:', e);
   }
@@ -255,7 +266,7 @@ export async function deleteNotification(id: string): Promise<void> {
     const item = notifItems.find((x) => x.id === id);
     await mod.deleteDoc(mod.doc(db, 'notifications', user.uid, 'items', id));
     // A dismissed sent copy goes too, so it doesn't linger unseen in the recipient's inbox.
-    if (item && item.type === 'doc_copy' && item.docId) await deleteSentCopy(mod, db, user.uid, item.docId);
+    await deleteSentCopy(mod, db, user.uid, item);
     // No local-array splice needed for this branch — the Firestore onSnapshot listener already
     // updates notifItems and re-renders on its own once the delete round-trips back.
   } catch (e) {
@@ -273,7 +284,7 @@ export async function clearAllNotifications(): Promise<void> {
   saveLocalNotifItems();
   // Cloud items: best-effort parallel delete. A failure on one doesn't block the rest.
   const cloudIds = notifItems.map((n) => n.id);
-  const copyIds = notifItems.filter((n) => n.type === 'doc_copy' && n.docId).map((n) => n.docId as string);
+  const withPayload = notifItems.filter((n) => inboxPayloadCollection(n));
   const user = d.getCurrentUser();
   if (cloudIds.length && user) {
     try {
@@ -285,7 +296,7 @@ export async function clearAllNotifications(): Promise<void> {
           )
         )
       );
-      await Promise.all(copyIds.map((copyId) => deleteSentCopy(mod, db, user.uid, copyId)));
+      await Promise.all(withPayload.map((n) => deleteSentCopy(mod, db, user.uid, n)));
     } catch (e) {
       console.warn('[sakura] clearAllNotifications failed:', e);
     }

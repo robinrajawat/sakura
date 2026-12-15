@@ -10,6 +10,7 @@ import { toolListDocuments, toolGetDocument, toolSearch } from './mcpNotes';
 import { toolOpenItems, toolCurrentDocument, toolWhatChanged, toolTodos } from './mcpMore';
 import type { FirestoreReader, FirestoreWriter } from './firestoreRest';
 import { toolSendDocument, INBOX_SCOPE } from './mcpSend';
+import { toolGetDiagram, toolSuggestDiagramChange, SUGGEST_SCOPE } from './mcpDiagrams';
 import { SignInExpiredError } from './firestoreRest';
 
 export const SUPPORTED_PROTOCOL_VERSIONS = ['2026-07-28', '2025-11-25', '2025-06-18', '2025-03-26'];
@@ -27,7 +28,7 @@ export const TOOLS = [
   {
     name: 'get_document',
     title: 'Read a document',
-    description: 'Returns one Sakura document as Markdown: its outline rows with notes and tables, each row\'s status (Agreed, Follow-up, Out of scope) and its thread entries. Pictures and diagrams are named, not included. The person keeps editing in Sakura while you talk: call this again before answering about the document\'s content, rather than relying on an earlier read.',
+    description: 'Returns one Sakura document as Markdown: its outline rows with notes and tables, each row\'s status (Agreed, Follow-up, Out of scope) and its thread entries. Pictures are named, not included; each diagram is named with its id (read its drawing with get_diagram). The person keeps editing in Sakura while you talk: call this again before answering about the document\'s content, rather than relying on an earlier read.',
     inputSchema: { type: 'object', properties: { id: { type: 'string', description: 'The document id, from list_documents or search.' }, section: { type: 'string', description: 'Optional: words from a row or heading. Returns only that row and the rows under it, for long documents.' } }, required: ['id'], additionalProperties: false },
     annotations: READ_ONLY
   },
@@ -67,6 +68,30 @@ export const TOOLS = [
     annotations: READ_ONLY
   },
   {
+    name: 'get_diagram',
+    title: 'Read a diagram',
+    description: 'Returns one diagram of a Sakura document as its draw.io drawing (XML), with the row it sits under. Use it to explain a diagram, or before suggesting a change to it with suggest_diagram_change.',
+    inputSchema: { type: 'object', properties: { document_id: { type: 'string', description: 'The document id.' }, diagram: { type: 'string', description: 'The diagram\'s id (get_document lists them) or its title. May be left out when the document has one diagram.' } }, required: ['document_id'], additionalProperties: false },
+    annotations: READ_ONLY
+  },
+  {
+    name: 'suggest_diagram_change',
+    title: 'Suggest a change to a diagram',
+    description: 'Suggests a revised version of one diagram in an existing Sakura document. It changes nothing by itself: the suggestion waits in the person\'s Sakura inbox, where they compare the diagram before and after and choose Apply or Discard. Read the diagram first with get_diagram, change only what the person asked for and keep the rest of the drawing as it was (ids, styles, positions), then send the whole revised draw.io drawing. A new suggestion for the same diagram replaces one still waiting. Needs the person\'s permission to suggest changes (asked when connecting).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        document_id: { type: 'string', description: 'The document id.' },
+        diagram_id: { type: 'string', description: 'The diagram\'s id, from get_document or get_diagram.' },
+        xml: { type: 'string', description: 'The whole revised draw.io drawing (<mxfile> or <mxGraphModel>), at most 200 KB.' },
+        summary: { type: 'string', description: 'One or two sentences on what changed, shown to the person next to the comparison.' }
+      },
+      required: ['document_id', 'diagram_id', 'xml', 'summary'],
+      additionalProperties: false
+    },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false }
+  },
+  {
     name: 'send_document',
     title: 'Send a new draft to Sakura',
     description: 'Creates a NEW Sakura document from Markdown and puts it in the person\'s Sakura inbox as a draft. It never changes an existing document: the person previews it in Sakura and decides to Add or Decline it, and it starts with status Draft. Use # headings and - list items (nesting = outline depth), a paragraph after a blank line, indented under an item, becomes its note, Markdown tables become tables, "- [ ]" a checkbox, "1." items a numbered list (use them for steps in order; Sakura shows the numbers, so do not type them into the words). Put [follow-up], [agreed] or [out of scope] in a list item to set its status. A table shows as a plain table by default, which is usually right; only when a table clearly suits another display, put the line <!-- show as: NAME --> directly above it. NAME and what the table needs: Cards (2 to 12 rows of label | number, e.g. Metric | Value | Change), Progress bars (label | percent done), Status board (a Status column), Timeline or Horizontal timeline (dates in the first column), Bar chart or Line chart (labels | one or more number columns), Stacked bar chart (two or more number columns), Pie chart or Doughnut chart (labels | one number column that adds up to a whole), Chips or Inline (two columns: code | meaning), Pros & cons (two columns headed Pros | Cons), Row cards (wide tables whose rows read as records), API request (Field | Value rows: Method, URL, Header, Body, Status, Response). A display that does not fit the table falls back to a plain table, and the person can change it in Sakura. Optional draw.io diagrams (XML) are placed under the row whose words contain "under". To revise a draft still waiting in the inbox, pass its id as "replaces". Needs the person\'s permission to send drafts (asked when connecting).',
@@ -99,11 +124,19 @@ const SERVER_INFO = {
 };
 // What every connection is told; the parts about sending drafts only when it may (scope inbox:write).
 const ABOUT = 'Access to one person\'s Sakura Notes: outlines of their own thinking (designs, analyses, decisions). Use search to find where something was worked out, then get_document to read it. Existing documents can never be changed through this server.';
+const ABOUT_SUGGESTING = 'With the person\'s permission, suggest_diagram_change suggests a revised diagram for one of their documents. When they ask you to change, fix or improve a diagram, read it with get_diagram, change what they asked, and suggest it; tell them it is waiting in their Sakura inbox for them to compare and apply. To refine it, suggest again.';
 const ABOUT_SENDING = 'With the person\'s permission, send_document puts a NEW draft in their Sakura inbox for them to review and add. When they give you material (notes, an email, requirements) and want it in Sakura, structure it as an outline and use send_document; tell them it is waiting in their Sakura inbox. To refine it before they add it, send it again with replaces.';
 const FRESH = 'The person keeps editing their documents in Sakura while you talk. Before answering about a document\'s content, read it again with get_document; an earlier read may be out of date. When they say "this document" or "what I am working on" without naming one, use current_document. For a long document, read one part with get_document and section.';
 const offer = (canSend: boolean) => 'If the person just mentions Sakura or asks what you can do with it, list their five most recently changed documents (list_documents) and offer to: work on one of them with them, summarise it, find what is still open (open_items), say what changed lately (what_changed), go through their To-Dos (todos), ' + (canSend ? 'search across their notes, or turn something they paste into a new Sakura draft (send_document).' : 'or search across their notes.') + ' Keep the offer short.';
-const INSTRUCTIONS = [ABOUT, ABOUT_SENDING, FRESH, offer(true)].join(' ');
-const READ_ONLY_INSTRUCTIONS = [ABOUT, FRESH, offer(false)].join(' ');
+/** What a connection is told, by what it may do. */
+export function instructionsFor(scopes: string[]): string {
+  const canSend = scopes.includes(INBOX_SCOPE), canSuggest = scopes.includes(SUGGEST_SCOPE);
+  return [ABOUT, canSend ? ABOUT_SENDING : '', canSuggest ? ABOUT_SUGGESTING : '', FRESH, offer(canSend)].filter(Boolean).join(' ');
+}
+/** The tools a connection is offered: send_document and suggest_diagram_change only with their permission (calling one anyway still says how to allow it). */
+export function toolsFor(scopes: string[]) {
+  return TOOLS.filter((t) => (t.name !== 'send_document' || scopes.includes(INBOX_SCOPE)) && (t.name !== 'suggest_diagram_change' || scopes.includes(SUGGEST_SCOPE)));
+}
 
 /** Ready-made starters (MCP prompts): assistants that support them list them under the connector, so
  * nobody has to remember wording (owner 2026-11-25). */
@@ -166,6 +199,11 @@ async function callTool(name: string, args: Json, uid: string, db: FirestoreRead
       if (!extras.write) return { text: 'Sending drafts isn\'t available here.', isError: true };
       return await toolSendDocument(db, extras.write, uid, args, extras.scopes || []);
     }
+    if (name === 'get_diagram') return await toolGetDiagram(db, uid, String(args.document_id ?? ''), String(args.diagram ?? ''));
+    if (name === 'suggest_diagram_change') {
+      if (!extras.write) return { text: 'Suggesting changes isn\'t available here.', isError: true };
+      return await toolSuggestDiagramChange(db, extras.write, uid, args, extras.scopes || []);
+    }
     if (name === 'search') return { text: await toolSearch(db, uid, String(args.query ?? '')), isError: false };
     return { text: 'Unknown tool: ' + name, isError: true };
   } catch (e) {
@@ -184,17 +222,14 @@ async function handleMessage(msg: unknown, uid: string, db: FirestoreReader, ext
   if (isNotification) return null;
   switch (method) {
     case 'initialize': {
-      const canSend = (extras.scopes || []).includes(INBOX_SCOPE);
       const asked = String(params.protocolVersion || '');
       const protocolVersion = SUPPORTED_PROTOCOL_VERSIONS.includes(asked) ? asked : SUPPORTED_PROTOCOL_VERSIONS[2];
-      return rpcResult(m.id, { protocolVersion, capabilities: { tools: { listChanged: false }, prompts: { listChanged: false } }, serverInfo: SERVER_INFO, instructions: canSend ? INSTRUCTIONS : READ_ONLY_INSTRUCTIONS });
+      return rpcResult(m.id, { protocolVersion, capabilities: { tools: { listChanged: false }, prompts: { listChanged: false } }, serverInfo: SERVER_INFO, instructions: instructionsFor(extras.scopes || []) });
     }
     case 'ping':
       return rpcResult(m.id, {});
     case 'tools/list':
-      // A connection without permission to send drafts isn't offered send_document at all (calling it
-      // anyway still says how to allow it).
-      return rpcResult(m.id, { tools: (extras.scopes || []).includes(INBOX_SCOPE) ? TOOLS : TOOLS.filter((t) => t.name !== 'send_document') });
+      return rpcResult(m.id, { tools: toolsFor(extras.scopes || []) });
     case 'prompts/list':
       return rpcResult(m.id, { prompts: PROMPTS });
     case 'prompts/get': {

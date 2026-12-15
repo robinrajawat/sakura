@@ -436,6 +436,13 @@ initAiProvidersState({
     footer: ''
   },
   {
+    // A diagram drawing's fingerprint (owner 2026-12-15): shared with the Worker's diagram suggestions.
+    name: 'diagramSig',
+    sourceFile: 'src/utils/diagramSig.ts',
+    testFile: 'tests/unit/diagramSig.test.ts',
+    footer: ''
+  },
+  {
     // "Show as" hints in Markdown (owner 2026-12-15): `<!-- show as: Cards -->` above a table.
     // Read by Markdown import (and AI drafts), written by Markdown export.
     name: 'tableDisplayHint',

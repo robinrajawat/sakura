@@ -33,6 +33,7 @@ import { handleAuthorizeGet, handleAuthorizePost, handleConnectionsGet, handleCo
 import { handleMcpRequest, SERVER_ICON } from './mcpServer';
 import { firestoreReader, firestoreWriter, idTokenFor } from './firestoreRest';
 import { INBOX_SCOPE } from './mcpSend';
+import { SUGGEST_SCOPE } from './mcpDiagrams';
 import { noteUsed } from './lastUsed';
 
 export interface Env {
@@ -347,7 +348,7 @@ export default new OAuthProvider<Env>({
   authorizeEndpoint: '/authorize',
   tokenEndpoint: '/token',
   clientRegistrationEndpoint: '/register',
-  scopesSupported: [MCP_SCOPE, INBOX_SCOPE],
+  scopesSupported: [MCP_SCOPE, INBOX_SCOPE, SUGGEST_SCOPE],
   requiredScopes: [MCP_SCOPE],
   resourceMetadata: { resource: MCP_ORIGIN + '/mcp', authorization_servers: [MCP_ORIGIN], resource_name: 'Sakura Notes' },
   // A connection lasts while it's used: it ends after 30 days without use, and after 180 days at most.

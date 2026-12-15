@@ -109,6 +109,25 @@ service cloud.firestore {
         request.resource.data.keys().hasOnly(['fromUid','fromEmail','fromDisplayName','title','doc','createdAt']);
     }
 
+    // Suggested changes from the account's own AI assistant (MCP suggest_diagram_change, written by
+    // the Worker as this same signed-in person). Owner-only: nobody else can write or read them.
+    // Shape-restricted and size-capped; the app shows a before/after comparison and either applies
+    // the drawing to the diagram (saving a version first) or discards it, deleting the item.
+    match /suggestions/{uid}/items/{itemId} {
+      allow read, delete: if request.auth != null && request.auth.uid == uid;
+      allow create: if request.auth != null && request.auth.uid == uid &&
+        request.resource.data.fromUid == request.auth.uid &&
+        request.resource.data.kind == 'diagram' &&
+        request.resource.data.docId is string &&
+        request.resource.data.diagramId is string &&
+        request.resource.data.xml is string &&
+        request.resource.data.xml.size() <= 300000 &&
+        request.resource.data.summary is string &&
+        request.resource.data.summary.size() <= 2000 &&
+        request.resource.data.createdAt is number &&
+        request.resource.data.keys().hasOnly(['fromUid','fromEmail','fromDisplayName','kind','docId','docTitle','diagramId','diagramTitle','xml','baseSig','summary','createdAt']);
+    }
+
     // App-wide admin check for /feedback triage. Hardcoded email kept as a bootstrap fallback (so
     // this account can never get locked out), ORed with a data-driven /admins/{uid} doc so
     // additional admins can be added/removed without a code + rules redeploy. See index.html's
