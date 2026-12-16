@@ -1271,6 +1271,18 @@ body.theme-light .segmented-btn.active{background:color-mix(in srgb,var(--accent
 .cross-tab-banner-btn:hover{opacity:.88}
 .cross-tab-banner-dismiss{appearance:none;border:none;background:none;color:var(--fg);opacity:.55;cursor:pointer;font-size:17px;line-height:1;padding:2px 5px;flex-shrink:0}
 .cross-tab-banner-dismiss:hover{opacity:1}
+/* An AI assistant's suggestion waiting for this document: calm (accent, not an alert), one line each. */
+.suggestion-banner{display:flex;flex-direction:column;gap:6px;padding:8px 14px;background:color-mix(in srgb,var(--accent) 9%,var(--bg));border-bottom:1px solid color-mix(in srgb,var(--accent) 28%,transparent);font:500 var(--fs-sm) 'Inter',sans-serif;color:var(--fg);flex-shrink:0}
+.suggestion-banner[hidden]{display:none}
+.suggestion-banner-line{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.suggestion-banner-text{flex:1;min-width:12em;line-height:1.4}
+.suggestion-banner-text::before{content:"\2726";margin-right:6px;color:var(--accent)}
+.suggestion-banner-text strong{font-weight:600}
+.suggestion-banner-btn{appearance:none;border:1px solid var(--border);background:var(--bg);color:var(--fg);font:600 var(--fs-xs) 'Inter',sans-serif;padding:5px 11px;border-radius:6px;cursor:pointer;flex-shrink:0}
+.suggestion-banner-btn:hover{background:var(--hover)}
+.suggestion-banner-btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.suggestion-banner-btn.primary:hover{opacity:.9;background:var(--accent)}
+@media print{.suggestion-banner{display:none!important}}
 .history-modal-overlay{position:fixed;inset:0;z-index:200;background:rgba(0,0,0,.38);display:flex;align-items:center;justify-content:center;opacity:0;pointer-events:none;transition:opacity .18s}
 .history-modal-overlay.open{opacity:1;pointer-events:all}
 .history-modal{background:var(--surface-raised);border:1px solid var(--border);border-radius:var(--radius-dialog);box-shadow:var(--shadow-dialog);padding:0;overflow:hidden;width:min(440px,calc(100vw - 32px));max-height:min(560px,calc(100vh - 64px));display:flex;flex-direction:column;font-family:'Inter',sans-serif;transform:translateY(6px) scale(.97);transition:transform .18s cubic-bezier(.22,.8,.34,1);--hover:var(--hover-raised)}
@@ -1587,7 +1599,6 @@ body:has(#diagram-viewer.open) .sb-context-menu,body:has(#node-image-viewer.open
 /* Document suggestions: one line per change with a tick box; added words green, removed struck through. */
 .history-modal.rows-suggestion-modal{width:min(760px,calc(100vw - 32px));max-height:min(820px,calc(100vh - 48px))}
 .rows-suggestion-modal .inbox-preview-actions{margin-left:auto}
-.rows-suggestion-foot-note{font-size:var(--fs-xs);color:var(--muted)}
 .rows-suggestion-body{display:flex;flex-direction:column;gap:10px;padding:12px 16px;overflow:auto}
 .rows-suggestion-listhead{display:flex;align-items:center;justify-content:space-between;font-size:var(--fs-xs);font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
 .rows-suggestion-link{appearance:none;border:none;background:none;padding:0;font:inherit;text-transform:none;letter-spacing:0;font-weight:500;color:var(--accent);cursor:pointer}
@@ -1610,7 +1621,7 @@ body:has(#diagram-viewer.open) .sb-context-menu,body:has(#node-image-viewer.open
 .rows-suggestion-table{margin-top:6px;overflow:auto;font-size:var(--fs-sm)}
 .rows-suggestion-table table{border-collapse:collapse}
 .rows-suggestion-table th,.rows-suggestion-table td{border:1px solid var(--border);padding:3px 8px;text-align:left}
-@media (max-width:760px){.rows-suggestion-foot-note{display:none}}
+@media (max-width:760px){.rows-suggestion-modal .history-modal-footer-hint,.diagram-suggestion-modal .history-modal-footer-hint{display:none}}
 .notif-from-assistant .notif-item-text::before{content:"\2726";margin-right:6px;color:var(--accent)}
 /* Tables (plain, polished, and every Show as display) as the computer draws them. Shared by
    index.html and the phone's reader (hub.html), which shows the computer's ready-made copy of each
@@ -4805,6 +4816,7 @@ html.calm-layout #sb-auto-rewrite-chip.is-quiet:hover,html.calm-layout #sb-auto-
 <li>Ask it to "put this in Sakura" and, if you allowed it when connecting, it sends a new draft to your inbox (the bell): preview it, then Add (it starts as a Draft) or Decline. Drafts you never add are removed after 30 days. Before you add it, ask for changes and it replaces the draft. It never changes your existing documents</li>
 <li>Refine a diagram: ask it to change one ("in my <i>Login</i> document, add a retry step to the sequence diagram"). If you allowed suggestions when connecting, it reads the drawing and sends a suggested change to your inbox: Review shows the diagram now and as suggested, side by side, with what it changed; Apply (a version of the document is kept first, and Undo is offered) or Discard. Ask again to revise it; the new suggestion replaces the old one. Nothing changes until you apply it</li>
 <li>Edit a document the same way: ask it to "in <i>Launch plan</i>, mark pricing and SSO as agreed and group the open items under a new heading". It sends the suggested changes to your inbox; Review lists each one (edit, add, move, delete, status) with a tick, so you can apply some and leave the rest. A row you changed since is left unticked; Apply keeps a version first, and Undo takes it all back</li>
+<li>A suggestion waiting for you (rows or a diagram) also shows as a bar at the top of the document it is for, with Review and Discard. Clear all in the inbox leaves drafts and suggestions in place until you add, apply, decline or discard them</li>
 <li>Not sure what to ask? Just say "Sakura": the assistant lists your recent documents and what it can do. In Claude, the Sakura connector also offers ready-made starters: Work on a document, What's still open, Search my notes</li>
 <li>Useful phrases: "Be my assistant for my Sakura document <i>System landscape</i>", "What's still open in <i>…</i>?", "Search my Sakura notes for <i>…</i>". It re-reads a document before answering, so it sees your latest edits</li>
 <li>What it reads goes to that assistant's provider. Settings → Account → AI assistants shows what's connected and when each last used it, so one you removed in the assistant stands out; Disconnect ends access at once</li>
@@ -4942,6 +4954,8 @@ html.calm-layout #sb-auto-rewrite-chip.is-quiet:hover,html.calm-layout #sb-auto-
   <button class="cross-tab-banner-btn" id="cross-tab-reload-btn">Reload latest</button>
   <button class="cross-tab-banner-dismiss" id="cross-tab-dismiss-btn" data-tip="Dismiss">×</button>
 </div>
+<!-- An AI assistant's suggestion waiting in the inbox, shown in the document it is for (owner 2026-12-16). -->
+<div id="suggestion-banner" class="suggestion-banner" role="status" hidden></div>
 <div id="editor-row">
 <div id="editor-wrap"><div id="editor-title-row"><div id="editor-title-inner"><input id="header-title" type="text" placeholder="Untitled" aria-label="Title" autocomplete="off" /><div id="editor-meta-row">
         <div class="todo-dd-wrap" id="doc-status-wrap">
@@ -5463,13 +5477,14 @@ html.calm-layout #sb-auto-rewrite-chip.is-quiet:hover,html.calm-layout #sb-auto-
       <div class="history-modal-body diagram-suggestion-body">
         <p id="diagram-suggestion-summary" class="diagram-suggestion-summary"></p>
         <p id="diagram-suggestion-warning" class="diagram-suggestion-warning" role="alert" hidden>This diagram was changed after your AI assistant read it. Applying the suggestion replaces those changes too; they stay in Version history.</p>
+        <div class="rows-suggestion-listhead"><span></span><button id="diagram-suggestion-zoom" class="rows-suggestion-link" type="button">Actual size</button></div>
         <div class="diagram-suggestion-compare">
           <figure><figcaption>Now</figcaption><div id="diagram-suggestion-now" class="diagram-suggestion-pane"></div></figure>
           <figure><figcaption>Suggested</figcaption><div id="diagram-suggestion-new" class="diagram-suggestion-pane"></div></figure>
         </div>
       </div>
       <div class="history-modal-footer">
-        <button id="diagram-suggestion-zoom" class="btn" type="button">Actual size</button>
+        <span class="history-modal-footer-hint">A version is kept first, and Undo takes it back</span>
         <span class="inbox-preview-actions"><button id="diagram-suggestion-discard" class="btn">Discard</button><button id="diagram-suggestion-apply" class="btn primary">Apply</button></span>
       </div>
     </div>
@@ -5487,7 +5502,7 @@ html.calm-layout #sb-auto-rewrite-chip.is-quiet:hover,html.calm-layout #sb-auto-
         <ol id="rows-suggestion-list" class="rows-suggestion-list"></ol>
       </div>
       <div class="history-modal-footer">
-        <span class="rows-suggestion-foot-note">A version is kept first, and Undo takes it back</span>
+        <span class="history-modal-footer-hint">A version is kept first, and Undo takes it back</span>
         <span class="inbox-preview-actions"><button id="rows-suggestion-discard" class="btn">Discard</button><button id="rows-suggestion-apply" class="btn primary">Apply</button></span>
       </div>
     </div>
@@ -19352,7 +19367,7 @@ async function openDiagramSuggestion(n){
   const review={n,s,docId:s.docId,diagramId:s.diagramId,picture:''};
   _suggestionReview=review;
   const title=d.title||s.diagramTitle||'Untitled diagram';
-  el('diagram-suggestion-title').textContent='Suggested change: '+title;
+  el('diagram-suggestion-title').textContent='Suggested change to '+title;
   el('diagram-suggestion-sub').textContent='From your AI assistant · '+(s.docTitle||'this document')+' · '+formatRelativeTime(Number(s.createdAt)||Date.now());
   const summary=el('diagram-suggestion-summary'); summary.textContent=String(s.summary||''); summary.hidden=!s.summary;
   // The diagram was changed after the assistant read it: applying replaces those changes too.
@@ -19498,6 +19513,58 @@ async function openRowsSuggestion(n){
   updateRowsSuggestionCount();
   el('rows-suggestion-overlay').classList.add('open');
   setTimeout(()=>el('rows-suggestion-apply')?.focus(),30);
+}
+// In-document bar (owner 2026-12-16: "show some kind of indication in the document itself if something
+// is actually waiting on it in the inbox", "even the diagram changes"): each of your AI assistant's
+// suggestions waiting in the inbox -- row changes or a diagram change -- shows at the top of the
+// document it is for, with Review and Discard, as Google Docs and GitHub show pending suggestions in
+// place. Which document a suggestion is for is in its record (suggestions/{uid}/items), read once per
+// notice. No dismiss: the bar goes when the suggestion is applied or discarded.
+var _suggestionTargets=new Map(); // notice id -> {docId, kind, count, title} | 'loading' | null
+function refreshSuggestionTargets(){
+  const pending=currentUser?combinedNotifItems().filter(n=>isAssistantSuggestion(n)):[];
+  const ids=new Set(pending.map(n=>n.id));
+  for(const k of [..._suggestionTargets.keys()])if(!ids.has(k))_suggestionTargets.delete(k);
+  pending.forEach(n=>{
+    if(_suggestionTargets.has(n.id))return;
+    _suggestionTargets.set(n.id,'loading');
+    const uid=currentUser.uid;
+    loadFirestoreMods().then(({mod,db})=>mod.getDoc(mod.doc(db,'suggestions',uid,'items',n.docId))).then(snap=>{
+      if(!_suggestionTargets.has(n.id))return;
+      const s=snap&&snap.exists()?snap.data():null;
+      _suggestionTargets.set(n.id,s&&s.fromUid===uid&&typeof s.docId==='string'
+        ?{docId:s.docId,kind:s.kind==='diagram'?'diagram':'rows',count:Number(s.count)||0,title:String(s.diagramTitle||'')}:null);
+      updateSuggestionBanner();
+    }).catch(()=>{ _suggestionTargets.delete(n.id); });
+  });
+  updateSuggestionBanner();
+}
+function updateSuggestionBanner(){
+  const bar=el('suggestion-banner'); if(!bar)return;
+  const waiting=[];
+  if(_suggestionTargets.size&&currentDocId){
+    const byId=new Map(combinedNotifItems().map(n=>[n.id,n]));
+    _suggestionTargets.forEach((t,id)=>{
+      const n=byId.get(id);
+      if(t&&typeof t==='object'&&t.docId===currentDocId&&n&&!(typeof _decliningCopies!=='undefined'&&_decliningCopies.has(id)))waiting.push({n,t});
+    });
+  }
+  const key=waiting.map(w=>w.n.id+':'+w.t.count).join('|');
+  if(bar.dataset.key===key)return;
+  bar.dataset.key=key; bar.innerHTML=''; bar.hidden=!waiting.length;
+  waiting.sort((a,b)=>(a.n.createdAt||0)-(b.n.createdAt||0)).forEach(({n,t})=>{
+    const line=document.createElement('div'); line.className='suggestion-banner-line';
+    const text=document.createElement('span'); text.className='suggestion-banner-text';
+    if(t.kind==='diagram'){
+      text.append('Your AI assistant suggested a change to the diagram ');
+      const b=document.createElement('strong'); b.textContent=t.title||'Untitled diagram'; text.append(b);
+    }else text.textContent='Your AI assistant suggested '+(t.count===1?'a change':(t.count||'some')+' changes')+' to this document';
+    const btn=(label,primary,fn)=>{ const x=document.createElement('button'); x.type='button'; x.className='suggestion-banner-btn'+(primary?' primary':''); x.textContent=label; x.addEventListener('click',fn); return x; };
+    line.append(text,
+      btn('Review',true,()=>{ if(!n.read)markNotificationRead(n.id); if(n.type==='rows_suggestion')openRowsSuggestion(n); else openDiagramSuggestion(n); }),
+      btn('Discard',false,()=>declineInboxCopy(n)));
+    bar.appendChild(line);
+  });
 }
 function closeRowsSuggestion(){ el('rows-suggestion-overlay')?.classList.remove('open'); _rowsReview=null; }
 async function applyRowsSuggestion(){
@@ -19824,6 +19891,7 @@ function saveLocalNotifItems() {
 }
 function renderNotifBell() {
     const d = requireNotifDeps();
+    d.onItemsChanged?.();
     const badge = d.getBadgeElement();
     if (!badge)
         return;
@@ -20013,6 +20081,7 @@ initNotificationsState({
   getToggleElement:()=>el('notif-toggle'),
   showToast:(msg)=>showToast(msg),
   renderNotifList:()=>renderNotifList(),
+  onItemsChanged:()=>refreshSuggestionTargets(),
   now:()=>Date.now(),
   randomId:()=>Math.random().toString(36).slice(2,8)
 });
@@ -20024,6 +20093,7 @@ document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&isNotifMenuOpen())
 /* GENERATED:notifications:END */
 
 function renderNotifList(){
+  updateSuggestionBanner(); // a suggestion being discarded (Undo still possible) leaves the bar at once
   const list=el('notif-list'); if(!list)return;
   list.innerHTML='';
   if(typeof _expiringDrafts!=='undefined')sweepExpiredAssistantDrafts();
@@ -26537,7 +26607,7 @@ function updateRowSelectionPill(){
   pill.querySelector('.rsp-hint').innerHTML='<kbd>'+mod+'+C</kbd>copy · <kbd>Del</kbd>delete · <kbd>Tab</kbd>indent';
   pill.classList.add('show');
 }
-function render(){hydrateOpenDocPictures(); const _keptInlineSel=_inlineFieldSelection(); if(_apiEd)apiEditorFinish({cancelIfInvalid:true,focusBack:false}); ensureQaMigratedToDiscussion(); ensureSelection(); pruneCollapsedIds(); revealThreadDrafts(); pruneInlineExpandIds(); pruneFocus(); updateRowSelectionPill(); if(typeof updateRowsFmtBar==='function')updateRowsFmtBar();
+function render(){hydrateOpenDocPictures(); updateSuggestionBanner(); const _keptInlineSel=_inlineFieldSelection(); if(_apiEd)apiEditorFinish({cancelIfInvalid:true,focusBack:false}); ensureQaMigratedToDiscussion(); ensureSelection(); pruneCollapsedIds(); revealThreadDrafts(); pruneInlineExpandIds(); pruneFocus(); updateRowSelectionPill(); if(typeof updateRowsFmtBar==='function')updateRowsFmtBar();
   // Runs over EVERY node, not just the ones the per-row loop below actually builds DOM for --
   // a node inside a collapsed branch never reaches that loop at all, and renderPreviewBody() reads
   // node.tables directly rather than re-deriving it from node.note, so a table living inside a

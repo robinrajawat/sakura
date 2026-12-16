@@ -76,6 +76,8 @@ export interface NotifDeps {
   showToast: (msg: string) => void;
   /** Hand-written DOM-building code left in index.html — see the file header for why. */
   renderNotifList: () => void;
+  /** Called whenever the inbox's items may have changed (the in-document suggestion bar listens). */
+  onItemsChanged?: () => void;
   now: () => number;
   randomId: () => string;
 }
@@ -172,6 +174,7 @@ function saveLocalNotifItems(): void {
 
 export function renderNotifBell(): void {
   const d = requireNotifDeps();
+  d.onItemsChanged?.();
   const badge = d.getBadgeElement();
   if (!badge) return;
   const unread = combinedNotifItems().filter((n) => !n.read).length;
