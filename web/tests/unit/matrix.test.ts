@@ -56,6 +56,9 @@ describe('matrixInfo', () => {
     expect(matrixCellTone(info!, 'yes')).toBe('green');
     expect(matrixCellTone(info!, '')).toBeNull();
   });
+  it('takes a RACI chart even when no letter repeats', () => {
+    expect(matrixInfo([['Task', 'Ana', 'Raj'], ['Scope', 'A', 'R'], ['Build', 'C', 'I']]).info!.raci).toBe(true);
+  });
   it('explains why a table does not fit', () => {
     expect(matrixInfo([['Only'], ['a'], ['b']]).reason).toMatch(/label column/);
     expect(matrixInfo([['A', 'B'], ['x', 'y']]).reason).toMatch(/two rows/);

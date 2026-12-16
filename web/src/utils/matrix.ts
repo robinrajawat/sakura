@@ -69,8 +69,9 @@ export function matrixInfo(grid: string[][]): { info: MatrixInfo | null; reason:
   const seen = new Set<string>();
   for (const v of cells) { const k = v.toLowerCase(); if (!seen.has(k)) { seen.add(k); distinct.push(v); } }
   if (distinct.length > MATRIX_MAX_VALUES) return no(`A matrix colours up to ${MATRIX_MAX_VALUES} different values; these columns have ${distinct.length}.`);
-  if (distinct.length === cells.length) return no('A matrix needs values that repeat (e.g. R / A / C / I, High / Medium / Low, Yes / No).');
   const raci = distinct.every((v) => raciLetters(v) !== null);
+  // RACI letters are a matrix even when none repeats (a small chart, one person per role).
+  if (!raci && distinct.length === cells.length) return no('A matrix needs values that repeat (e.g. R / A / C / I, High / Medium / Low, Yes / No).');
   const fixed = (v: string): MatrixTone | null => raci ? RACI_TONE[raciLetters(v)![0]] : MATRIX_WORD_TONES.find(([re]) => re.test(v))?.[1] ?? null;
   // Values with no fixed meaning take the categorical colours that known words haven't used.
   const used = new Set(distinct.map(fixed).filter(Boolean));
