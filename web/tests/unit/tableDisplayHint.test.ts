@@ -17,6 +17,7 @@ describe('parseTableDisplayHint', () => {
     expect(parseTableDisplayHint('<!--show as:bar chart-->')).toBe('chart:bar');
     expect(parseTableDisplayHint('<!-- show as: Pros and cons -->')).toBe('proscons');
     expect(parseTableDisplayHint('<!-- show as: Horizontal timeline -->')).toBe('timeline:horizontal');
+    expect(parseTableDisplayHint('<!-- show as: Gantt chart -->')).toBe('gantt');
     expect(parseTableDisplayHint('<!-- show as: kanban -->')).toBe('board');
     expect(parseTableDisplayHint('<!-- show as: table -->')).toBe('table');
   });
@@ -41,6 +42,7 @@ describe('attributes', () => {
     expect(tableDisplayHintLine(attrs({ 'data-feature-chart': '1', 'data-chart-type': 'pie' }))).toBe('<!-- show as: Pie chart -->');
     expect(tableDisplayHintLine(attrs({ 'data-feature-chart': '1' }))).toBe('<!-- show as: Bar chart -->');
     expect(tableDisplayHintLine(attrs({ 'data-table-display': 'timeline', 'data-timeline-layout': 'horizontal' }))).toBe('<!-- show as: Horizontal timeline -->');
+    expect(tableDisplayHintLine(attrs({ 'data-table-display': 'gantt' }))).toBe('<!-- show as: Gantt -->');
     expect(tableDisplayHintLine(attrs({}))).toBe('');
     expect(tableDisplayHintLine(attrs({ 'data-table-display': 'nonsense' }))).toBe('');
   });

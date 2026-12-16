@@ -66,21 +66,25 @@ test('disabled displays show their reason; Lanes by Release / Phase groups the t
   await expect(sub.locator('.sb-context-item').first()).toBeVisible();
   const rows = await menuRows(sub);
   const chart = rows.findIndex((r) => r[0] === '# Chart');
+  const technical = rows.findIndex((r) => r[0] === '# Technical');
   // A run of items disabled for the same reason says it once: only the first chart shape.
-  expect(rows.slice(chart + 1).map((r) => r[1])).toEqual(['Needs a column of numbers', ...rows.slice(chart + 2).map(() => '')]);
+  expect(rows.slice(chart + 1, technical).map((r) => r[1])).toEqual(['Needs a column of numbers', ...rows.slice(chart + 2, technical).map(() => '')]);
+  expect(rows.slice(technical)).toEqual([['# Technical', ''], ['API request', 'Needs 2 columns; this has 3']]);
   expect(rows.slice(0, chart)).toEqual([
-    ['# Layout', ''], ['Table', ''],
+    ['# Table & lists', ''], ['Table', ''],
     ['Chips', 'Needs 2 columns; this has 3'], ['Inline', ''],
+    ['# Cards & records', ''],
     ['Cards', 'Cards need numbers in the second column'],
     ['Row cards', ''],
-    ['Progress bars', 'Needs a % or number column'],
+    ['# Track work', ''],
     ['Status board', 'A status board needs a Status column'],
     // Only the repeating column is offered, with a preview of its lanes.
     ['Lanes by Release / Phase', '3 lanes: Current Release, Separate Release, Phase 2'],
-    ['Pros & cons', 'Needs 2 columns; this has 3'],
-    // Same reason as the line above, so it isn't repeated.
-    ['API request', ''],
-    ['# Timeline', ''], ['Vertical', 'A timeline needs a date column'], ['Horizontal', '']
+    ['Progress bars', 'Needs a % or number column'],
+    ['# Timeline', ''], ['Vertical', 'A timeline needs a date column'], ['Horizontal', ''],
+    ['Gantt', 'A Gantt needs a start date column'],
+    ['# Compare & decide', ''],
+    ['Pros & cons', 'Needs 2 columns; this has 3']
   ]);
   await expect(sub.locator('.sb-context-item', { hasText: 'Chips' }).first()).toBeDisabled();
   const lanesItem = sub.locator('.sb-context-item', { hasText: 'Lanes by Release / Phase' });
@@ -119,9 +123,10 @@ test('a date column that isn\'t first is offered as the timeline\'s date', async
   const sub = await openShowAs(page);
   await expect(sub.locator('.sb-context-item').first()).toBeVisible();
   const rows = await menuRows(sub);
-  expect(rows.slice(rows.findIndex((r) => r[0] === '# Timeline'), rows.findIndex((r) => r[0] === '# Chart'))).toEqual([
+  expect(rows.slice(rows.findIndex((r) => r[0] === '# Timeline'), rows.findIndex((r) => r[0] === '# Compare & decide'))).toEqual([
     ['# Timeline', ''], ['Vertical', 'A timeline needs a date column'], ['Horizontal', ''],
-    ['Use \u201cGo-live\u201d as the date', 'Vertical timeline, in date order']
+    ['Use \u201cGo-live\u201d as the date', 'Vertical timeline, in date order'],
+    ['Gantt', 'A Gantt needs a start date column']
   ]);
   await sub.getByText('Use “Go-live” as the date').click();
 

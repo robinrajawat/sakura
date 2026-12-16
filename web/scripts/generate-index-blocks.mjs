@@ -592,6 +592,15 @@ initAiProvidersState({
     footer: ''
   },
   {
+    // Gantt (Show as › Timeline › Gantt): which columns hold task, start, end or duration, each
+    // bar's place on the shared time axis, axis ticks and today's place. index.html's
+    // renderGanttHtml draws the bars. No production wiring needed -- pure functions.
+    name: 'gantt',
+    sourceFile: 'src/utils/gantt.ts',
+    testFile: 'tests/unit/gantt.test.ts',
+    footer: ''
+  },
+  {
     // API request tables (Field | Value shown as a request card): reading the cells as a request,
     // the full URL, pretty JSON and Copy as cURL. index.html's renderApiRequestHtml draws the card.
     name: 'apiRequest',

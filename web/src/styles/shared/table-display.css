@@ -70,6 +70,25 @@
 .pv-timeline.horizontal .pv-tl-dot,.pv-timeline.horizontal .pv-tl-item.next .pv-tl-dot{margin-top:0}
 .pv-timeline.horizontal .pv-tl-body{padding:8px 6px 0;min-width:0}
 .pv-timeline.horizontal .pv-tl-next{display:table;margin:4px auto 0}
+/* Gantt: task names on the left, one shared time axis on the right; bars are done (faded accent),
+   in progress (accent), upcoming (outlined); a one-day row is a milestone diamond. */
+.pv-gantt{display:grid;grid-template-columns:minmax(7em,max-content) minmax(0,1fr);width:100%;cursor:context-menu;break-inside:avoid;page-break-inside:avoid}
+.pv-gantt-row{display:contents}
+.pv-gantt-task{padding:6px 14px 6px 0;min-width:0;max-width:16em;border-bottom:1px solid var(--border)}
+.pv-gantt-name{font:500 13.5px 'Inter',sans-serif;color:var(--fg);line-height:1.3}
+.pv-gantt-when{font:400 11.5px 'Inter',sans-serif;color:var(--muted);margin-top:1px;font-variant-numeric:tabular-nums}
+.pv-gantt-detail{font:400 12px 'Inter',sans-serif;color:var(--muted);margin-top:1px}
+.pv-gantt-row.done .pv-gantt-name{color:var(--muted)}
+.pv-gantt-track{position:relative;min-height:30px;border-bottom:1px solid var(--border)}
+.pv-gantt-axis .pv-gantt-task,.pv-gantt-axis .pv-gantt-track{border-bottom:1px solid var(--border);min-height:22px;padding:0}
+.pv-gantt-tick{position:absolute;bottom:4px;padding-left:4px;border-left:1px solid var(--border);font:600 11px 'Inter',sans-serif;color:var(--muted);white-space:nowrap;font-variant-numeric:tabular-nums}
+.pv-gantt-bar{position:absolute;top:50%;height:12px;margin-top:-6px;min-width:4px;border-radius:4px;box-sizing:border-box;background:var(--accent);-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.pv-gantt-row.done .pv-gantt-bar{background:color-mix(in srgb,var(--accent) 35%,transparent)}
+.pv-gantt-row.upcoming .pv-gantt-bar{background:color-mix(in srgb,var(--accent) 12%,transparent);border:1.5px solid var(--accent)}
+.pv-gantt-milestone{position:absolute;top:50%;width:11px;height:11px;margin:-6px 0 0 -6px;transform:rotate(45deg);background:var(--accent);-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.pv-gantt-row.upcoming .pv-gantt-milestone{background:var(--bg);border:2px solid var(--accent);box-sizing:border-box}
+.pv-gantt-today{position:absolute;top:0;bottom:-1px;width:0;border-left:1.5px dashed var(--warning);z-index:1;pointer-events:none}
+.pv-gantt-undated{grid-column:1/-1;padding-top:6px;font:400 12px 'Inter',sans-serif;color:var(--muted)}
 .pv-board{display:grid;grid-template-columns:repeat(var(--board-cols,4),minmax(0,1fr));gap:12px;width:100%;align-items:start;cursor:context-menu;--lane:var(--fc-gray)}
 .pv-board-lane{display:flex;flex-direction:column;gap:8px;min-width:0;padding:10px;border-radius:12px;background:color-mix(in srgb,var(--fg) 3.5%,var(--bg));-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .pv-board-lane[data-group="progress"]{--lane:var(--fc-orange)}
