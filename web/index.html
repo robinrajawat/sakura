@@ -1657,6 +1657,25 @@ body:has(#diagram-viewer.open) .sb-context-menu,body:has(#node-image-viewer.open
 .pv-timeline.horizontal .pv-tl-dot,.pv-timeline.horizontal .pv-tl-item.next .pv-tl-dot{margin-top:0}
 .pv-timeline.horizontal .pv-tl-body{padding:8px 6px 0;min-width:0}
 .pv-timeline.horizontal .pv-tl-next{display:table;margin:4px auto 0}
+/* Gantt: task names on the left, one shared time axis on the right; bars are done (faded accent),
+   in progress (accent), upcoming (outlined); a one-day row is a milestone diamond. */
+.pv-gantt{display:grid;grid-template-columns:minmax(7em,max-content) minmax(0,1fr);width:100%;cursor:context-menu;break-inside:avoid;page-break-inside:avoid}
+.pv-gantt-row{display:contents}
+.pv-gantt-task{padding:6px 14px 6px 0;min-width:0;max-width:16em;border-bottom:1px solid var(--border)}
+.pv-gantt-name{font:500 13.5px 'Inter',sans-serif;color:var(--fg);line-height:1.3}
+.pv-gantt-when{font:400 11.5px 'Inter',sans-serif;color:var(--muted);margin-top:1px;font-variant-numeric:tabular-nums}
+.pv-gantt-detail{font:400 12px 'Inter',sans-serif;color:var(--muted);margin-top:1px}
+.pv-gantt-row.done .pv-gantt-name{color:var(--muted)}
+.pv-gantt-track{position:relative;min-height:30px;border-bottom:1px solid var(--border)}
+.pv-gantt-axis .pv-gantt-task,.pv-gantt-axis .pv-gantt-track{border-bottom:1px solid var(--border);min-height:22px;padding:0}
+.pv-gantt-tick{position:absolute;bottom:4px;padding-left:4px;border-left:1px solid var(--border);font:600 11px 'Inter',sans-serif;color:var(--muted);white-space:nowrap;font-variant-numeric:tabular-nums}
+.pv-gantt-bar{position:absolute;top:50%;height:12px;margin-top:-6px;min-width:4px;border-radius:4px;box-sizing:border-box;background:var(--accent);-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.pv-gantt-row.done .pv-gantt-bar{background:color-mix(in srgb,var(--accent) 35%,transparent)}
+.pv-gantt-row.upcoming .pv-gantt-bar{background:color-mix(in srgb,var(--accent) 12%,transparent);border:1.5px solid var(--accent)}
+.pv-gantt-milestone{position:absolute;top:50%;width:11px;height:11px;margin:-6px 0 0 -6px;transform:rotate(45deg);background:var(--accent);-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.pv-gantt-row.upcoming .pv-gantt-milestone{background:var(--bg);border:2px solid var(--accent);box-sizing:border-box}
+.pv-gantt-today{position:absolute;top:0;bottom:-1px;width:0;border-left:1.5px dashed var(--warning);z-index:1;pointer-events:none}
+.pv-gantt-undated{grid-column:1/-1;padding-top:6px;font:400 12px 'Inter',sans-serif;color:var(--muted)}
 .pv-board{display:grid;grid-template-columns:repeat(var(--board-cols,4),minmax(0,1fr));gap:12px;width:100%;align-items:start;cursor:context-menu;--lane:var(--fc-gray)}
 .pv-board-lane{display:flex;flex-direction:column;gap:8px;min-width:0;padding:10px;border-radius:12px;background:color-mix(in srgb,var(--fg) 3.5%,var(--bg));-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .pv-board-lane[data-group="progress"]{--lane:var(--fc-orange)}
@@ -6714,6 +6733,35 @@ function renderTimelineHtml(table){
     ? `<div class="pv-timeline horizontal" style="--tl-cols:${ordered.length}">${items}</div>`
     : `<div class="pv-timeline">${items}</div>`;
 }
+// Gantt (Show as › Timeline › Gantt): each row a bar from its start to its end (or start plus a
+// duration) on one shared time axis, so lengths and overlaps show; a row ending the day it starts is
+// a milestone diamond. Bars are coloured done / in progress / upcoming against today when the dates
+// carry a year. Column detection and layout are in src/utils/gantt.ts. Stored as
+// data-table-display="gantt".
+function tableGanttEligible(table){ return !!ganttColumns(tableTextGrid(table)).cols; }
+function tableGanttReason(table){ return ganttColumns(tableTextGrid(table)).reason; }
+function isTableShownAsGantt(table){ return !!(table&&table.getAttribute('data-table-display')==='gantt'); }
+function renderGanttHtml(table){
+  const now=new Date();
+  const g=ganttLayout(tableTextGrid(table),Date.UTC(now.getFullYear(),now.getMonth(),now.getDate()));
+  if(!g)return null;
+  const pct=x=>(Math.round(x*10000)/100)+'%';
+  const label={done:'Done',active:'In progress',upcoming:'Upcoming'};
+  const today=g.today===null?'':`<span class="pv-gantt-today" style="left:${pct(g.today)}"></span>`;
+  const ticks=g.ticks.map(t=>`<span class="pv-gantt-tick" style="left:${pct(t.at)}">${esc(t.label)}</span>`).join('');
+  const rows=g.bars.map(b=>{
+    const when=b.milestone?b.startText:b.startText+' – '+b.endText;
+    const tip=esc(when+(b.phase?' · '+label[b.phase]:''));
+    const mark=b.milestone
+      ?`<span class="pv-gantt-milestone" style="left:${pct(b.left)}" data-tip="${tip}"></span>`
+      :`<span class="pv-gantt-bar" style="left:${pct(b.left)};width:${pct(b.width)}" data-tip="${tip}"></span>`;
+    return `<div class="pv-gantt-row${b.phase?' '+b.phase:''}${b.milestone?' milestone':''}"><div class="pv-gantt-task"><div class="pv-gantt-name">${esc(b.task||'—')}</div>`
+      +`<div class="pv-gantt-when">${esc(when)}</div>${b.detail?`<div class="pv-gantt-detail">${esc(b.detail)}</div>`:''}</div>`
+      +`<div class="pv-gantt-track">${today}${mark}</div></div>`;
+  }).join('');
+  const undated=g.undated.length?`<div class="pv-gantt-undated">Not on the chart (no dates): ${esc(g.undated.join(', '))}</div>`:'';
+  return `<div class="pv-gantt"><div class="pv-gantt-row pv-gantt-axis"><div class="pv-gantt-task"></div><div class="pv-gantt-track">${ticks}</div></div>${rows}${undated}</div>`;
+}
 // Status board: open points grouped into lanes by their status — Open, In progress, Blocked, other
 // statuses, Done (see boardLanes) — each row a card with its item, owner, due date (red once past
 // and not done) and a note. The status column is the one headed Status / State / Stage, or the
@@ -7426,6 +7474,7 @@ function tableFeatureDisplayHtml(table){
   if(isTableShownAsInline(table)&&tableChipsEligible(table))return renderInlineHtml(table);
   if(isTableShownAsProgress(table)&&tableProgressEligible(table))return renderProgressHtml(table);
   if(isTableShownAsTimeline(table)&&tableTimelineEligible(table))return renderTimelineHtml(table);
+  if(isTableShownAsGantt(table)&&tableGanttEligible(table))return renderGanttHtml(table);
   if(isTableShownAsBoard(table)&&tableStatusBoardEligible(table))return renderStatusBoardHtml(table);
   if(isTableShownAsProsCons(table)&&tableProsConsEligible(table))return renderProsConsHtml(table);
   if(isTableShownAsApi(table)&&tableApiEligible(table))return renderApiRequestHtml(table);
@@ -7437,7 +7486,7 @@ function tableFeatureDisplayHtml(table){
   }
   return null;
 }
-function isTableFeatured(table){ return isTableShownAsRowCards(table)||isTableShownAsChips(table)||isTableShownAsInline(table)||isTableShownAsProgress(table)||isTableShownAsTimeline(table)||isTableShownAsBoard(table)||isTableShownAsProsCons(table)||isTableShownAsApi(table)||isTableFeaturedAsChart(table); }
+function isTableFeatured(table){ return isTableShownAsRowCards(table)||isTableShownAsChips(table)||isTableShownAsInline(table)||isTableShownAsProgress(table)||isTableShownAsTimeline(table)||isTableShownAsGantt(table)||isTableShownAsBoard(table)||isTableShownAsProsCons(table)||isTableShownAsApi(table)||isTableFeaturedAsChart(table); }
 function isTableFeaturedAsChart(table){
   return !!(table&&table.getAttribute('data-feature-chart')==='1');
 }
@@ -8594,6 +8643,163 @@ function cardsTotal(grid, calculated) {
 }
 
 /* GENERATED:tableDisplay:END */
+/* GENERATED:gantt:START — DO NOT EDIT BY HAND. Source of truth: src/utils/gantt.ts (tests: tests/unit/gantt.test.ts). Regenerate with `npm run generate` after changing the source; CI fails if this block drifts from what the generator produces (see .github/workflows/ci.yml and scripts/generate-index-blocks.mjs). */
+/**
+ * Gantt (Show as › Timeline › Gantt, owner 2026-12-16): a table's rows as bars along a shared time
+ * axis, so durations and overlaps show, which the Timeline (one date per row) can't. Pure decisions
+ * only: which columns hold the task, start, end or duration; each bar's place on the axis; the axis
+ * ticks; today's place. index.html's renderGanttHtml draws the result.
+ *
+ * A table fits when it has a task column, a start date, and either an end date or a duration
+ * ("5 days", "2w", "3 weeks", "10d"), for at least two rows. Columns are found by their header
+ * (Start / Begin / From; End / Finish / Until / Due; Duration / Days / Length), else the first two
+ * date columns are start and end. A row whose end equals its start is a milestone.
+ */
+const GANTT_DAY = 86400000;
+const GANTT_MIN_ROWS = 2;
+/** More rows than this read worse as bars than as the table. */
+const GANTT_MAX_ROWS = 40;
+const GANTT_START_RE = /^(start|start date|begin|begins|from|kick-?off)$/i;
+const GANTT_END_RE = /^(end|end date|finish|finishes|until|to|due|due date|deadline|go-?live)$/i;
+const GANTT_DURATION_RE = /^(duration|days|length|effort|weeks)$/i;
+/** "5 days", "5d", "2 weeks", "2w", "1 month", or a bare number (days); null when it isn't one. */
+function parseDuration(raw) {
+    const s = String(raw ?? '').trim().toLowerCase();
+    const m = /^(\d+(?:\.\d+)?)\s*(d|day|days|w|wk|wks|week|weeks|m|mo|month|months)?$/.exec(s);
+    if (!m)
+        return null;
+    const n = Number(m[1]);
+    const unit = m[2] || 'd';
+    const days = unit.startsWith('w') ? n * 7 : unit.startsWith('m') ? n * 30 : n;
+    return days > 0 && days <= 3650 ? days : null;
+}
+const ganttCleanHead = (h) => String(h ?? '').trim().replace(/[:*]+$/, '');
+const ganttDated = (col) => col.filter((c) => parseCellDate(c) !== null).length;
+/** Which columns a Gantt reads, or null when the table doesn't fit (with the reason). */
+function ganttColumns(grid) {
+    const head = (grid[0] || []).map(ganttCleanHead);
+    const body = grid.slice(1).filter((r) => r.some((c) => String(c ?? '').trim()));
+    const no = (reason) => ({ cols: null, reason });
+    if (head.length < 2)
+        return no('A Gantt needs a task column and dates.');
+    if (body.length < GANTT_MIN_ROWS)
+        return no('A Gantt needs at least two rows.');
+    if (body.length > GANTT_MAX_ROWS)
+        return no(`A Gantt fits up to ${GANTT_MAX_ROWS} rows; this table has ${body.length}.`);
+    const col = (ci) => body.map((r) => String(r[ci] ?? '').trim());
+    const half = Math.ceil(body.length / 2);
+    const isDate = (ci) => ganttDated(col(ci)) >= half;
+    const isDuration = (ci) => col(ci).filter((c) => parseDuration(c) !== null).length >= half;
+    const find = (re, ok) => head.findIndex((h, ci) => re.test(h) && ok(ci));
+    let start = find(GANTT_START_RE, isDate);
+    let end = find(GANTT_END_RE, isDate);
+    const duration = end < 0 ? find(GANTT_DURATION_RE, isDuration) : -1;
+    const dateCols = head.map((_, ci) => ci).filter(isDate);
+    if (start < 0)
+        start = dateCols.find((ci) => ci !== end) ?? -1;
+    if (end < 0 && duration < 0)
+        end = dateCols.find((ci) => ci !== start && ci > start) ?? -1;
+    if (start < 0)
+        return no('A Gantt needs a start date column (e.g. Start: 2026-10-14).');
+    if (end < 0 && duration < 0)
+        return no('A Gantt needs an end date or a duration column (e.g. End, or Duration: 5 days).');
+    const used = new Set([start, end, duration]);
+    const task = head.findIndex((_, ci) => !used.has(ci) && !isDate(ci));
+    if (task < 0)
+        return no('A Gantt needs a column naming each task.');
+    const detail = head.findIndex((_, ci) => !used.has(ci) && ci !== task && !isDate(ci));
+    return { cols: { task, start, end, duration, detail }, reason: '' };
+}
+const GANTT_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+/** Axis ticks for a span: weeks under ~10 weeks, months under ~2 years, else quarters. */
+function ganttTicks(from, to, withYear) {
+    const span = Math.max(to - from, GANTT_DAY);
+    const at = (t) => (t - from) / span;
+    const ticks = [];
+    const d0 = new Date(from);
+    if (span <= 70 * GANTT_DAY) {
+        // Mondays.
+        let t = Date.UTC(d0.getUTCFullYear(), d0.getUTCMonth(), d0.getUTCDate());
+        while (new Date(t).getUTCDay() !== 1)
+            t += GANTT_DAY;
+        for (; t <= to; t += 7 * GANTT_DAY) {
+            const d = new Date(t);
+            ticks.push({ at: at(t), label: GANTT_MONTHS[d.getUTCMonth()] + ' ' + d.getUTCDate() });
+        }
+        return ticks;
+    }
+    const quarters = span > 730 * GANTT_DAY;
+    const step = quarters ? 3 : 1;
+    let y = d0.getUTCFullYear(), m = d0.getUTCMonth();
+    if (quarters)
+        m = m - (m % 3);
+    for (let t = Date.UTC(y, m, 1); t <= to;) {
+        if (t >= from) {
+            const d = new Date(t);
+            const first = !ticks.length;
+            const label = quarters
+                ? 'Q' + (Math.floor(d.getUTCMonth() / 3) + 1) + (withYear ? ' ' + d.getUTCFullYear() : '')
+                : GANTT_MONTHS[d.getUTCMonth()] + (withYear && (first || d.getUTCMonth() === 0) ? ' ' + d.getUTCFullYear() : '');
+            ticks.push({ at: at(t), label });
+        }
+        m += step;
+        if (m > 11) {
+            m -= 12;
+            y++;
+        }
+        t = Date.UTC(y, m, 1);
+    }
+    return ticks;
+}
+/** The bars, ticks and today's place for a table that fits (ganttColumns), or null. */
+function ganttLayout(grid, now = Date.now()) {
+    const { cols } = ganttColumns(grid);
+    if (!cols)
+        return null;
+    const body = grid.slice(1).filter((r) => r.some((c) => String(c ?? '').trim()));
+    const txt = (r, ci) => (ci >= 0 ? String(r[ci] ?? '').trim() : '');
+    // Today and phases only when every placed start date names its year ("Oct 14" could be any year).
+    const withYear = body.every((r) => { const s = txt(r, cols.start); return parseCellDate(s) === null || /\b\d{4}\b/.test(s); });
+    const items = [];
+    const undated = [];
+    body.forEach((r, i) => {
+        const s = parseCellDate(txt(r, cols.start));
+        let e = null;
+        let endText = txt(r, cols.end);
+        if (cols.end >= 0)
+            e = parseCellDate(endText);
+        else {
+            const d = parseDuration(txt(r, cols.duration));
+            endText = txt(r, cols.duration);
+            if (s !== null && d !== null)
+                e = s + (d - 1) * GANTT_DAY;
+        }
+        if (s === null || e === null || e < s) {
+            undated.push(txt(r, cols.task) || '(untitled)');
+            return;
+        }
+        items.push({ row: i, task: txt(r, cols.task), detail: txt(r, cols.detail), startText: txt(r, cols.start), endText, s, e: e + GANTT_DAY });
+    });
+    if (items.length < GANTT_MIN_ROWS)
+        return null;
+    const from = Math.min(...items.map((b) => b.s));
+    const to = Math.max(...items.map((b) => b.e));
+    const span = Math.max(to - from, GANTT_DAY);
+    const today = withYear ? Date.UTC(new Date(now).getUTCFullYear(), new Date(now).getUTCMonth(), new Date(now).getUTCDate()) : null;
+    const bars = items.map((b) => {
+        const milestone = b.e - b.s <= GANTT_DAY;
+        const phase = today === null ? '' : b.e <= today ? 'done' : b.s <= today ? 'active' : 'upcoming';
+        return { row: b.row, task: b.task, detail: b.detail, startText: b.startText, endText: b.endText, left: (b.s - from) / span, width: (b.e - b.s) / span, milestone, phase };
+    });
+    return {
+        bars,
+        ticks: ganttTicks(from, to, withYear),
+        today: today !== null && today >= from && today <= to ? (today - from) / span : null,
+        undated
+    };
+}
+
+/* GENERATED:gantt:END */
 /* GENERATED:apiRequest:START — DO NOT EDIT BY HAND. Source of truth: src/utils/apiRequest.ts (tests: tests/unit/apiRequest.test.ts). Regenerate with `npm run generate` after changing the source; CI fails if this block drifts from what the generator produces (see .github/workflows/ci.yml and scripts/generate-index-blocks.mjs). */
 /**
  * API request tables (owner, 2026-10-30: document API calls in specs, not run them).
@@ -10232,9 +10438,10 @@ function buildTableEditItems(table,cell,commit){
 // above (buildTableEditItems, which needs a `cell` for its own row/column items but not for these)
 // and the read-only display-mode menu (buildNodeTableObject) -- letting someone feature a table as
 // a chart or Cards without first having to enter edit mode at all.
-// The table's display: one "Show as ›" submenu (Table, Chips, Inline, Cards, Row cards, Progress bars, Status
-// board, Pros & cons under a "Layout" heading, then
-// Vertical / Horizontal under a "Timeline" heading and the chart shapes under a "Chart" heading), then its options in a fixed order — Heat-map (a table), title
+// The table's display: one "Show as ›" submenu grouped by purpose -- Table & lists (Table, Inline,
+// Chips), Cards & records (Cards, Row cards), Track work (Status board, Lanes by…, Progress bars), Timeline
+// (Vertical, Horizontal, Gantt), Compare & decide (Pros & cons), Chart (the chart shapes) and
+// Technical (API request) -- then its options in a fixed order — Heat-map (a table), title
 // (a chart or Cards), size (a chart). Anything that doesn't apply is listed but disabled, with the
 // reason on hover, so the menu never changes shape.
 function currentTableDisplay(table){
@@ -10246,6 +10453,7 @@ function currentTableDisplay(table){
   if(isTableShownAsApi(table))return 'api';
   if(isTableShownAsRowCards(table))return 'rowcards';
   if(isTableShownAsTimeline(table))return isTimelineHorizontal(table)?'timeline:horizontal':'timeline';
+  if(isTableShownAsGantt(table))return 'gantt';
   if(isTableFeaturedAsChart(table)){ const t=getTableChartType(table); return t==='cards'?'cards':'chart:'+t; }
   return 'table';
 }
@@ -10260,11 +10468,11 @@ function setTableDisplay(table,mode){
   else table.removeAttribute('data-timeline-layout');
   if(mode==='chips'){ setTableChips(table,true); return; }
   if(mode==='progress'){ setTableProgress(table,true); return; }
-  if(mode==='timeline'||mode==='timeline:horizontal'||mode==='board'||mode==='proscons'||mode==='api'||mode==='inline'||mode==='rowcards'){
+  if(mode==='timeline'||mode==='timeline:horizontal'||mode==='gantt'||mode==='board'||mode==='proscons'||mode==='api'||mode==='inline'||mode==='rowcards'){
     const attr=mode.startsWith('timeline')?'timeline':mode;
     table.setAttribute('data-table-display',attr); table.removeAttribute('data-feature-chart'); table.removeAttribute('data-chart-type');
     table.removeAttribute('data-heatmap'); table.removeAttribute('data-heatmap-reverse');
-    showToast({timeline:'Showing as timeline',board:'Showing as status board',proscons:'Showing as pros & cons',api:'Showing as API request',inline:'Showing inline',rowcards:'Showing as row cards'}[attr]); return;
+    showToast({timeline:'Showing as timeline',gantt:'Showing as Gantt',board:'Showing as status board',proscons:'Showing as pros & cons',api:'Showing as API request',inline:'Showing inline',rowcards:'Showing as row cards'}[attr]); return;
   }
   table.removeAttribute('data-table-display');
   if(mode==='table'){ table.removeAttribute('data-feature-chart'); table.removeAttribute('data-chart-type'); showToast('Showing as table'); return; }
@@ -10303,24 +10511,29 @@ function buildChartFeatureItems(table,commit,figure){
   const valFix=valueColumnFix(tableTextGrid(table));
   const valFixItem=valFix>=0?[{label:'Move \u201c'+head[valFix]+'\u201d to column 2', sub:'So Cards, Progress bars and charts use its numbers', onClick:()=>{ for(let ci=valFix;ci>1;ci--)tableMoveColumn(table,table.rows[0].cells[ci],-1); commit(); showToast('Moved \u201c'+head[valFix]+'\u201d to column 2'); }}]:[];
   const showAs=[
-    {heading:'Layout'},
+    {heading:'Table & lists'},
     opt('table','Table',true),
     opt('chips','Chips',tableChipsEligible(table),chipsReason),
     opt('inline','Inline',tableChipsEligible(table),chipsReason),
+    {heading:'Cards & records'},
     opt('cards','Cards',typeAvail.cards.ok,typeAvail.cards.reason),
     opt('rowcards','Row cards',tableRowCardsEligible(table),'Needs a header row and at least one row below it.'),
-    opt('progress','Progress bars',tableProgressEligible(table),colsReason(2,3,'Needs a % or number column.')),
-    ...valFixItem,
+    {heading:'Track work'},
     opt('board','Status board',!!tableStatusBoardInfo(table,true),'A status board needs a Status column (e.g. Open, In progress, Blocked, Done) and at least two items.'),
     ...laneItems,
-    opt('proscons','Pros & cons',tableProsConsEligible(table),colsReason(2,2,'Pros & cons needs headers like Pros / Cons (or Advantages / Disadvantages, For / Against).')),
-    opt('api','API request',tableApiEligible(table),colsReason(2,2,'An API request needs Field | Value rows with a Method (GET, POST…) and a URL.')),
+    opt('progress','Progress bars',tableProgressEligible(table),colsReason(2,3,'Needs a % or number column.')),
+    ...valFixItem,
     {heading:'Timeline'},
     opt('timeline','Vertical',tlOk,TL_REASON),
     opt('timeline:horizontal','Horizontal',tlOk&&tlRows<=TIMELINE_HORIZONTAL_MAX,tlOk?`A horizontal timeline fits up to ${TIMELINE_HORIZONTAL_MAX} milestones; this table has ${tlRows}. Use Vertical.`:TL_REASON),
     ...(tlFix>=0?[opt('timeline@'+tlFix,'Use “'+head[tlFix]+'” as the date',true,'','Vertical timeline, in date order')]:[]),
+    opt('gantt','Gantt',tableGanttEligible(table),tableGanttReason(table)),
+    {heading:'Compare & decide'},
+    opt('proscons','Pros & cons',tableProsConsEligible(table),colsReason(2,2,'Pros & cons needs headers like Pros / Cons (or Advantages / Disadvantages, For / Against).')),
     {heading:'Chart'},
-    ...CHART_TYPES.filter(t=>t!=='cards').map(t=>{ const it=opt('chart:'+t,CHART_TYPE_LABELS[t].replace(/ chart$/,''),typeAvail[t].ok,typeAvail[t].reason); if(it.disabled&&/numbers to plot|numeric/i.test(typeAvail[t].reason||''))it.sub='Needs a column of numbers'; return it; })
+    ...CHART_TYPES.filter(t=>t!=='cards').map(t=>{ const it=opt('chart:'+t,CHART_TYPE_LABELS[t].replace(/ chart$/,''),typeAvail[t].ok,typeAvail[t].reason); if(it.disabled&&/numbers to plot|numeric/i.test(typeAvail[t].reason||''))it.sub='Needs a column of numbers'; return it; }),
+    {heading:'Technical'},
+    opt('api','API request',tableApiEligible(table),colsReason(2,2,'An API request needs Field | Value rows with a Method (GET, POST…) and a URL.'))
   ];
   // One reason is enough for a run of items greyed out for the same thing (Vertical/Horizontal,
   // every chart shape).
@@ -10556,6 +10769,7 @@ function insertNodeTable(nodeId,rows,cols){
 const TABLE_STARTERS=[
   {key:'board',label:'Status board',cols:'Item · Status · Owner · Due'},
   {key:'timeline',label:'Timeline',cols:'Date · Milestone · Note'},
+  {key:'gantt',label:'Gantt',cols:'Task · Start · End · Owner'},
   {key:'cards',label:'Cards',cols:'Metric · Value · Change'},
   {key:'progress',label:'Progress bars',cols:'Workstream · Done %'},
   {key:'proscons',label:'Pros & cons',cols:'Pros · Cons'},
@@ -10570,6 +10784,7 @@ function tableStarterHtml(key){
   switch(key){
     case 'board': return t(['Item','Status','Owner','Due'],[['First item','Open','Alex',day(7)],['Second item','In progress','Sam',day(3)],['Third item','Done','Alex','']],' data-table-display="board"');
     case 'timeline': return t(['Date','Milestone','Note'],[[day(-14),'Kick-off',''],[day(14),'Go-live','Cutover weekend'],[day(45),'Review','']],' data-table-display="timeline"');
+    case 'gantt': return t(['Task','Start','End','Owner'],[['Plan',day(-10),day(-3),'Alex'],['Build',day(-4),day(12),'Sam'],['Test',day(8),day(18),'Alex'],['Launch',day(20),day(20),'Sam']],' data-table-display="gantt"');
     case 'cards': return t(['Metric','Value','Change'],[['Orders','1,240','+8%'],['Revenue','€86k','+3%'],['Returns','2.1%','-0.4%']],' data-feature-chart="1" data-chart-type="cards"');
     case 'progress': return t(['Workstream','Done'],[['Design','80%'],['Build','45%'],['Test','10%']],' data-table-display="progress"');
     case 'proscons': return t(['Pros','Cons'],[['Faster delivery','Higher cost'],['Fewer manual steps','Needs training']],' data-table-display="proscons"');
@@ -11394,12 +11609,12 @@ function setTableChartTitle(table,title){
 }
 // Position (owner request): a table, chart, chips, inline list or vertical timeline can sit centred
 // instead of at the left, in the outline and the PDF (data-position="center" on the table; absent =
-// left). Cards, Status board, Pros & cons, Progress bars and a horizontal timeline fill the width, so
+// left). Cards, Status board, Pros & cons, Progress bars, a horizontal timeline and a Gantt fill the width, so
 // Position doesn't apply to them -- the menu says so instead of hiding it.
 function isTablePositionCenter(table){ return table?.getAttribute('data-position')==='center'; }
 function tablePositionReason(table){
   const cur=currentTableDisplay(table);
-  if(cur==='cards'||cur.startsWith('board')||cur==='proscons'||cur==='api'||cur==='progress'||cur==='timeline:horizontal')return 'Fills the full width';
+  if(cur==='cards'||cur.startsWith('board')||cur==='proscons'||cur==='api'||cur==='progress'||cur==='timeline:horizontal'||cur==='gantt')return 'Fills the full width';
   return '';
 }
 function tableShowsCentered(table){ return isTablePositionCenter(table)&&!tablePositionReason(table); }
@@ -28014,6 +28229,7 @@ const TABLE_DISPLAY_HINTS = {
     api: { label: 'API request', attrs: { 'data-table-display': 'api' } },
     timeline: { label: 'Timeline', attrs: { 'data-table-display': 'timeline' } },
     'timeline:horizontal': { label: 'Horizontal timeline', attrs: { 'data-table-display': 'timeline', 'data-timeline-layout': 'horizontal' } },
+    gantt: { label: 'Gantt', attrs: { 'data-table-display': 'gantt' } },
     'chart:bar': { label: 'Bar chart', attrs: { 'data-feature-chart': '1', 'data-chart-type': 'bar' } },
     'chart:stackedBar': { label: 'Stacked bar chart', attrs: { 'data-feature-chart': '1', 'data-chart-type': 'stackedBar' } },
     'chart:line': { label: 'Line chart', attrs: { 'data-feature-chart': '1', 'data-chart-type': 'line' } },
@@ -28030,6 +28246,7 @@ const TABLE_DISPLAY_ALIASES = {
     table: 'table', plaintable: 'table', card: 'cards', kpicards: 'cards', rowcard: 'rowcards',
     progress: 'progress', progressbar: 'progress', board: 'board', statusboard: 'board', kanban: 'board',
     prosandcons: 'proscons', proscons: 'proscons', api: 'api', apirequest: 'api', verticaltimeline: 'timeline',
+    ganttchart: 'gantt', roadmap: 'gantt',
     bar: 'chart:bar', barchart: 'chart:bar', stackedbar: 'chart:stackedBar', line: 'chart:line', linechart: 'chart:line',
     pie: 'chart:pie', doughnut: 'chart:doughnut', donut: 'chart:doughnut', donutchart: 'chart:doughnut', codes: 'chips'
 };

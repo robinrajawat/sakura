@@ -35,7 +35,7 @@ test('Add table opens Table ›: Blank table… then starters with their columns
     : (el.querySelector('.sb-context-label')?.firstChild?.textContent || '').trim() + ' | ' + (el.querySelector('.sb-context-sub')?.textContent || '')));
   expect(rows).toEqual([
     'Blank table… | Pick a size', '# Start from',
-    'Status board | Item · Status · Owner · Due', 'Timeline | Date · Milestone · Note', 'Cards | Metric · Value · Change',
+    'Status board | Item · Status · Owner · Due', 'Timeline | Date · Milestone · Note', 'Gantt | Task · Start · End · Owner', 'Cards | Metric · Value · Change',
     'Progress bars | Workstream · Done %', 'Pros & cons | Pros · Cons', 'API request | Method · URL · Headers · Body · Response', 'Codes (chips) | Code · Meaning', 'Bar chart | Label · Value'
   ]);
   // Blank table… is the size grid, as before; the new table opens into editing.
@@ -52,6 +52,7 @@ test('every starter shows as its display right away, and Undo removes it', async
   const shows: Record<string, string> = {
     'Status board': '.pv-board .pv-board-lane',
     'Timeline': '.pv-timeline .pv-tl-item',
+    'Gantt': '.pv-gantt .pv-gantt-bar',
     'Cards': '.pv-table-cards-grid',
     'Progress bars': '.pv-table-progress',
     'Pros & cons': '.pv-proscons',
@@ -70,10 +71,10 @@ test('every starter shows as its display right away, and Undo removes it', async
     }
     await expect(page.locator('.node-table-line').last().locator(sel).first(), label).toBeVisible();
   }
-  expect(await page.evaluate('nodes[0].tables.length')).toBe(8);
+  expect(await page.evaluate('nodes[0].tables.length')).toBe(9);
   // Not opened for editing: the starter shows as its display.
   expect(await page.evaluate('!!document.querySelector(".node-table-line [contenteditable=true]")')).toBe(false);
   await page.keyboard.press('ControlOrMeta+Z');
-  expect(await page.evaluate('nodes[0].tables.length')).toBe(7);
+  expect(await page.evaluate('nodes[0].tables.length')).toBe(8);
   expect(errors).toEqual([]);
 });
