@@ -1654,6 +1654,10 @@ body:has(#diagram-viewer.open) .sb-context-menu,body:has(#node-image-viewer.open
 .history-preview-diagrams figure{margin:0;display:flex;flex-direction:column;gap:6px;min-width:0}
 .history-preview-diagrams figcaption{font:500 var(--fs-sm) 'Inter',sans-serif;color:var(--fg)}
 @media (max-width:760px){.history-change-pair{grid-template-columns:1fr}}
+.history-change-more{color:var(--muted);font-size:var(--fs-sm)}
+.history-row-diff{overflow-wrap:anywhere}
+.history-row-diff ins{text-decoration:none;color:var(--fc-green);background:color-mix(in srgb,var(--fc-green) 10%,transparent);border-radius:3px;padding:0 2px}
+.history-row-diff del{color:var(--fc-red);text-decoration-color:color-mix(in srgb,var(--fc-red) 70%,transparent)}
 /* Tables (plain, polished, and every Show as display) as the computer draws them. Shared by
    index.html and the phone's reader (hub.html), which shows the computer's ready-made copy of each
    table (owner 2026-11-03: the same look on every device). Listed in both pages' style blocks. */
@@ -16614,7 +16618,7 @@ async function renderVersionHistoryList(){
   if(historyModalNodeId!==null){
     const idx=getIndex(nodes,historyModalNodeId);
     if(nameEl)nameEl.textContent='This row';
-    if(footerHint)footerHint.textContent='Drawn from the document\'s regular version history — only showing where this row\'s text actually changed';
+    if(footerHint)footerHint.textContent='Marked: the words restoring would bring back and take away. Only versions where this row\'s words changed';
     if(saveNowBtn)saveNowBtn.style.display='none';
     body.innerHTML='';
     if(idx<0){
@@ -16640,7 +16644,11 @@ async function renderVersionHistoryList(){
       const row=document.createElement('div'); row.className='history-row';
       const info=document.createElement('div'); info.className='history-row-info';
       const time=document.createElement('div'); time.className='history-row-time'; time.textContent=formatVersionTime(rev.ts,Date.now())+(rev.device?' \u00b7 '+rev.device:'');
-      const meta=document.createElement('div'); meta.className='history-row-meta'; meta.textContent=text?(text.length>180?text.slice(0,180)+'…':text):'(empty)';
+      // The words restoring would bring back and take away, marked as in the version preview
+      // (owner 2026-12-16), so each entry reads as a before → after rather than a bare copy.
+      const meta=document.createElement('div'); meta.className='history-row-meta history-row-diff';
+      if(!text&&!currentText)meta.textContent='(empty)';
+      else diffWords(currentText,text).forEach(p=>{ if(p.t==='same'){ meta.append(p.s); return; } const e=document.createElement(p.t==='add'?'ins':'del'); e.textContent=p.s; meta.appendChild(e); });
       info.appendChild(time); info.appendChild(meta);
       row.appendChild(info);
       const restoreBtn=document.createElement('button'); restoreBtn.className='history-row-restore'; restoreBtn.textContent='Restore text';
@@ -16720,6 +16728,7 @@ function versionReasonLabel(reason){
 // "Whole document" shows the version itself, marked against the document now. Restore sits in
 // the footer, where the review windows keep their main action.
 let _versionPreview=null;
+const VERSION_PREVIEW_ROWS=300;
 async function showVersionPreview(docId,rev,older,view){
   const body=el('history-modal-body'); if(!body)return;
   let current=null;
@@ -16805,7 +16814,9 @@ async function showVersionPreview(docId,rev,older,view){
     const docValue=(what,v)=>what==='status'?docStatusLabel(v):(String(v||'').trim()||'(none)');
     plan.doc.forEach(d=>{ const it=item('edit',docWord[d.what]); it.add('del',docValue(d.what,d.now)); it.add('span','→','rows-suggestion-arrow'); it.add('ins',docValue(d.what,d.ver)); });
     const diagramsNow=current.diagrams||[], diagramsVer=rev.diagrams||[];
-    plan.rows.forEach(ch=>{
+    // A version far from the document now (after Clear all rows, say) lists the first
+    // VERSION_PREVIEW_ROWS changes and counts the rest; Whole document still shows every row.
+    plan.rows.slice(0,VERSION_PREVIEW_ROWS).forEach(ch=>{
       const it=item(ch.kind,{back:'Comes back',goes:'Goes',edit:'Edit',move:'Moves'}[ch.kind]);
       if(ch.kind==='back'){ it.add('ins',rowText(ch.ver)); const x=versionRowExtras(ch.ver,diagramsVer); if(x)it.more('With its '+x); if(Array.isArray(ch.ver.tables)&&ch.ver.tables.length)it.what.appendChild(tablesBlock('',ch.ver.tables)); }
       else if(ch.kind==='goes'){ it.add('del',rowText(ch.now)); const x=versionRowExtras(ch.now,diagramsNow); if(x)it.more('With its '+x); }
@@ -16825,6 +16836,7 @@ async function showVersionPreview(docId,rev,older,view){
         it.what.appendChild(pair);
       }
     });
+    if(plan.rows.length>VERSION_PREVIEW_ROWS){ const li=document.createElement('li'); li.className='rows-suggestion-item history-change-more'; li.textContent='…and '+(plan.rows.length-VERSION_PREVIEW_ROWS)+' more row changes. Whole document shows them all.'; list.appendChild(li); }
     plan.diagrams.forEach(dc=>{
       const it=item(dc.kind,{back:'Comes back',goes:'Goes',edit:'Edit'}[dc.kind]);
       it.add('span','Diagram: '+(dc.title||'Untitled diagram'),'rows-suggestion-row');
@@ -16858,11 +16870,12 @@ async function showVersionPreview(docId,rev,older,view){
     line.style.paddingLeft=pad;
     if(n.isCheckbox){ const b=document.createElement('span'); b.className='history-preview-box'; b.textContent=n.checked?'☑':'☐'; b.setAttribute('aria-label',n.checked?'Ticked':'Not ticked'); line.appendChild(b); }
     if(typeof content==='string')line.append(content); else line.appendChild(content);
-    const extras=[nodeMarkerLabel(normalizeThreadStatus(n.marker)),versionRowExtras(n,diagramList)].filter(Boolean).join(' · ');
+    // A note shown under the row isn't named again beside it.
+    const note=full?notePlain(n):'';
+    const extras=[nodeMarkerLabel(normalizeThreadStatus(n.marker)),versionRowExtras(note?{...n,note:''}:n,diagramList)].filter(Boolean).join(' · ');
     if(extras){ const x=document.createElement('span'); x.className='history-row-extras'; x.textContent=extras; line.appendChild(x); }
     rowsEl.appendChild(line);
     if(!full)return;
-    const note=notePlain(n);
     const attach=document.createElement('div'); attach.className='history-preview-attach'; attach.style.paddingLeft='calc('+pad+' + 3px)';
     if(note){ const d=document.createElement('div'); d.className='history-preview-note'; d.textContent=note; attach.appendChild(d); }
     if(Array.isArray(n.tables)&&n.tables.length)attach.appendChild(tablesBlock('',n.tables));

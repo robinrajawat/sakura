@@ -46,7 +46,7 @@ test('version history names formatting, moves, diagrams and what each row holds'
   await expect(dia.locator('figcaption')).toHaveText(['Now', 'After restoring']);
   await expect(dia.locator('.diagram-suggestion-pane')).toHaveCount(2);
   await page.getByRole('tab', { name: 'Whole document' }).click();
-  await expect(page.locator('.history-preview-row', { hasText: 'Row 1' }).locator('.history-row-extras')).toHaveText('note · table');
+  await expect(page.locator('.history-preview-row', { hasText: 'Row 1' }).locator('.history-row-extras')).toHaveText('table');
   // Its note and table follow it, and the diagram is shown at the end.
   await expect(page.locator('.history-preview-note')).toHaveText('Why');
   await expect(page.locator('.history-preview-attach .rows-suggestion-table td')).toHaveText('a');
