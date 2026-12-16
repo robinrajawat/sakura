@@ -122,7 +122,26 @@ export function notifText(n: NotifItem): string {
   // The notice names the document; the review window names the diagram.
   if (n.type === 'diagram_suggestion') return `Your AI assistant suggested a change to a diagram in "${n.docTitle || 'Untitled'}"`;
   if (n.type === 'rows_suggestion') return `Your AI assistant suggested changes to "${n.docTitle || 'Untitled'}"`;
-  return n.message || 'New notification';
+  if (n.message) return n.message;
+  // A notice of a kind this copy of the app doesn't know: sent by a newer Sakura (an AI assistant's
+  // new tool, say) while this tab still runs the version it was opened with. Say so, instead of a
+  // blank "New notification" with nothing to do (owner 2026-12-16); the list adds a Reload button.
+  if (isNotifFromNewerVersion(n)) return 'Sakura has been updated. Reload to see this';
+  return 'New notification';
+}
+
+/** A notice whose content waits for your decision (Add / Apply / Decline / Discard), so Clear all
+ *  leaves it: a sent copy or draft not added yet, a suggestion, or a kind this version can't show. */
+export function isAwaitingDecision(n: NotifItem): boolean {
+  if (!n) return false;
+  if (isNotifFromNewerVersion(n)) return true;
+  return !!inboxPayloadCollection(n) && !n.addedDocId;
+}
+
+const KNOWN_NOTIF_TYPES = ['doc_copy', 'diagram_suggestion', 'rows_suggestion'];
+/** A cloud notice whose type this version of the app can't show (it has no message of its own). */
+export function isNotifFromNewerVersion(n: NotifItem): boolean {
+  return !!(n && typeof n.type === 'string' && n.type && !n.message && !KNOWN_NOTIF_TYPES.includes(n.type));
 }
 
 /** The cloud (Firestore) and local (device-only) notification channels merged, newest first. */
@@ -279,14 +298,18 @@ export async function deleteNotification(id: string): Promise<void> {
 
 export async function clearAllNotifications(): Promise<void> {
   const d = requireNotifDeps();
-  const items = combinedNotifItems();
+  // Clear all only clears notices; anything still waiting for your decision (a draft or copy not
+  // yet added, an AI assistant's suggestion) stays until you Add / Apply / Decline / Discard it,
+  // the same rule as the per-item dismiss (owner 2026-12-16: "I think there is some risk here").
+  const items = combinedNotifItems().filter((n) => !isAwaitingDecision(n));
   if (!items.length) return;
   // Local items: clear synchronously, no round-trip needed.
   localNotifItems = [];
   saveLocalNotifItems();
   // Cloud items: best-effort parallel delete. A failure on one doesn't block the rest.
-  const cloudIds = notifItems.map((n) => n.id);
-  const withPayload = notifItems.filter((n) => inboxPayloadCollection(n));
+  const clearing = notifItems.filter((n) => !isAwaitingDecision(n));
+  const cloudIds = clearing.map((n) => n.id);
+  const withPayload = clearing.filter((n) => inboxPayloadCollection(n));
   const user = d.getCurrentUser();
   if (cloudIds.length && user) {
     try {

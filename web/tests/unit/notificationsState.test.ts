@@ -54,6 +54,8 @@ describe('notifText (pure)', () => {
   it('falls back to the message field, then a generic string, for unknown types', () => {
     expect(notifText({ id: '1', message: 'Custom text' })).toBe('Custom text');
     expect(notifText({ id: '1' })).toBe('New notification');
+    expect(notifText({ id: '2', type: 'some_future_kind' })).toBe('Sakura has been updated. Reload to see this');
+    expect(notifText({ id: '3', type: 'some_future_kind', message: 'Hi' })).toBe('Hi');
   });
 });
 
@@ -315,7 +317,22 @@ describe('stateful notifications (initNotificationsState + lifecycle)', () => {
     expect(deleteDocCalls).toEqual([['notifications', 'me-uid', 'items', 'c1'], ['copies', 'me-uid', 'items', 'copy-1']]);
     deleteDocCalls.length = 0;
     await clearAllNotifications();
-    expect(deleteDocCalls).toContainEqual(['copies', 'me-uid', 'items', 'copy-2']);
+    // A copy not added yet waits for Add or Decline: Clear all leaves it and what it points at.
+    expect(deleteDocCalls).toEqual([]);
+  });
+
+  it('clearAllNotifications keeps drafts and suggestions waiting for a decision', async () => {
+    startNotificationsListener();
+    await flushMicrotasks();
+    snapshotCallback!({ docs: [
+      { id: 'n1', data: () => ({ type: 'doc_copy', docId: 'copy-1', addedDocId: 'doc-9', createdAt: 5, read: true }) },
+      { id: 'n2', data: () => ({ type: 'doc_copy', docId: 'copy-2', createdAt: 4, read: false }) },
+      { id: 'n3', data: () => ({ type: 'rows_suggestion', docId: 'sug-1', createdAt: 3, read: false }) },
+      { id: 'n4', data: () => ({ type: 'diagram_suggestion', docId: 'sug-2', createdAt: 2, read: false }) },
+      { id: 'n5', data: () => ({ type: 'some_future_kind', docId: 'x', createdAt: 1, read: false }) }
+    ] });
+    await clearAllNotifications();
+    expect(deleteDocCalls).toEqual([['notifications', 'me-uid', 'items', 'n1'], ['copies', 'me-uid', 'items', 'copy-1']]);
   });
 
   it('clearAllNotifications does nothing when there is nothing to clear', async () => {
