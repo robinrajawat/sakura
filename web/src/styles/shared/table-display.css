@@ -89,6 +89,17 @@
 .pv-gantt-row.upcoming .pv-gantt-milestone{background:var(--bg);border:2px solid var(--accent);box-sizing:border-box}
 .pv-gantt-today{position:absolute;top:0;bottom:-1px;width:0;border-left:1.5px dashed var(--warning);z-index:1;pointer-events:none}
 .pv-gantt-undated{grid-column:1/-1;padding-top:6px;font:400 12px 'Inter',sans-serif;color:var(--muted)}
+/* Matrix: the polished table with value cells tinted by the theme's named colours, and a legend. */
+.pv-matrix{width:100%;cursor:context-menu}
+.pv-table-figure.pos-center .pv-matrix{width:max-content;max-width:100%;margin-left:auto;margin-right:auto}
+.pv-matrix-table .pv-mx-col{text-align:center;min-width:3.5em}
+.pv-matrix-table td[data-mx]{font-weight:600}
+[data-mx]{--mx:var(--fc-gray);color:var(--mx);background:color-mix(in srgb,var(--mx) 14%,transparent);-webkit-print-color-adjust:exact;print-color-adjust:exact}
+[data-mx="blue"]{--mx:var(--fc-blue)}[data-mx="purple"]{--mx:var(--fc-purple)}[data-mx="green"]{--mx:var(--fc-green)}
+[data-mx="orange"]{--mx:var(--fc-orange)}[data-mx="red"]{--mx:var(--fc-red)}
+.pv-mx-legend{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:8px;font:400 12px 'Inter',sans-serif;color:var(--muted)}
+.pv-mx-key{display:inline-flex;align-items:center;gap:6px}
+.pv-mx-swatch{display:inline-block;min-width:18px;padding:1px 6px;border-radius:4px;text-align:center;font-weight:600}
 .pv-board{display:grid;grid-template-columns:repeat(var(--board-cols,4),minmax(0,1fr));gap:12px;width:100%;align-items:start;cursor:context-menu;--lane:var(--fc-gray)}
 .pv-board-lane{display:flex;flex-direction:column;gap:8px;min-width:0;padding:10px;border-radius:12px;background:color-mix(in srgb,var(--fg) 3.5%,var(--bg));-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .pv-board-lane[data-group="progress"]{--lane:var(--fc-orange)}

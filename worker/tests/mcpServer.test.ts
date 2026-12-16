@@ -80,5 +80,8 @@ describe('what a connection is offered, by its permissions', () => {
     expect(names(['notes:read', 'inbox:write'])).toContain('send_document');
     expect(instructionsFor(['notes:read', 'suggest:write'])).toContain('suggest_diagram_change');
     expect(instructionsFor(['notes:read'])).not.toContain('suggest_diagram_change');
+    // The "what can you do" offer names what this connection may do.
+    expect(instructionsFor(['notes:read'])).toContain('go through their To-Dos (todos), or search across their notes. Keep');
+    expect(instructionsFor(['notes:read', 'suggest:write', 'inbox:write'])).toContain('search across their notes, improve a diagram in one of them (suggest_diagram_change), or turn something they paste into a new Sakura draft (send_document). Keep');
   });
 });
