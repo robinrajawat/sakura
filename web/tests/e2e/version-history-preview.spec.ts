@@ -36,6 +36,20 @@ test('each version says what changed and where, and can be viewed before restori
   // Viewing the newer one: compared with the document now.
   await rows.nth(0).locator('.history-row-open').click();
   await expect(page.locator('.history-preview-vsnow')).toHaveText('If you restore it: 1 row you don’t have now would come back, 1 row you have now would go, 1 row reads differently.');
+  // Changes first (owner 2026-12-16: laid out like the AI review windows), in the version's order.
+  await expect(page.locator('.history-preview-tabs [role=tab][aria-selected=true]')).toHaveText('Changes (3)');
+  const changes = page.locator('.history-change');
+  await expect(changes.locator('.rows-suggestion-kind')).toHaveText(['Edit', 'Goes', 'Comes back']);
+  await expect(changes.nth(0).locator('ins')).toHaveText('Scope, revised');
+  await expect(changes.nth(0).locator('del')).toHaveText('Scope');
+  await expect(changes.nth(1).locator('del')).toHaveText('Budget');
+  await expect(changes.nth(2).locator('ins')).toHaveText('Risks');
+  await expect(page.locator('.history-preview-rows')).toBeHidden();
+  await expect(page.locator('#history-restore-btn')).toBeVisible();
+  await expect(page.locator('#history-modal-footer-hint')).toHaveText('Your document as it is now is kept as a version first');
+  // Whole document: the version itself, marked against the document now.
+  await page.getByRole('tab', { name: 'Whole document' }).click();
+  await expect(page.locator('.history-preview-changes')).toBeHidden();
   await expect(page.locator('.history-preview-row.is-added')).toHaveText(['Risks']);
   await expect(page.locator('.history-preview-row.is-edited')).toHaveCount(1);
   // Inside the row, the words that differ (owner 2026-11-21: as Google Docs shows them).
@@ -55,6 +69,8 @@ test('each version says what changed and where, and can be viewed before restori
   await page.locator('.history-preview-back').click();
   await expect(rows).toHaveCount(2);
   await expect(page.locator('#history-save-now-btn')).toBeVisible();
+  await expect(page.locator('#history-restore-btn')).toBeHidden();
+  await expect(page.locator('#history-modal-footer-hint')).toContainText('Kept for 30 days');
   await expect(rows.nth(0).locator('.history-row-name')).toHaveText('Sent to client');
   await rows.nth(0).locator('.history-row-open').click();
   await page.locator('.history-preview-restore').click();

@@ -1547,7 +1547,6 @@ body:has(#diagram-viewer.open) .sb-context-menu,body:has(#node-image-viewer.open
 .history-preview-row{font:400 var(--fs-md) 'Inter',sans-serif;color:var(--fg);padding:3px 6px;border-radius:6px;border-left:3px solid transparent;overflow-wrap:anywhere}
 .history-preview-row.is-added{background:color-mix(in srgb,var(--accent) 12%,transparent);border-left-color:var(--accent)}
 .history-preview-row.is-edited{background:color-mix(in srgb,var(--fc-orange) 14%,transparent);border-left-color:var(--fc-orange)}
-.history-preview-actions{position:sticky;bottom:-8px;display:flex;justify-content:flex-end;padding:10px 6px 8px;background:var(--surface-raised);border-top:1px solid var(--border);margin-top:8px}
 .history-preview-key{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:6px;font:400 var(--fs-xs) 'Inter',sans-serif;color:var(--muted)}
 .history-preview-key span::before{content:'';display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:5px;vertical-align:-1px}
 .history-preview-key .k-added::before{background:color-mix(in srgb,var(--accent) 35%,transparent);border-left:3px solid var(--accent)}
@@ -1627,6 +1626,34 @@ body:has(#diagram-viewer.open) .sb-context-menu,body:has(#node-image-viewer.open
 .rows-suggestion-table th,.rows-suggestion-table td{border:1px solid var(--border);padding:3px 8px;text-align:left}
 @media (max-width:760px){.rows-suggestion-modal .history-modal-footer-hint,.diagram-suggestion-modal .history-modal-footer-hint{display:none}}
 .notif-from-assistant .notif-item-text::before{content:"\2726";margin-right:6px;color:var(--accent)}
+.history-modal.is-previewing{width:min(760px,calc(100vw - 32px));max-height:min(860px,calc(100vh - 48px))}
+.history-modal-footer [hidden]{display:none}
+.history-preview-tabs{display:inline-flex;align-self:flex-start;margin-top:10px;padding:2px;border-radius:8px;background:color-mix(in srgb,var(--fg) 6%,transparent)}
+.history-preview-tabs button{appearance:none;border:none;background:none;padding:4px 12px;border-radius:6px;font:500 var(--fs-sm) 'Inter',sans-serif;color:var(--muted);cursor:pointer}
+.history-preview-tabs button[aria-selected="true"]{background:var(--surface-raised);color:var(--fg);box-shadow:0 1px 2px rgba(0,0,0,.12)}
+.history-preview-tabs button:disabled{cursor:default;opacity:.5}
+.history-preview-changes[hidden],.history-preview-whole[hidden]{display:none}
+.history-preview-changes{display:flex;flex-direction:column;gap:8px;padding:4px 6px}
+.history-change .rows-suggestion-what{cursor:default}
+.rows-suggestion-kind[data-kind="move"]{color:var(--accent);background:color-mix(in srgb,var(--accent) 12%,transparent)}
+.history-change-diff{overflow-wrap:anywhere}
+.history-change-note{overflow-wrap:anywhere}
+.history-change-pair{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:6px}
+.history-change-tables{min-width:0}
+.history-change-caption{font:600 var(--fs-2xs) 'Inter',sans-serif;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-top:4px}
+.history-change-diagrams{margin-top:8px}
+.history-change-diagrams .diagram-suggestion-pane,.history-preview-diagrams .diagram-suggestion-pane{min-height:180px;max-height:300px}
+.history-change-diagrams.is-single{grid-template-columns:minmax(0,1fr)}
+.history-change-diagrams .diagram-suggestion-pane img,.history-preview-diagrams .diagram-suggestion-pane img{cursor:default}
+.history-preview-whole .history-preview-key{margin:0 6px 6px}
+.history-preview-box{margin-right:6px;color:var(--muted)}
+.history-preview-attach{display:flex;flex-direction:column;gap:4px;padding:0 6px 6px}
+.history-preview-note{font-size:var(--fs-sm);color:var(--muted);white-space:pre-wrap;overflow-wrap:anywhere}
+.history-preview-whole>.rows-suggestion-listhead{margin:14px 6px 6px}
+.history-preview-diagrams{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px;padding:0 6px 6px}
+.history-preview-diagrams figure{margin:0;display:flex;flex-direction:column;gap:6px;min-width:0}
+.history-preview-diagrams figcaption{font:500 var(--fs-sm) 'Inter',sans-serif;color:var(--fg)}
+@media (max-width:760px){.history-change-pair{grid-template-columns:1fr}}
 /* Tables (plain, polished, and every Show as display) as the computer draws them. Shared by
    index.html and the phone's reader (hub.html), which shows the computer's ready-made copy of each
    table (owner 2026-11-03: the same look on every device). Listed in both pages' style blocks. */
@@ -4769,7 +4796,7 @@ html.calm-layout #sb-auto-rewrite-chip.is-quiet:hover,html.calm-layout #sb-auto-
           <div class="help-section" data-cat="documents">
 <h4>Version history</h4>
 <ul>
-<li>Sakura keeps a version of a document about every 10 minutes while you edit, and one before any big deletion. It keeps 10, spread over time: recent ones close together, older ones further apart. Right-click the title (or the document in the File Explorer) → Version history to look back or restore</li>
+<li>Sakura keeps a version of a document about every 10 minutes while you edit, and one before any big deletion. Versions are kept for 30 days: every one from the last day, then one a day; a version you name is kept until you remove its name. Right-click the title (or the document in the File Explorer) → Version history. Click a version to see what restoring it would change (each row, table and diagram, before and after) or the whole document as it was, then Restore this version; your document as it is now is kept as a version first</li>
 <li>Restoring saves the current state as a version first, so nothing is lost</li>
 </ul>
 </div>
@@ -5518,7 +5545,7 @@ html.calm-layout #sb-auto-rewrite-chip.is-quiet:hover,html.calm-layout #sb-auto-
       <div id="history-modal-body" class="history-modal-body"></div>
       <div class="history-modal-footer">
         <span class="history-modal-footer-hint" id="history-modal-footer-hint">Kept for 30 days</span>
-        <button id="history-save-now-btn" class="btn">Save a version now</button>
+        <button id="history-restore-btn" class="btn primary history-preview-restore" type="button" hidden>Restore this version</button><button id="history-save-now-btn" class="btn">Save a version now</button>
       </div>
     </div>
   </div>
@@ -16454,6 +16481,97 @@ function diffWords(from, to) {
         push('add', b[j++]);
     return out;
 }
+const VERSION_STATUS_WORD = { 'confirmed': 'Agreed', 'followup': 'Follow-up', 'parked': 'Out of scope' };
+const versionStatusWord = (m) => VERSION_STATUS_WORD[String(m || '')] || 'No status';
+const headingOf = (r) => Number(r.styles?.heading) || 0;
+const versionSameJson = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+/**
+ * What restoring `ver` over the document as it is `now` would do, change by change, in reading order
+ * (the version's order, with rows that would go shown where they are now) -- for the Changes view of
+ * Version history (owner 2026-12-16: show everything you'd want to see before restoring, as the AI
+ * review window does). `plain` gives a row's words. Pure.
+ */
+function restorePlan(now, ver, plain) {
+    const a = versionRowsById(now), b = versionRowsById(ver);
+    const nowList = Array.isArray(now?.nodes) ? now.nodes.filter((r) => r && r.id != null) : [];
+    const verList = Array.isArray(ver?.nodes) ? ver.nodes.filter((r) => r && r.id != null) : [];
+    const nowPos = new Map(nowList.map((r, i) => [String(r.id), i]));
+    const shared = verList.map((r) => String(r.id)).filter((id) => nowPos.has(id));
+    const inOrder = longestIncreasing(shared.map((id) => nowPos.get(id)));
+    const reordered = new Set(shared.filter((_, i) => !inOrder.has(i)));
+    // Rows that would go, kept where they are now: after the last row both copies share.
+    const goneAfter = new Map();
+    let lastShared = '';
+    for (const r of nowList) {
+        const id = String(r.id);
+        if (b.has(id)) {
+            lastShared = id;
+            continue;
+        }
+        if (!goneAfter.has(lastShared))
+            goneAfter.set(lastShared, []);
+        goneAfter.get(lastShared).push(r);
+    }
+    const rows = [];
+    const goes = (k) => (goneAfter.get(k) || []).forEach((r) => rows.push({ kind: 'goes', id: String(r.id), now: r, textChanged: false, details: [], tablesChanged: false, noteChanged: false }));
+    goes('');
+    for (const v of verList) {
+        const id = String(v.id), n = a.get(id);
+        if (!n)
+            rows.push({ kind: 'back', id, ver: v, textChanged: false, details: [], tablesChanged: false, noteChanged: false });
+        else {
+            const moved = (Number(n.depth) || 0) !== (Number(v.depth) || 0) || reordered.has(id);
+            if (versionRowContentKey(n) !== versionRowContentKey(v)) {
+                const details = [];
+                if (String(n.marker || '') !== String(v.marker || ''))
+                    details.push(versionStatusWord(n.marker) + ' → ' + versionStatusWord(v.marker));
+                if (!!n.isCheckbox !== !!v.isCheckbox)
+                    details.push(v.isCheckbox ? 'Becomes a checkbox' : 'No longer a checkbox');
+                else if (v.isCheckbox && !!n.checked !== !!v.checked)
+                    details.push(v.checked ? 'Ticked' : 'Unticked');
+                if (headingOf(n) !== headingOf(v))
+                    details.push(headingOf(v) ? 'Becomes a heading' : 'No longer a heading');
+                const noteChanged = String(n.note ?? '') !== String(v.note ?? '');
+                if (noteChanged)
+                    details.push(String(v.note ?? '').replace(/<[^>]*>|&nbsp;|\s/g, '') ? (String(n.note ?? '').replace(/<[^>]*>|&nbsp;|\s/g, '') ? 'Note changes' : 'Note comes back') : 'Note goes');
+                const tablesChanged = !versionSameJson(n.tables ?? [], v.tables ?? []);
+                if (!versionSameJson(imagesByKey(n.images), imagesByKey(v.images)))
+                    details.push('Pictures change');
+                if (!versionSameJson(Array.isArray(n.tags) ? n.tags : [], Array.isArray(v.tags) ? v.tags : []))
+                    details.push('Tags change');
+                const textChanged = plain(n).trim() !== plain(v).trim();
+                if (!textChanged && (!versionSameJson(Array.isArray(n.marks) && n.marks.length ? n.marks : [], Array.isArray(v.marks) && v.marks.length ? v.marks : []) || !versionSameJson(setStyles({ ...n.styles, heading: 0 }), setStyles({ ...v.styles, heading: 0 }))))
+                    details.push('Formatting changes');
+                if (moved)
+                    details.push('Moves back to where it was');
+                rows.push({ kind: 'edit', id, now: n, ver: v, textChanged, details, tablesChanged, noteChanged });
+            }
+            else if (moved)
+                rows.push({ kind: 'move', id, now: n, ver: v, textChanged: false, details: [], tablesChanged: false, noteChanged: false });
+        }
+        goes(id);
+    }
+    const da = new Map((Array.isArray(now?.diagrams) ? now.diagrams : []).filter((d) => d && d.id != null).map((d) => [String(d.id), d]));
+    const dv = new Map((Array.isArray(ver?.diagrams) ? ver.diagrams : []).filter((d) => d && d.id != null).map((d) => [String(d.id), d]));
+    const diagrams = [];
+    for (const [id, d] of dv) {
+        const o = da.get(id);
+        if (!o)
+            diagrams.push({ kind: 'back', id, title: String(d.title || ''), ver: d });
+        else if (diagramKey(o) !== diagramKey(d))
+            diagrams.push({ kind: 'edit', id, title: String(d.title || o.title || ''), now: o, ver: d });
+    }
+    for (const [id, d] of da)
+        if (!dv.has(id))
+            diagrams.push({ kind: 'goes', id, title: String(d.title || ''), now: d });
+    const doc = [];
+    const pair = (what, x, y) => { if (String(x ?? '') !== String(y ?? ''))
+        doc.push({ what, now: String(x ?? ''), ver: String(y ?? '') }); };
+    pair('title', now?.title, ver?.title);
+    pair('status', now?.docStatus, ver?.docStatus);
+    pair('link', now?.docLinkedUrl, ver?.docLinkedUrl);
+    return { rows, diagrams, doc };
+}
 
 /* GENERATED:versionSummary:END */
 function openVersionHistory(docId){
@@ -16490,6 +16608,9 @@ async function renderVersionHistoryList(){
   const nameEl=el('history-modal-docname');
   const footerHint=el('history-modal-footer-hint');
   const saveNowBtn=el('history-save-now-btn');
+  _versionPreview=null;
+  const restoreBtn=el('history-restore-btn'); if(restoreBtn){ restoreBtn.hidden=true; restoreBtn.onclick=null; }
+  el('history-modal-overlay')?.querySelector('.history-modal')?.classList.remove('is-previewing');
   if(historyModalNodeId!==null){
     const idx=getIndex(nodes,historyModalNodeId);
     if(nameEl)nameEl.textContent='This row';
@@ -16594,25 +16715,33 @@ function versionReasonLabel(reason){
   if(r==='Manual checkpoint')return 'Saved by you';
   return r;
 }
-// One version, read-only, compared with the document as it is now: rows that would come back are
-// marked, rows that read differently are marked, and the counts say what Restore would do.
-async function showVersionPreview(docId,rev,older){
+// One version before restoring it, laid out like the AI review windows (owner 2026-12-16): "Changes"
+// lists what Restore would do, row by row, with tables and diagram pictures before and after;
+// "Whole document" shows the version itself, marked against the document now. Restore sits in
+// the footer, where the review windows keep their main action.
+let _versionPreview=null;
+async function showVersionPreview(docId,rev,older,view){
   const body=el('history-modal-body'); if(!body)return;
   let current=null;
   try{ current=docId===currentDocId?currentDocRevisionContent():await storedDocForRevision(docId,localStorage.getItem(docKey(docId))); }catch(e){}
   if(historyModalDocId!==docId)return;
+  const token={}; _versionPreview=token;
   body.innerHTML='';
   const saveNow=el('history-save-now-btn'); if(saveNow)saveNow.style.display='none'; // back to the list shows it again
+  const hint=el('history-modal-footer-hint'); if(hint)hint.textContent='Your document as it is now is kept as a version first';
+  const restoreBtn=el('history-restore-btn');
+  if(restoreBtn){ restoreBtn.hidden=false; restoreBtn.onclick=()=>restoreDocRevision(docId,rev.ts); }
+  el('history-modal-overlay')?.querySelector('.history-modal')?.classList.add('is-previewing'); // room for pictures side by side
   const head=document.createElement('div'); head.className='history-preview-head';
-  const back=document.createElement('button'); back.type='button'; back.className='history-preview-back'; back.textContent='\u2190 All versions';
+  const back=document.createElement('button'); back.type='button'; back.className='history-preview-back'; back.textContent='← All versions';
   back.addEventListener('click',()=>renderVersionHistoryList());
-  const title=document.createElement('div'); title.className='history-row-time'; title.textContent=formatVersionTime(rev.ts,Date.now())+(rev.device?' \u00b7 '+rev.device:'');
+  const title=document.createElement('div'); title.className='history-row-time'; title.textContent=formatVersionTime(rev.ts,Date.now())+(rev.device?' · '+rev.device:'');
   const since=document.createElement('div'); since.className='history-row-meta';
   since.textContent=older?'Since the version before: '+formatVersionSummary(summarizeVersionChange(older,rev)):'Oldest kept version';
   const vsNow=document.createElement('div'); vsNow.className='history-preview-vsnow';
   if(current){
     const c=summarizeVersionChange(current,rev), bits=[];
-    if(c.rowsAdded)bits.push(c.rowsAdded+' row'+(c.rowsAdded===1?'':'s')+' you don\u2019t have now would come back');
+    if(c.rowsAdded)bits.push(c.rowsAdded+' row'+(c.rowsAdded===1?'':'s')+' you don’t have now would come back');
     if(c.rowsRemoved)bits.push(c.rowsRemoved+' row'+(c.rowsRemoved===1?'':'s')+' you have now would go');
     if(c.rowsEdited)bits.push(c.rowsEdited+' row'+(c.rowsEdited===1?' reads':'s read')+' differently');
     if(c.rowsMoved)bits.push(c.rowsMoved+' row'+(c.rowsMoved===1?'':'s')+' would move back');
@@ -16626,53 +16755,166 @@ async function showVersionPreview(docId,rev,older){
   const nameLine=document.createElement('div'); nameLine.className='history-preview-name';
   const nameText=document.createElement('span'); nameText.className='history-row-name'; nameText.textContent=rev.name||'';
   const nameBtn=document.createElement('button'); nameBtn.type='button'; nameBtn.className='history-preview-namebtn'; nameBtn.textContent=rev.name?'Rename':'Name this version';
-  nameBtn.addEventListener('click',async()=>{ const u=await nameDocVersion(docId,rev.ts,rev.name||''); if(u){ rev.name=u.name; rev.nameAt=u.nameAt; showVersionPreview(docId,rev,older); } });
+  nameBtn.addEventListener('click',async()=>{ const u=await nameDocVersion(docId,rev.ts,rev.name||''); if(u){ rev.name=u.name; rev.nameAt=u.nameAt; showVersionPreview(docId,rev,older,shown); } });
   nameLine.append(nameText,nameBtn);
   head.append(back,nameLine,title,since,vsNow);
-  if(current){ const key=document.createElement('div'); key.className='history-preview-key'; key.innerHTML='<span class="k-added">Would come back</span><span class="k-edited">Reads differently</span><span class="k-removed">Would go</span>'; head.appendChild(key); }
   body.appendChild(head);
+
+  // Diagram pictures: the one already drawn when the document now has the same drawing, else drawn
+  // from the version's xml one at a time (draw.io), each once.
+  const live=id=>docId===currentDocId?findDiagram(id):null;
+  const unreachable='Couldn’t draw the picture (draw.io can’t be reached)';
+  const pics=new Map(); let chain=Promise.resolve('');
+  const drawn=xml=>{ if(!pics.has(xml)){ const p=chain.then(()=>_versionPreview===token?renderDiagramXmlPicture(xml):''); chain=p.catch(()=>''); pics.set(xml,p); } return pics.get(xml); };
+  const showPic=(pane,d)=>{
+    const xml=typeof d?.xml==='string'?d.xml:''; const l=d?live(d.id):null;
+    const known=l&&l.previewSvg&&l.xml===xml?l.previewSvg:'';
+    if(known||!xml){ fillSuggestionPane(pane,known,'This diagram is empty'); return; }
+    fillSuggestionPane(pane,'','Drawing the picture…');
+    drawn(xml).then(pic=>{ if(_versionPreview===token)fillSuggestionPane(pane,pic,unreachable); },()=>{});
+  };
+  const figure=(caption,d,cls)=>{ const f=document.createElement('figure'); if(cls)f.className=cls; const c=document.createElement('figcaption'); c.textContent=caption; const p=document.createElement('div'); p.className='diagram-suggestion-pane'; f.append(c,p); return {f,p,d}; };
+  const tablesBlock=(caption,tables)=>{
+    const w=document.createElement('div'); w.className='history-change-tables';
+    if(caption){ const c=document.createElement('div'); c.className='history-change-caption'; c.textContent=caption; w.appendChild(c); }
+    (Array.isArray(tables)?tables:[]).forEach(t=>{ const x=document.createElement('div'); x.className='rows-suggestion-table'; x.innerHTML=tidyTableHtml(sakuraSanitizeRichHtml(String(t||''))); w.appendChild(x); });
+    return w;
+  };
+  const notePlain=n=>{ const d=document.createElement('div'); d.innerHTML=sakuraSanitizeRichHtml(String(n?.note||'')); return (d.textContent||'').trim(); };
+  const rowText=n=>getNodePlainText(n).trim()||'(empty row)';
+
+  // Changes: what restoring would do, in the order the version has it.
+  const plan=current?restorePlan(current,rev,getNodePlainText):null;
+  const total=plan?plan.rows.length+plan.diagrams.length+plan.doc.length:0;
+  const changes=document.createElement('div'); changes.className='history-preview-changes';
+  const pending=[];
+  if(plan){
+    if(!total){ const e=document.createElement('div'); e.className='history-empty'; e.textContent='Restoring this version changes nothing: it reads the same as your document now.'; changes.appendChild(e); }
+    const list=document.createElement('ul'); list.className='rows-suggestion-list history-change-list';
+    const item=(kind,label)=>{
+      const li=document.createElement('li'); li.className='rows-suggestion-item history-change'; li.dataset.kind=kind;
+      const what=document.createElement('div'); what.className='rows-suggestion-what';
+      const line=document.createElement('div'); line.className='rows-suggestion-line';
+      const chip=document.createElement('span'); chip.className='rows-suggestion-kind'; chip.dataset.kind={back:'add',goes:'delete'}[kind]||kind; chip.textContent=label; line.appendChild(chip);
+      what.appendChild(line); li.appendChild(what); list.appendChild(li);
+      const add=(tag,text,cls)=>{ const e=document.createElement(tag); if(cls)e.className=cls; e.textContent=text; line.appendChild(e); return e; };
+      const more=(text,cls)=>{ const d=document.createElement('div'); d.className=cls||'rows-suggestion-details'; d.textContent=text; what.appendChild(d); return d; };
+      return {li,what,line,add,more};
+    };
+    const docWord={title:'Title',status:'Status',link:'Link'};
+    const docValue=(what,v)=>what==='status'?docStatusLabel(v):(String(v||'').trim()||'(none)');
+    plan.doc.forEach(d=>{ const it=item('edit',docWord[d.what]); it.add('del',docValue(d.what,d.now)); it.add('span','→','rows-suggestion-arrow'); it.add('ins',docValue(d.what,d.ver)); });
+    const diagramsNow=current.diagrams||[], diagramsVer=rev.diagrams||[];
+    plan.rows.forEach(ch=>{
+      const it=item(ch.kind,{back:'Comes back',goes:'Goes',edit:'Edit',move:'Moves'}[ch.kind]);
+      if(ch.kind==='back'){ it.add('ins',rowText(ch.ver)); const x=versionRowExtras(ch.ver,diagramsVer); if(x)it.more('With its '+x); if(Array.isArray(ch.ver.tables)&&ch.ver.tables.length)it.what.appendChild(tablesBlock('',ch.ver.tables)); }
+      else if(ch.kind==='goes'){ it.add('del',rowText(ch.now)); const x=versionRowExtras(ch.now,diagramsNow); if(x)it.more('With its '+x); }
+      else if(ch.kind==='edit'&&ch.textChanged){
+        const span=it.add('span','','history-change-diff');
+        diffWords(getNodePlainText(ch.now).trim(),getNodePlainText(ch.ver).trim()).forEach(p=>{ if(p.t==='same'){ span.append(p.s); return; } const e=document.createElement(p.t==='add'?'ins':'del'); e.textContent=p.s; span.appendChild(e); });
+      }
+      else it.add('span',rowText(ch.ver||ch.now),'rows-suggestion-row');
+      if(ch.details.length)it.more(ch.details.join(' · '));
+      if(ch.kind==='edit'&&ch.noteChanged){
+        const a=notePlain(ch.now), b=notePlain(ch.ver);
+        if(a||b){ const d=it.more('','rows-suggestion-details history-change-note'); d.append('Note: '); if(a){ const e=document.createElement('del'); e.textContent=a; d.appendChild(e); } if(a&&b)d.append(' → '); if(b){ const e=document.createElement('ins'); e.textContent=b; d.appendChild(e); } }
+      }
+      if(ch.kind==='edit'&&ch.tablesChanged){
+        const pair=document.createElement('div'); pair.className='history-change-pair';
+        pair.append(tablesBlock('Now',ch.now.tables),tablesBlock('After restoring',ch.ver.tables));
+        it.what.appendChild(pair);
+      }
+    });
+    plan.diagrams.forEach(dc=>{
+      const it=item(dc.kind,{back:'Comes back',goes:'Goes',edit:'Edit'}[dc.kind]);
+      it.add('span','Diagram: '+(dc.title||'Untitled diagram'),'rows-suggestion-row');
+      const cmp=document.createElement('div'); cmp.className='diagram-suggestion-compare history-change-diagrams'+(dc.kind==='edit'?'':' is-single');
+      if(dc.now){ const f=figure(dc.kind==='goes'?'Now (would go)':'Now',dc.now); cmp.appendChild(f.f); pending.push(f); }
+      if(dc.ver){ const f=figure('After restoring',dc.ver); cmp.appendChild(f.f); pending.push(f); }
+      it.what.appendChild(cmp);
+    });
+    if(list.children.length){
+      const lh=document.createElement('div'); lh.className='rows-suggestion-listhead';
+      lh.textContent=total+' change'+(total===1?'':'s')+' if you restore it';
+      changes.append(lh,list);
+    }
+  }
+
+  // Whole document: the version as it reads, rows you have now that it doesn't struck through where they are.
+  const whole=document.createElement('div'); whole.className='history-preview-whole';
+  if(current){ const key=document.createElement('div'); key.className='history-preview-key'; key.innerHTML='<span class="k-added">Would come back</span><span class="k-edited">Reads differently</span><span class="k-removed">Would go</span>'; whole.appendChild(key); }
   const nowList=current&&Array.isArray(current.nodes)?current.nodes:[];
   const nowRows=new Map(nowList.map(n=>[String(n.id),n]));
   const verIds=new Set((rev.nodes||[]).map(n=>String(n.id)));
-  // Rows you have now that this version doesn't: shown where they are now, struck through.
   const goneAfter=new Map(); let lastShared=null;
   nowList.forEach(n=>{ const id=String(n.id); if(verIds.has(id)){ lastShared=id; return; } const k=lastShared??''; if(!goneAfter.has(k))goneAfter.set(k,[]); goneAfter.get(k).push(n); });
-  const list=document.createElement('div'); list.className='history-preview-rows';
-  // Each row also says what it holds besides its words (note, tables, pictures, diagrams), so a
-  // version reads as the whole document it is (owner 2026-11-25).
-  const addRow=(n,cls,tip,content,diagramList)=>{
-    const line=document.createElement('div'); line.className='history-preview-row'+(cls?' '+cls:'');
+  const rowsEl=document.createElement('div'); rowsEl.className='history-preview-rows';
+  // Each row says what it holds besides its words (status, note, tables, pictures, diagrams), and its
+  // note and tables follow it, so a version reads as the whole document it is.
+  const addRow=(n,cls,tip,content,diagramList,full)=>{
+    const line=document.createElement('div'); line.className='history-preview-row'+(cls?' '+cls:'')+(n.styles?.heading?' inbox-preview-heading':'');
     if(tip)line.dataset.tip=tip;
-    line.style.paddingLeft=(6+Math.min(Number(n.depth)||0,8)*16)+'px';
-    if(typeof content==='string')line.textContent=content; else line.appendChild(content);
-    const extras=versionRowExtras(n,diagramList);
+    const pad=(6+Math.min(Number(n.depth)||0,8)*16)+'px';
+    line.style.paddingLeft=pad;
+    if(n.isCheckbox){ const b=document.createElement('span'); b.className='history-preview-box'; b.textContent=n.checked?'☑':'☐'; b.setAttribute('aria-label',n.checked?'Ticked':'Not ticked'); line.appendChild(b); }
+    if(typeof content==='string')line.append(content); else line.appendChild(content);
+    const extras=[nodeMarkerLabel(normalizeThreadStatus(n.marker)),versionRowExtras(n,diagramList)].filter(Boolean).join(' · ');
     if(extras){ const x=document.createElement('span'); x.className='history-row-extras'; x.textContent=extras; line.appendChild(x); }
-    list.appendChild(line);
+    rowsEl.appendChild(line);
+    if(!full)return;
+    const note=notePlain(n);
+    const attach=document.createElement('div'); attach.className='history-preview-attach'; attach.style.paddingLeft='calc('+pad+' + 3px)';
+    if(note){ const d=document.createElement('div'); d.className='history-preview-note'; d.textContent=note; attach.appendChild(d); }
+    if(Array.isArray(n.tables)&&n.tables.length)attach.appendChild(tablesBlock('',n.tables));
+    if(attach.children.length)rowsEl.appendChild(attach);
   };
-  const addGone=k=>(goneAfter.get(k)||[]).forEach(n=>addRow(n,'is-removed','You have this now; it would go',getNodePlainText(n).trim()||'(empty row)',current&&current.diagrams));
+  const addGone=k=>(goneAfter.get(k)||[]).forEach(n=>addRow(n,'is-removed','You have this now; it would go',getNodePlainText(n).trim()||'(empty row)',current&&current.diagrams,false));
   addGone('');
   (rev.nodes||[]).forEach(n=>{
     const text=getNodePlainText(n).trim();
     const was=nowRows.get(String(n.id));
-    if(current&&!was)addRow(n,'is-added','Not in the document now',text||'(empty row)',rev.diagrams);
+    if(current&&!was)addRow(n,'is-added','Not in the document now',text||'(empty row)',rev.diagrams,true);
     else if(was&&versionRowContentKey(was)!==versionRowContentKey(n)){
       // The words that differ: highlighted if they'd come back, struck through if they'd go.
       const frag=document.createDocumentFragment();
       const nowText=getNodePlainText(was).trim();
-      if(nowText===text){ frag.append(text||'(empty row)'); addRow(n,'is-edited','Same words; its formatting, tags, status, note, tables or pictures differ',frag,rev.diagrams); addGone(String(n.id)); return; }
-      else diffWords(nowText,text).forEach(p=>{ if(p.t==='same'){ frag.append(p.s); return; } const sp=document.createElement('span'); sp.className=p.t==='add'?'hv-word-add':'hv-word-del'; sp.textContent=p.s; frag.appendChild(sp); });
-      addRow(n,'is-edited','Reads differently now',frag,rev.diagrams);
+      if(nowText===text){ frag.append(text||'(empty row)'); addRow(n,'is-edited','Same words; its formatting, tags, status, note, tables or pictures differ',frag,rev.diagrams,true); addGone(String(n.id)); return; }
+      diffWords(nowText,text).forEach(p=>{ if(p.t==='same'){ frag.append(p.s); return; } const sp=document.createElement('span'); sp.className=p.t==='add'?'hv-word-add':'hv-word-del'; sp.textContent=p.s; frag.appendChild(sp); });
+      addRow(n,'is-edited','Reads differently now',frag,rev.diagrams,true);
     }
-    else addRow(n,'','',text||'(empty row)',rev.diagrams);
+    else addRow(n,'','',text||'(empty row)',rev.diagrams,true);
     addGone(String(n.id));
   });
-  if(!(rev.nodes||[]).length){ const e=document.createElement('div'); e.className='history-empty'; e.textContent='This version has no rows.'; list.appendChild(e); }
-  body.appendChild(list);
-  const actions=document.createElement('div'); actions.className='history-preview-actions';
-  const restore=document.createElement('button'); restore.type='button'; restore.className='btn primary history-preview-restore'; restore.textContent='Restore this version';
-  restore.addEventListener('click',()=>restoreDocRevision(docId,rev.ts));
-  actions.appendChild(restore);
-  body.appendChild(actions);
+  if(!(rev.nodes||[]).length){ const e=document.createElement('div'); e.className='history-empty'; e.textContent='This version has no rows.'; rowsEl.appendChild(e); }
+  whole.appendChild(rowsEl);
+  const wholePics=[];
+  if(Array.isArray(rev.diagrams)&&rev.diagrams.length){
+    const lh=document.createElement('div'); lh.className='rows-suggestion-listhead'; lh.textContent='Diagrams';
+    const grid=document.createElement('div'); grid.className='history-preview-diagrams';
+    rev.diagrams.forEach(d=>{ const f=figure(String(d.title||'Untitled diagram'),d); grid.appendChild(f.f); wholePics.push(f); });
+    whole.append(lh,grid);
+  }
+
+  // The two views, Changes first when there is something to show.
+  let shown=view==='whole'||!plan||!total?'whole':'changes';
+  const drawnViews=new Set();
+  const setView=v=>{
+    shown=v;
+    changes.hidden=v!=='changes'; whole.hidden=v!=='whole';
+    tabs.querySelectorAll('button').forEach(b=>{ const on=b.dataset.view===v; b.setAttribute('aria-selected',String(on)); b.tabIndex=on?0:-1; });
+    if(!drawnViews.has(v)){ drawnViews.add(v); (v==='changes'?pending:wholePics).forEach(f=>showPic(f.p,f.d)); }
+  };
+  const tabs=document.createElement('div'); tabs.className='history-preview-tabs'; tabs.setAttribute('role','tablist'); tabs.setAttribute('aria-label','Show');
+  [['changes','Changes'+(plan?' ('+total+')':'')],['whole','Whole document']].forEach(([v,label])=>{
+    const b=document.createElement('button'); b.type='button'; b.setAttribute('role','tab'); b.dataset.view=v; b.textContent=label;
+    b.addEventListener('click',()=>setView(v));
+    b.addEventListener('keydown',e=>{ if(e.key==='ArrowLeft'||e.key==='ArrowRight'){ e.preventDefault(); const o=v==='changes'?'whole':'changes'; if(o==='changes'&&!plan)return; setView(o); tabs.querySelector('[data-view="'+o+'"]')?.focus(); } });
+    if(v==='changes'&&!plan)b.disabled=true;
+    tabs.appendChild(b);
+  });
+  head.appendChild(tabs);
+  body.append(changes,whole);
+  setView(shown);
   body.scrollTop=0;
 }
 function safeNextId(nds){ return nds.reduce((m,n)=>Math.max(m,(Number(n.id)||0)+1),1) }

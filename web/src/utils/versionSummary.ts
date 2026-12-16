@@ -221,3 +221,90 @@ export function diffWords(from: string, to: string): WordDiffPart[] {
   while (j < m) push('add', b[j++]);
   return out;
 }
+
+export type RestoreRowChange = {
+  /** back: in the version, not now; goes: now, not in the version; edit: reads or holds something else; move: same content, another place. */
+  kind: 'back' | 'goes' | 'edit' | 'move';
+  id: string;
+  /** The row as it is now (goes, edit, move) and as the version has it (back, edit, move). */
+  now?: VersionRow;
+  ver?: VersionRow;
+  /** Words differ (edit). */
+  textChanged: boolean;
+  /** Plain-language differences besides the words, now → version ("Follow-up → Agreed", "Becomes a checkbox"…). */
+  details: string[];
+  /** Tables differ (edit): both sides' tables, to show before and after. */
+  tablesChanged: boolean;
+  /** Its note differs (edit). */
+  noteChanged: boolean;
+};
+export type RestoreDiagramChange = { kind: 'back' | 'goes' | 'edit'; id: string; title: string; now?: VersionDiagram; ver?: VersionDiagram };
+export type RestoreDocChange = { what: 'title' | 'status' | 'link'; now: string; ver: string };
+export type RestorePlan = { rows: RestoreRowChange[]; diagrams: RestoreDiagramChange[]; doc: RestoreDocChange[] };
+
+const VERSION_STATUS_WORD: Record<string, string> = { 'confirmed': 'Agreed', 'followup': 'Follow-up', 'parked': 'Out of scope' };
+const versionStatusWord = (m: unknown) => VERSION_STATUS_WORD[String(m || '')] || 'No status';
+const headingOf = (r: VersionRow) => Number((r.styles as { heading?: unknown } | undefined)?.heading) || 0;
+const versionSameJson = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+
+/**
+ * What restoring `ver` over the document as it is `now` would do, change by change, in reading order
+ * (the version's order, with rows that would go shown where they are now) -- for the Changes view of
+ * Version history (owner 2026-12-16: show everything you'd want to see before restoring, as the AI
+ * review window does). `plain` gives a row's words. Pure.
+ */
+export function restorePlan(now: VersionCopy | null | undefined, ver: VersionCopy | null | undefined, plain: (r: VersionRow) => string): RestorePlan {
+  const a = versionRowsById(now), b = versionRowsById(ver);
+  const nowList = Array.isArray(now?.nodes) ? now!.nodes!.filter((r) => r && r.id != null) : [];
+  const verList = Array.isArray(ver?.nodes) ? ver!.nodes!.filter((r) => r && r.id != null) : [];
+  const nowPos = new Map(nowList.map((r, i) => [String(r.id), i]));
+  const shared = verList.map((r) => String(r.id)).filter((id) => nowPos.has(id));
+  const inOrder = longestIncreasing(shared.map((id) => nowPos.get(id) as number));
+  const reordered = new Set(shared.filter((_, i) => !inOrder.has(i)));
+  // Rows that would go, kept where they are now: after the last row both copies share.
+  const goneAfter = new Map<string, VersionRow[]>();
+  let lastShared = '';
+  for (const r of nowList) { const id = String(r.id); if (b.has(id)) { lastShared = id; continue; } if (!goneAfter.has(lastShared)) goneAfter.set(lastShared, []); goneAfter.get(lastShared)!.push(r); }
+  const rows: RestoreRowChange[] = [];
+  const goes = (k: string) => (goneAfter.get(k) || []).forEach((r) => rows.push({ kind: 'goes', id: String(r.id), now: r, textChanged: false, details: [], tablesChanged: false, noteChanged: false }));
+  goes('');
+  for (const v of verList) {
+    const id = String(v.id), n = a.get(id);
+    if (!n) rows.push({ kind: 'back', id, ver: v, textChanged: false, details: [], tablesChanged: false, noteChanged: false });
+    else {
+      const moved = (Number(n.depth) || 0) !== (Number(v.depth) || 0) || reordered.has(id);
+      if (versionRowContentKey(n) !== versionRowContentKey(v)) {
+        const details: string[] = [];
+        if (String(n.marker || '') !== String(v.marker || '')) details.push(versionStatusWord(n.marker) + ' → ' + versionStatusWord(v.marker));
+        if (!!n.isCheckbox !== !!v.isCheckbox) details.push(v.isCheckbox ? 'Becomes a checkbox' : 'No longer a checkbox');
+        else if (v.isCheckbox && !!n.checked !== !!v.checked) details.push(v.checked ? 'Ticked' : 'Unticked');
+        if (headingOf(n) !== headingOf(v)) details.push(headingOf(v) ? 'Becomes a heading' : 'No longer a heading');
+        const noteChanged = String(n.note ?? '') !== String(v.note ?? '');
+        if (noteChanged) details.push(String(v.note ?? '').replace(/<[^>]*>|&nbsp;|\s/g, '') ? (String(n.note ?? '').replace(/<[^>]*>|&nbsp;|\s/g, '') ? 'Note changes' : 'Note comes back') : 'Note goes');
+        const tablesChanged = !versionSameJson(n.tables ?? [], v.tables ?? []);
+        if (!versionSameJson(imagesByKey(n.images), imagesByKey(v.images))) details.push('Pictures change');
+        if (!versionSameJson(Array.isArray(n.tags) ? n.tags : [], Array.isArray(v.tags) ? v.tags : [])) details.push('Tags change');
+        const textChanged = plain(n).trim() !== plain(v).trim();
+        if (!textChanged && (!versionSameJson(Array.isArray(n.marks) && n.marks.length ? n.marks : [], Array.isArray(v.marks) && v.marks.length ? v.marks : []) || !versionSameJson(setStyles({ ...(n.styles as object), heading: 0 }), setStyles({ ...(v.styles as object), heading: 0 })))) details.push('Formatting changes');
+        if (moved) details.push('Moves back to where it was');
+        rows.push({ kind: 'edit', id, now: n, ver: v, textChanged, details, tablesChanged, noteChanged });
+      } else if (moved) rows.push({ kind: 'move', id, now: n, ver: v, textChanged: false, details: [], tablesChanged: false, noteChanged: false });
+    }
+    goes(id);
+  }
+  const da = new Map((Array.isArray(now?.diagrams) ? now!.diagrams! : []).filter((d) => d && d.id != null).map((d) => [String(d.id), d]));
+  const dv = new Map((Array.isArray(ver?.diagrams) ? ver!.diagrams! : []).filter((d) => d && d.id != null).map((d) => [String(d.id), d]));
+  const diagrams: RestoreDiagramChange[] = [];
+  for (const [id, d] of dv) {
+    const o = da.get(id);
+    if (!o) diagrams.push({ kind: 'back', id, title: String(d.title || ''), ver: d });
+    else if (diagramKey(o) !== diagramKey(d)) diagrams.push({ kind: 'edit', id, title: String(d.title || o.title || ''), now: o, ver: d });
+  }
+  for (const [id, d] of da) if (!dv.has(id)) diagrams.push({ kind: 'goes', id, title: String(d.title || ''), now: d });
+  const doc: RestoreDocChange[] = [];
+  const pair = (what: RestoreDocChange['what'], x: unknown, y: unknown) => { if (String(x ?? '') !== String(y ?? '')) doc.push({ what, now: String(x ?? ''), ver: String(y ?? '') }); };
+  pair('title', now?.title, ver?.title);
+  pair('status', now?.docStatus, ver?.docStatus);
+  pair('link', now?.docLinkedUrl, ver?.docLinkedUrl);
+  return { rows, diagrams, doc };
+}

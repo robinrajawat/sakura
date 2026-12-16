@@ -38,7 +38,19 @@ test('version history names formatting, moves, diagrams and what each row holds'
   await expect(vsNow).toContainText('1 row would move back');
   await expect(vsNow).toContainText('diagrams differ');
   await expect(vsNow).not.toContainText('Same content');
+  // Changes: each one in plain words, the diagram as pictures now and after restoring.
+  const changes = page.locator('.history-change');
+  await expect(changes.filter({ hasText: 'Row 1' }).locator('.rows-suggestion-details')).toHaveText('Formatting changes');
+  await expect(changes.locator('.rows-suggestion-kind', { hasText: 'Moves' })).toHaveCount(1);
+  const dia = changes.filter({ hasText: 'Diagram: Flow' });
+  await expect(dia.locator('figcaption')).toHaveText(['Now', 'After restoring']);
+  await expect(dia.locator('.diagram-suggestion-pane')).toHaveCount(2);
+  await page.getByRole('tab', { name: 'Whole document' }).click();
   await expect(page.locator('.history-preview-row', { hasText: 'Row 1' }).locator('.history-row-extras')).toHaveText('note · table');
+  // Its note and table follow it, and the diagram is shown at the end.
+  await expect(page.locator('.history-preview-note')).toHaveText('Why');
+  await expect(page.locator('.history-preview-attach .rows-suggestion-table td')).toHaveText('a');
+  await expect(page.locator('.history-preview-diagrams figcaption')).toHaveText('Flow');
   await expect(page.locator('.history-preview-row', { hasText: 'Row 2' }).locator('.history-row-extras')).toHaveText('diagram');
   await expect(page.locator('.history-preview-row.is-edited', { hasText: 'Row 1' })).toHaveAttribute('data-tip', /formatting/);
   await page.locator('#history-modal-overlay .app-modal, #history-modal-overlay').first().screenshot({ path: test.info().outputPath('preview.png') });
