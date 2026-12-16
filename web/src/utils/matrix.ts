@@ -34,7 +34,8 @@ const MATRIX_WORD_TONES: Array<[RegExp, MatrixTone]> = [
   [/^(no|n|false|not supported|not included|unavailable|none|✗|✘|×|❌)$/i, 'red'],
   [/^(n\/a|na|won'?t|won'?t have|tbd|unknown|\?|-|—|–)$/i, 'gray']
 ];
-const MATRIX_CATEGORICAL: MatrixTone[] = ['blue', 'purple', 'green', 'orange', 'red', 'gray'];
+// Values with no known meaning take hues that don't read as good or bad first; red (bad) last.
+const MATRIX_CATEGORICAL: MatrixTone[] = ['blue', 'purple', 'orange', 'green', 'gray', 'red'];
 
 const mxText = (c: unknown) => String(c ?? '').trim();
 

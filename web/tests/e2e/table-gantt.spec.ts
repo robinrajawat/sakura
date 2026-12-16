@@ -68,6 +68,15 @@ test('Show as › Gantt draws bars on a shared axis with phases, a milestone and
   const track = await box('.pv-gantt-row.active .pv-gantt-track');
   const ms = await box('.pv-gantt-milestone');
   expect(track.x + track.width - (ms.x + ms.width / 2)).toBeLessThan(8);
+  // No sideways scroll: axis labels, the end milestone and long task names all stay inside the chart,
+  // at a wide and a narrow width.
+  const overflow = () => page.locator('.pv-gantt').evaluate((g) => {
+    const fig = g.closest('.pv-table-figure') as HTMLElement;
+    return fig.scrollWidth - fig.clientWidth;
+  });
+  expect(await overflow()).toBeLessThanOrEqual(0);
+  await page.setViewportSize({ width: 800, height: 800 });
+  expect(await overflow()).toBeLessThanOrEqual(0);
   // @ts-expect-error -- bare global from index.html
   expect(await page.evaluate(() => nodes[0].tables[0])).toContain('data-table-display="gantt"');
   expect(errors).toEqual([]);
