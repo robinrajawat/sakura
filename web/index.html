@@ -19773,7 +19773,28 @@ function notifText(n) {
         return `Your AI assistant suggested a change to a diagram in "${n.docTitle || 'Untitled'}"`;
     if (n.type === 'rows_suggestion')
         return `Your AI assistant suggested changes to "${n.docTitle || 'Untitled'}"`;
-    return n.message || 'New notification';
+    if (n.message)
+        return n.message;
+    // A notice of a kind this copy of the app doesn't know: sent by a newer Sakura (an AI assistant's
+    // new tool, say) while this tab still runs the version it was opened with. Say so, instead of a
+    // blank "New notification" with nothing to do (owner 2026-12-16); the list adds a Reload button.
+    if (isNotifFromNewerVersion(n))
+        return 'Sakura has been updated. Reload to see this';
+    return 'New notification';
+}
+/** A notice whose content waits for your decision (Add / Apply / Decline / Discard), so Clear all
+ *  leaves it: a sent copy or draft not added yet, a suggestion, or a kind this version can't show. */
+function isAwaitingDecision(n) {
+    if (!n)
+        return false;
+    if (isNotifFromNewerVersion(n))
+        return true;
+    return !!inboxPayloadCollection(n) && !n.addedDocId;
+}
+const KNOWN_NOTIF_TYPES = ['doc_copy', 'diagram_suggestion', 'rows_suggestion'];
+/** A cloud notice whose type this version of the app can't show (it has no message of its own). */
+function isNotifFromNewerVersion(n) {
+    return !!(n && typeof n.type === 'string' && n.type && !n.message && !KNOWN_NOTIF_TYPES.includes(n.type));
 }
 /** The cloud (Firestore) and local (device-only) notification channels merged, newest first. */
 function combinedNotifItems() {
@@ -19936,15 +19957,19 @@ async function deleteNotification(id) {
 }
 async function clearAllNotifications() {
     const d = requireNotifDeps();
-    const items = combinedNotifItems();
+    // Clear all only clears notices; anything still waiting for your decision (a draft or copy not
+    // yet added, an AI assistant's suggestion) stays until you Add / Apply / Decline / Discard it,
+    // the same rule as the per-item dismiss (owner 2026-12-16: "I think there is some risk here").
+    const items = combinedNotifItems().filter((n) => !isAwaitingDecision(n));
     if (!items.length)
         return;
     // Local items: clear synchronously, no round-trip needed.
     localNotifItems = [];
     saveLocalNotifItems();
     // Cloud items: best-effort parallel delete. A failure on one doesn't block the rest.
-    const cloudIds = notifItems.map((n) => n.id);
-    const withPayload = notifItems.filter((n) => inboxPayloadCollection(n));
+    const clearing = notifItems.filter((n) => !isAwaitingDecision(n));
+    const cloudIds = clearing.map((n) => n.id);
+    const withPayload = clearing.filter((n) => inboxPayloadCollection(n));
     const user = d.getCurrentUser();
     if (cloudIds.length && user) {
         try {
@@ -20004,7 +20029,7 @@ function renderNotifList(){
   if(typeof _expiringDrafts!=='undefined')sweepExpiredAssistantDrafts();
   // A suggestion (diagram or rows) only ever comes from your own AI assistant; any other is not shown.
   const items=combinedNotifItems().filter(n=>(typeof _decliningCopies==='undefined'||!_decliningCopies.has(n.id))&&((n.type!=='diagram_suggestion'&&n.type!=='rows_suggestion')||isAssistantSuggestion(n)));
-  const clearBtn=el('notif-clear-all-btn'); if(clearBtn)clearBtn.style.display=items.length?'':'none';
+  const clearBtn=el('notif-clear-all-btn'); if(clearBtn)clearBtn.style.display=items.some(n=>!isAwaitingDecision(n))?'':'none'; // what waits for a decision stays
   if(!items.length){
     const empty=document.createElement('div'); empty.className='notif-empty'; empty.textContent="You're all caught up";
     list.appendChild(empty); return;
@@ -20032,6 +20057,12 @@ function renderNotifList(){
       btn('Review',true,()=>{ toggleNotifMenu(false); if(!n.read)markNotificationRead(n.id); if(n.type==='rows_suggestion')openRowsSuggestion(n); else openDiagramSuggestion(n); });
       btn('Discard',false,()=>declineInboxCopy(n));
       body.appendChild(actions);
+    }
+    if(isNotifFromNewerVersion(n)){
+      const actions=document.createElement('div'); actions.className='notif-copy-actions';
+      const b=document.createElement('button'); b.type='button'; b.className='notif-copy-btn primary'; b.textContent='Reload';
+      b.addEventListener('click',e=>{ e.stopPropagation(); location.reload(); });
+      actions.appendChild(b); body.appendChild(actions);
     }
     if(isCopy){
       item.classList.add('notif-copy');
