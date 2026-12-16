@@ -6,6 +6,7 @@
  * Read-only: three tools, each reading the person's own account (src/mcpNotes.ts).
  */
 
+import { toolSuggestDocumentChanges } from './mcpSuggestRows';
 import { toolListDocuments, toolGetDocument, toolSearch } from './mcpNotes';
 import { toolOpenItems, toolCurrentDocument, toolWhatChanged, toolTodos } from './mcpMore';
 import type { FirestoreReader, FirestoreWriter } from './firestoreRest';
@@ -29,7 +30,7 @@ export const TOOLS = [
     name: 'get_document',
     title: 'Read a document',
     description: 'Returns one Sakura document as Markdown: its outline rows with notes and tables, each row\'s status (Agreed, Follow-up, Out of scope) and its thread entries. Pictures are named, not included; each diagram is named with its id (read its drawing with get_diagram). The person keeps editing in Sakura while you talk: call this again before answering about the document\'s content, rather than relying on an earlier read.',
-    inputSchema: { type: 'object', properties: { id: { type: 'string', description: 'The document id, from list_documents or search.' }, section: { type: 'string', description: 'Optional: words from a row or heading. Returns only that row and the rows under it, for long documents.' } }, required: ['id'], additionalProperties: false },
+    inputSchema: { type: 'object', properties: { id: { type: 'string', description: 'The document id, from list_documents or search.' }, section: { type: 'string', description: 'Optional: words from a row or heading. Returns only that row and the rows under it, for long documents.' }, row_ids: { type: 'boolean', description: 'Optional: write each row\'s id after its words, as {#12}, to suggest changes to rows with suggest_document_changes.' } }, required: ['id'], additionalProperties: false },
     annotations: READ_ONLY
   },
   {
@@ -92,6 +93,22 @@ export const TOOLS = [
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false }
   },
   {
+    name: 'suggest_document_changes',
+    title: 'Suggest changes to a document',
+    description: 'Suggests changes to rows of an existing Sakura document: reword rows, set statuses after a meeting, add action items, tick or untick checkboxes, turn rows into a checklist or headings, delete or regroup rows, update a table. It changes nothing by itself: the suggestion waits in the person\'s Sakura inbox, where they review each change, untick any they don\'t want and apply the rest. First read the document (or the section) with get_document and row_ids: true; each row ends with its id, like {#12}. Then send a list of changes, applied in order: {"op":"edit","row":"12", and any of "text", "note" (Markdown), "status" (agreed, follow-up, out of scope or none), "checkbox", "checked", "heading" (0 plain, 1 to 3)}; {"op":"add","after":"12" or "under":"12","text":"…", the same optional fields, and "ref":"a1" to name the new row so later changes can use "after":"a1" or "under":"a1"}; {"op":"delete","row":"12"} (add "with_children": true when it has rows under it); {"op":"move","row":"12","after" or "under":"…"} (moves it with its rows; to group rows, add a heading with a ref, then move rows under it); {"op":"table","row":"12","table":0,"markdown":"| A | B |\\n| --- | --- |\\n| … |"} (the row\'s whole revised table; table = its count adds a new one). Change only what the person asked for; untouched rows keep their threads, pictures, diagrams and formatting. If anything can\'t be applied, nothing is stored and every reason is returned. A new suggestion for the same document replaces one still waiting. Needs the person\'s permission to suggest changes (asked when connecting).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        document_id: { type: 'string', description: 'The document id.' },
+        changes: { type: 'array', description: 'The changes, in order (at most 200).', items: { type: 'object' } },
+        summary: { type: 'string', description: 'One or two sentences on what the changes do, shown to the person above the list.' }
+      },
+      required: ['document_id', 'changes', 'summary'],
+      additionalProperties: false
+    },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false }
+  },
+  {
     name: 'send_document',
     title: 'Send a new draft to Sakura',
     description: 'Creates a NEW Sakura document from Markdown and puts it in the person\'s Sakura inbox as a draft. It never changes an existing document: the person previews it in Sakura and decides to Add or Decline it, and it starts with status Draft. Use # headings and - list items (nesting = outline depth), a paragraph after a blank line, indented under an item, becomes its note, Markdown tables become tables, "- [ ]" a checkbox, "1." items a numbered list (use them for steps in order; Sakura shows the numbers, so do not type them into the words). Put [follow-up], [agreed] or [out of scope] in a list item to set its status. A table shows as a plain table by default, which is usually right; only when a table clearly suits another display, put the line <!-- show as: NAME --> directly above it. NAME and what the table needs: Cards (2 to 12 rows of label | number, e.g. Metric | Value | Change), Progress bars (label | percent done), Status board (a Status column), Timeline or Horizontal timeline (dates in the first column), Gantt (Task | Start | End, or Task | Start | Duration such as 5d or 2 weeks; 2 to 40 rows with full dates), Bar chart or Line chart (labels | one or more number columns), Stacked bar chart (two or more number columns), Pie chart or Doughnut chart (labels | one number column that adds up to a whole), Chips or Inline (two columns: code | meaning), Matrix (a label column, then columns of a few short repeated values: a RACI chart with R / A / C / I, a risk grid with High / Medium / Low, a comparison with Yes / No / Partial), Pros & cons (two columns headed Pros | Cons), Row cards (wide tables whose rows read as records), API request (Field | Value rows: Method, URL, Header, Body, Status, Response). A display that does not fit the table falls back to a plain table, and the person can change it in Sakura. Optional draw.io diagrams (XML) are placed under the row whose words contain "under". To revise a draft still waiting in the inbox, pass its id as "replaces". Needs the person\'s permission to send drafts (asked when connecting).',
@@ -123,12 +140,12 @@ const SERVER_INFO = {
   icons: [{ src: SERVER_ICON, mimeType: 'image/png', sizes: ['512x512'] }]
 };
 // What every connection is told; the parts about sending drafts only when it may (scope inbox:write).
-const ABOUT = 'Access to one person\'s Sakura Notes: outlines of their own thinking (designs, analyses, decisions). Use search to find where something was worked out, then get_document to read it. Existing documents can never be changed through this server.';
-const ABOUT_SUGGESTING = 'With the person\'s permission, suggest_diagram_change suggests a revised diagram for one of their documents. When they ask you to change, fix or improve a diagram, read it with get_diagram, change what they asked, and suggest it; tell them it is waiting in their Sakura inbox for them to compare and apply. To refine it, suggest again.';
+const ABOUT = 'Access to one person\'s Sakura Notes: outlines of their own thinking (designs, analyses, decisions). Use search to find where something was worked out, then get_document to read it. Existing documents are never changed directly through this server.';
+const ABOUT_SUGGESTING = 'With the person\'s permission, you can suggest changes to their existing documents; they review and apply them in Sakura. When they ask you to change, fix or improve a diagram, read it with get_diagram, change what they asked, and send it with suggest_diagram_change. When they ask you to change rows (reword a section, set statuses, add action items, regroup, update a table), read it with get_document and row_ids: true, and send only the changes they asked for with suggest_document_changes. Tell them it is waiting in their Sakura inbox to review and apply. To refine it, suggest again.';
 const ABOUT_SENDING = 'With the person\'s permission, send_document puts a NEW draft in their Sakura inbox for them to review and add. When they give you material (notes, an email, requirements) and want it in Sakura, structure it as an outline and use send_document; tell them it is waiting in their Sakura inbox. To refine it before they add it, send it again with replaces.';
 const FRESH = 'The person keeps editing their documents in Sakura while you talk. Before answering about a document\'s content, read it again with get_document; an earlier read may be out of date. When they say "this document" or "what I am working on" without naming one, use current_document. For a long document, read one part with get_document and section.';
 const offer = (canSend: boolean, canSuggest: boolean) => {
-  const extras = ['search across their notes', canSuggest ? 'improve a diagram in one of them (suggest_diagram_change)' : '', canSend ? 'turn something they paste into a new Sakura draft (send_document)' : ''].filter(Boolean);
+  const extras = ['search across their notes', canSuggest ? 'suggest changes to one of them or its diagrams (suggest_document_changes, suggest_diagram_change)' : '', canSend ? 'turn something they paste into a new Sakura draft (send_document)' : ''].filter(Boolean);
   const list = extras.length > 1 ? extras.slice(0, -1).join(', ') + ', or ' + extras[extras.length - 1] : 'or ' + extras[0];
   return 'If the person just mentions Sakura or asks what you can do with it, list their five most recently changed documents (list_documents) and offer to: work on one of them with them, summarise it, find what is still open (open_items), say what changed lately (what_changed), go through their To-Dos (todos), ' + list + '. Keep the offer short.';
 };
@@ -137,9 +154,9 @@ export function instructionsFor(scopes: string[]): string {
   const canSend = scopes.includes(INBOX_SCOPE), canSuggest = scopes.includes(SUGGEST_SCOPE);
   return [ABOUT, canSend ? ABOUT_SENDING : '', canSuggest ? ABOUT_SUGGESTING : '', FRESH, offer(canSend, canSuggest)].filter(Boolean).join(' ');
 }
-/** The tools a connection is offered: send_document and suggest_diagram_change only with their permission (calling one anyway still says how to allow it). */
+/** The tools a connection is offered: send_document and the two suggest_ tools only with their permission (calling one anyway still says how to allow it). */
 export function toolsFor(scopes: string[]) {
-  return TOOLS.filter((t) => (t.name !== 'send_document' || scopes.includes(INBOX_SCOPE)) && (t.name !== 'suggest_diagram_change' || scopes.includes(SUGGEST_SCOPE)));
+  return TOOLS.filter((t) => (t.name !== 'send_document' || scopes.includes(INBOX_SCOPE)) && ((t.name !== 'suggest_diagram_change' && t.name !== 'suggest_document_changes') || scopes.includes(SUGGEST_SCOPE)));
 }
 
 /** Ready-made starters (MCP prompts): assistants that support them list them under the connector, so
@@ -194,7 +211,7 @@ async function callTool(name: string, args: Json, uid: string, db: FirestoreRead
   try {
     if (!allowCall(uid)) return { text: 'Too many requests; try again in a minute.', isError: true };
     if (name === 'list_documents') return { text: await toolListDocuments(db, uid), isError: false };
-    if (name === 'get_document') return { text: await toolGetDocument(db, uid, String(args.id ?? ''), String(args.section ?? '')), isError: false };
+    if (name === 'get_document') return { text: await toolGetDocument(db, uid, String(args.id ?? ''), String(args.section ?? ''), args.row_ids === true), isError: false };
     if (name === 'open_items') return { text: await toolOpenItems(db, uid, String(args.id ?? '')), isError: false };
     if (name === 'current_document') return { text: await toolCurrentDocument(db, uid), isError: false };
     if (name === 'what_changed') return { text: await toolWhatChanged(db, uid, String(args.id ?? ''), String(args.since ?? '')), isError: false };
@@ -207,6 +224,10 @@ async function callTool(name: string, args: Json, uid: string, db: FirestoreRead
     if (name === 'suggest_diagram_change') {
       if (!extras.write) return { text: 'Suggesting changes isn\'t available here.', isError: true };
       return await toolSuggestDiagramChange(db, extras.write, uid, args, extras.scopes || []);
+    }
+    if (name === 'suggest_document_changes') {
+      if (!extras.write) return { text: 'Suggesting changes isn\'t available here.', isError: true };
+      return await toolSuggestDocumentChanges(db, extras.write, uid, args, extras.scopes || []);
     }
     if (name === 'search') return { text: await toolSearch(db, uid, String(args.query ?? '')), isError: false };
     return { text: 'Unknown tool: ' + name, isError: true };

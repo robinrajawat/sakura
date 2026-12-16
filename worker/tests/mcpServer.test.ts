@@ -76,12 +76,14 @@ describe('what a connection is offered, by its permissions', () => {
     expect(names(['notes:read'])).not.toContain('send_document');
     expect(names(['notes:read'])).not.toContain('suggest_diagram_change');
     expect(names(['notes:read', 'suggest:write'])).toContain('suggest_diagram_change');
+    expect(names(['notes:read', 'suggest:write'])).toContain('suggest_document_changes');
+    expect(names(['notes:read'])).not.toContain('suggest_document_changes');
     expect(names(['notes:read', 'suggest:write'])).not.toContain('send_document');
     expect(names(['notes:read', 'inbox:write'])).toContain('send_document');
     expect(instructionsFor(['notes:read', 'suggest:write'])).toContain('suggest_diagram_change');
     expect(instructionsFor(['notes:read'])).not.toContain('suggest_diagram_change');
     // The "what can you do" offer names what this connection may do.
     expect(instructionsFor(['notes:read'])).toContain('go through their To-Dos (todos), or search across their notes. Keep');
-    expect(instructionsFor(['notes:read', 'suggest:write', 'inbox:write'])).toContain('search across their notes, improve a diagram in one of them (suggest_diagram_change), or turn something they paste into a new Sakura draft (send_document). Keep');
+    expect(instructionsFor(['notes:read', 'suggest:write', 'inbox:write'])).toContain('search across their notes, suggest changes to one of them or its diagrams (suggest_document_changes, suggest_diagram_change), or turn something they paste into a new Sakura draft (send_document). Keep');
   });
 });

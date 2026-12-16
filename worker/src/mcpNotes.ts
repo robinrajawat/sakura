@@ -83,7 +83,7 @@ function threadLines(entries: Rec[]): string[] {
 }
 
 /** A stored document as Markdown, with row statuses and thread entries spelled out. */
-export function documentToMarkdown(doc: Rec): string {
+export function documentToMarkdown(doc: Rec, opts: { rowIds?: boolean } = {}): string {
   const remarks = arr(doc.remarks);
   const diagrams = arr(doc.diagrams);
   const rows: MdExportRow[] = arr(doc.nodes)
@@ -111,7 +111,8 @@ export function documentToMarkdown(doc: Rec): string {
         noteMd: str(n.note) ? mdFromNoteHtml(parseHtmlFragment(str(n.note))) : '',
         tables: tbls.map((t) => t.grid),
         tableHints: tbls.map((t) => t.hint),
-        mentions
+        mentions,
+        ...(opts.rowIds && n.id != null ? { id: String(n.id) } : {})
       };
     });
   let md = mdSerializeDocument(str(doc.title).trim() || 'Untitled', rows);
@@ -209,14 +210,15 @@ export function sectionOf(doc: Rec, section: string): Rec | null {
   return { ...doc, title: (str(doc.title).trim() || 'Untitled') + ' › ' + str(nodes[at].text).trim(), nodes: branch };
 }
 
-export async function toolGetDocument(db: FirestoreReader, uid: string, id: string, section = ''): Promise<string> {
+export async function toolGetDocument(db: FirestoreReader, uid: string, id: string, section = '', rowIds = false): Promise<string> {
   const got = await loadDocument(db, uid, id);
   if (typeof got === 'string') return got;
+  const opts = { rowIds };
   if (section.trim()) {
     const part = sectionOf(got.doc, section);
-    return part ? documentToMarkdown(part) : 'No row in that document contains "' + section.trim() + '". Read it whole, or try other words.';
+    return part ? documentToMarkdown(part, opts) : 'No row in that document contains "' + section.trim() + '". Read it whole, or try other words.';
   }
-  return documentToMarkdown(got.doc);
+  return documentToMarkdown(got.doc, opts);
 }
 
 /** Search reads documents newest first, a batch at a time, only the fields it needs, and stops at

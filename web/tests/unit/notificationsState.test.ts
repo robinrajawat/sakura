@@ -44,6 +44,8 @@ describe('notifText (pure)', () => {
   it('knows where the content a notice points at is kept', () => {
     expect(inboxPayloadCollection({ type: 'doc_copy', docId: 'c1' })).toBe('copies');
     expect(inboxPayloadCollection({ type: 'diagram_suggestion', docId: 's1' })).toBe('suggestions');
+    expect(inboxPayloadCollection({ type: 'rows_suggestion', docId: 's2' })).toBe('suggestions');
+    expect(notifText({ id: '2', type: 'rows_suggestion', docTitle: 'Plan' })).toBe('Your AI assistant suggested changes to "Plan"');
     expect(inboxPayloadCollection({ type: 'diagram_suggestion' })).toBeNull();
     expect(inboxPayloadCollection({ type: 'share', docId: 'd1' })).toBeNull();
     expect(inboxPayloadCollection(undefined)).toBeNull();

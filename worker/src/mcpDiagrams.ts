@@ -73,7 +73,7 @@ export async function toolGetDiagram(db: FirestoreReader, uid: string, docId: st
 /** suggest_diagram_change: a revised drawing, waiting in the person's inbox for them to review. */
 export async function toolSuggestDiagramChange(db: FirestoreReader, write: FirestoreWriter, uid: string, args: Rec, scopes: string[], now: () => number = Date.now): Promise<{ text: string; isError: boolean }> {
   if (!scopes.includes(SUGGEST_SCOPE)) {
-    return { isError: true, text: 'This connection can\'t suggest changes. To allow it, disconnect it in Sakura (Settings → Account → AI assistants), connect again, and tick "Also let it suggest changes to your diagrams".' };
+    return { isError: true, text: 'This connection can\'t suggest changes. To allow it, disconnect it in Sakura (Settings → Account → AI assistants), connect again, and tick "Also let it suggest changes to your documents".' };
   }
   const docId = str(args.document_id).trim();
   const loaded = await loadDocument(db, uid, docId);

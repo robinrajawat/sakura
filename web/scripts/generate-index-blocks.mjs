@@ -467,6 +467,15 @@ initAiProvidersState({
     footer: ''
   },
   {
+    // Document suggestions from AI assistants (suggest_document_changes): checking an assistant's
+    // row operations, the review list and applying the ticked ones. Shared with the Worker.
+    // index.html's openRowsSuggestion / applyRowsSuggestion draw and apply it.
+    name: 'rowSuggest',
+    sourceFile: 'src/utils/rowSuggest.ts',
+    testFile: 'tests/unit/rowSuggest.test.ts',
+    footer: ''
+  },
+  {
     // Pasted formatted text keeps its structure (owner 2026-11-19): structuredPasteRows in
     // index.html parses the clipboard HTML inertly, calls readClipboardStructure, and sanitizes tables.
     name: 'clipboardStructure',

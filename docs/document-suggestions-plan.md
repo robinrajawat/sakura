@@ -1,6 +1,6 @@
 # Document suggestions from AI assistants — scope
 
-**Status (2026-12-16): scoped, not built.** Owner asked to extend MCP assistance beyond diagrams
+**Status (2026-12-16): built** (owner: "Go ahead"). Beyond this scope: a `move` operation, and a `ref` on added rows so later operations can place rows under a heading added in the same list ("group under two new headings"). Logic in `web/src/utils/rowSuggest.ts`, tool `suggest_document_changes` in `worker/src/mcpSuggestRows.ts`. Originally: scoped, not built. Owner asked to extend MCP assistance beyond diagrams
 ("I feel the document assistance using MCP can be extended beyond diagrams") and agreed to scope it
 around real requests first. Builds on diagram suggestions (#996, `worker/src/mcpDiagrams.ts`), the
 same permission and inbox.
