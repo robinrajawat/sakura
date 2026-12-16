@@ -72,16 +72,20 @@
 .pv-timeline.horizontal .pv-tl-next{display:table;margin:4px auto 0}
 /* Gantt: task names on the left, one shared time axis on the right; bars are done (faded accent),
    in progress (accent), upcoming (outlined); a one-day row is a milestone diamond. */
-.pv-gantt{display:grid;grid-template-columns:minmax(7em,max-content) minmax(0,1fr);width:100%;cursor:context-menu;break-inside:avoid;page-break-inside:avoid}
+/* No sideways scroll: the task column takes at most 40% (names wrap), an end milestone has room in
+   the right padding, and each axis label lives inside its own interval -- a label that doesn't fit
+   wraps after its leading zero-width space onto a clipped second line, so it hides instead of
+   overlapping or sticking out. */
+.pv-gantt{display:grid;grid-template-columns:fit-content(40%) minmax(0,1fr);width:100%;box-sizing:border-box;padding-right:8px;cursor:context-menu;break-inside:avoid;page-break-inside:avoid}
 .pv-gantt-row{display:contents}
-.pv-gantt-task{padding:6px 14px 6px 0;min-width:0;max-width:16em;border-bottom:1px solid var(--border)}
-.pv-gantt-name{font:500 13.5px 'Inter',sans-serif;color:var(--fg);line-height:1.3}
+.pv-gantt-task{padding:6px 14px 6px 0;min-width:6em;max-width:16em;border-bottom:1px solid var(--border)}
+.pv-gantt-name{font:500 13.5px 'Inter',sans-serif;color:var(--fg);line-height:1.3;overflow-wrap:anywhere}
 .pv-gantt-when{font:400 11.5px 'Inter',sans-serif;color:var(--muted);margin-top:1px;font-variant-numeric:tabular-nums}
 .pv-gantt-detail{font:400 12px 'Inter',sans-serif;color:var(--muted);margin-top:1px}
 .pv-gantt-row.done .pv-gantt-name{color:var(--muted)}
 .pv-gantt-track{position:relative;min-height:30px;border-bottom:1px solid var(--border)}
 .pv-gantt-axis .pv-gantt-task,.pv-gantt-axis .pv-gantt-track{border-bottom:1px solid var(--border);min-height:22px;padding:0}
-.pv-gantt-tick{position:absolute;bottom:4px;padding-left:4px;border-left:1px solid var(--border);font:600 11px 'Inter',sans-serif;color:var(--muted);white-space:nowrap;font-variant-numeric:tabular-nums}
+.pv-gantt-tick{position:absolute;bottom:4px;box-sizing:border-box;height:14px;overflow:hidden;padding-left:4px;border-left:1px solid var(--border);font:600 11px/14px 'Inter',sans-serif;color:var(--muted);white-space:normal;overflow-wrap:normal;font-variant-numeric:tabular-nums}
 .pv-gantt-bar{position:absolute;top:50%;height:12px;margin-top:-6px;min-width:4px;border-radius:4px;box-sizing:border-box;background:var(--accent);-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .pv-gantt-row.done .pv-gantt-bar{background:color-mix(in srgb,var(--accent) 35%,transparent)}
 .pv-gantt-row.upcoming .pv-gantt-bar{background:color-mix(in srgb,var(--accent) 12%,transparent);border:1.5px solid var(--accent)}
@@ -97,6 +101,9 @@
 [data-mx]{--mx:var(--fc-gray);color:var(--mx);background:color-mix(in srgb,var(--mx) 14%,transparent);-webkit-print-color-adjust:exact;print-color-adjust:exact}
 [data-mx="blue"]{--mx:var(--fc-blue)}[data-mx="purple"]{--mx:var(--fc-purple)}[data-mx="green"]{--mx:var(--fc-green)}
 [data-mx="orange"]{--mx:var(--fc-orange)}[data-mx="red"]{--mx:var(--fc-red)}
+/* Light mode: the tint's text darkened so it reads at WCAG AA (4.5:1) on its own tint; dark mode
+   already does. */
+body:not(.theme-dark) [data-mx]{color:color-mix(in srgb,var(--mx) 75%,#000)}
 .pv-mx-legend{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:8px;font:400 12px 'Inter',sans-serif;color:var(--muted)}
 .pv-mx-key{display:inline-flex;align-items:center;gap:6px}
 .pv-mx-swatch{display:inline-block;min-width:18px;padding:1px 6px;border-radius:4px;text-align:center;font-weight:600}
