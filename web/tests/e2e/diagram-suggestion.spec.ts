@@ -77,7 +77,7 @@ test('review compares the diagram before and after; Apply keeps a version, repla
 
   const overlay = page.locator('#diagram-suggestion-overlay');
   await expect(overlay).toHaveClass(/open/);
-  await expect(page.locator('#diagram-suggestion-title')).toHaveText('Suggested change: Login flow');
+  await expect(page.locator('#diagram-suggestion-title')).toHaveText('Suggested change to Login flow');
   await expect(page.locator('#diagram-suggestion-summary')).toHaveText('Renamed the box to New.');
   await expect(page.locator('#diagram-suggestion-warning')).toBeHidden();
   await expect(page.locator('#diagram-suggestion-now img')).toHaveAttribute('src', /^data:image\/svg\+xml/);

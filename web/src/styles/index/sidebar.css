@@ -17,6 +17,18 @@
 .cross-tab-banner-btn:hover{opacity:.88}
 .cross-tab-banner-dismiss{appearance:none;border:none;background:none;color:var(--fg);opacity:.55;cursor:pointer;font-size:17px;line-height:1;padding:2px 5px;flex-shrink:0}
 .cross-tab-banner-dismiss:hover{opacity:1}
+/* An AI assistant's suggestion waiting for this document: calm (accent, not an alert), one line each. */
+.suggestion-banner{display:flex;flex-direction:column;gap:6px;padding:8px 14px;background:color-mix(in srgb,var(--accent) 9%,var(--bg));border-bottom:1px solid color-mix(in srgb,var(--accent) 28%,transparent);font:500 var(--fs-sm) 'Inter',sans-serif;color:var(--fg);flex-shrink:0}
+.suggestion-banner[hidden]{display:none}
+.suggestion-banner-line{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.suggestion-banner-text{flex:1;min-width:12em;line-height:1.4}
+.suggestion-banner-text::before{content:"\2726";margin-right:6px;color:var(--accent)}
+.suggestion-banner-text strong{font-weight:600}
+.suggestion-banner-btn{appearance:none;border:1px solid var(--border);background:var(--bg);color:var(--fg);font:600 var(--fs-xs) 'Inter',sans-serif;padding:5px 11px;border-radius:6px;cursor:pointer;flex-shrink:0}
+.suggestion-banner-btn:hover{background:var(--hover)}
+.suggestion-banner-btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.suggestion-banner-btn.primary:hover{opacity:.9;background:var(--accent)}
+@media print{.suggestion-banner{display:none!important}}
 .history-modal-overlay{position:fixed;inset:0;z-index:200;background:rgba(0,0,0,.38);display:flex;align-items:center;justify-content:center;opacity:0;pointer-events:none;transition:opacity .18s}
 .history-modal-overlay.open{opacity:1;pointer-events:all}
 .history-modal{background:var(--surface-raised);border:1px solid var(--border);border-radius:var(--radius-dialog);box-shadow:var(--shadow-dialog);padding:0;overflow:hidden;width:min(440px,calc(100vw - 32px));max-height:min(560px,calc(100vh - 64px));display:flex;flex-direction:column;font-family:'Inter',sans-serif;transform:translateY(6px) scale(.97);transition:transform .18s cubic-bezier(.22,.8,.34,1);--hover:var(--hover-raised)}
@@ -333,7 +345,6 @@ body:has(#diagram-viewer.open) .sb-context-menu,body:has(#node-image-viewer.open
 /* Document suggestions: one line per change with a tick box; added words green, removed struck through. */
 .history-modal.rows-suggestion-modal{width:min(760px,calc(100vw - 32px));max-height:min(820px,calc(100vh - 48px))}
 .rows-suggestion-modal .inbox-preview-actions{margin-left:auto}
-.rows-suggestion-foot-note{font-size:var(--fs-xs);color:var(--muted)}
 .rows-suggestion-body{display:flex;flex-direction:column;gap:10px;padding:12px 16px;overflow:auto}
 .rows-suggestion-listhead{display:flex;align-items:center;justify-content:space-between;font-size:var(--fs-xs);font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
 .rows-suggestion-link{appearance:none;border:none;background:none;padding:0;font:inherit;text-transform:none;letter-spacing:0;font-weight:500;color:var(--accent);cursor:pointer}
@@ -356,5 +367,5 @@ body:has(#diagram-viewer.open) .sb-context-menu,body:has(#node-image-viewer.open
 .rows-suggestion-table{margin-top:6px;overflow:auto;font-size:var(--fs-sm)}
 .rows-suggestion-table table{border-collapse:collapse}
 .rows-suggestion-table th,.rows-suggestion-table td{border:1px solid var(--border);padding:3px 8px;text-align:left}
-@media (max-width:760px){.rows-suggestion-foot-note{display:none}}
+@media (max-width:760px){.rows-suggestion-modal .history-modal-footer-hint,.diagram-suggestion-modal .history-modal-footer-hint{display:none}}
 .notif-from-assistant .notif-item-text::before{content:"\2726";margin-right:6px;color:var(--accent)}
