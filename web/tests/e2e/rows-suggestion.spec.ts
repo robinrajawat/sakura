@@ -134,30 +134,27 @@ test('a row edited since is unticked and says so; Discard removes the suggestion
   expect(await outline(page)).toContain('  SSO (edited by me) [followup]');
 });
 
-test('the document shows its waiting suggestions in a bar, a diagram change too, gone once discarded', async ({ page }) => {
+test('the document shows its waiting suggestions in a bar above the title, a diagram change too', async ({ page }) => {
   const docId = await setup(page);
   await page.evaluate((docId) => {
     const w = window as unknown as { __store: Record<string, unknown> };
     w.__store['suggestions/me/items/s2'] = { fromUid: 'me', kind: 'diagram', docId, diagramId: 'd1', diagramTitle: 'Login flow', xml: '<mxfile/>', createdAt: Date.now() + 1 };
     (0, eval)(`toggleNotifMenu(false); notifItems.push({ id: 'n3', type: 'diagram_suggestion', fromUid: 'me', docId: 's2', docTitle: 'Launch plan', createdAt: Date.now() + 1, read: false }); renderNotifBell();`);
   }, docId);
-  const bar = page.locator('#suggestion-banner');
-  await expect(bar.locator('.suggestion-banner-line')).toHaveCount(2);
-  await expect(bar.locator('.suggestion-banner-text')).toHaveText([
-    'Your AI assistant suggested 6 changes to this document',
-    'Your AI assistant suggested a change to the diagram Login flow'
-  ]);
-  // Another document: no bar. Back: the bar again.
+  const chips = page.locator('#editor-title-inner #suggestion-banner .suggestion-banner-line');
+  await expect(chips.locator('.suggestion-banner-text')).toHaveText(['Your AI assistant suggested 6 changes to this document', 'Your AI assistant suggested a change to the diagram Login flow']);
+  // Another document: none. Back: there again.
   await page.evaluate(() => (0, eval)('createDoc(); render();'));
-  await expect(bar).toBeHidden();
+  await expect(page.locator('#suggestion-banner')).toBeHidden();
   await page.evaluate((id) => (0, eval)(`switchDoc(${JSON.stringify(id)}); render();`), docId);
-  await expect(bar.locator('.suggestion-banner-line')).toHaveCount(2);
-  // Review opens the same window as the inbox.
-  await bar.locator('.suggestion-banner-line').first().getByRole('button', { name: 'Review' }).click();
+  await expect(chips).toHaveCount(2);
+  // A click opens the same review window as the inbox; discarding there removes the chip at once.
+  await chips.first().getByRole('button', { name: 'Review' }).click();
   await expect(page.locator('#rows-suggestion-overlay')).toHaveClass(/open/);
-  await page.locator('#rows-suggestion-close-x').click();
-  // Discard: gone from the bar at once (Undo is offered in the toast).
-  await bar.locator('.suggestion-banner-line').first().getByRole('button', { name: 'Discard' }).click();
-  await expect(bar.locator('.suggestion-banner-line')).toHaveCount(1);
-  await expect(page.locator('#toast')).toContainText('Discarded the suggested changes to “Launch plan”');
+  await page.locator('#rows-suggestion-discard').click();
+  await expect(chips).toHaveCount(1);
+  // Discard right in the bar works too (with Undo).
+  await chips.first().getByRole('button', { name: 'Discard' }).click();
+  await expect(page.locator('#suggestion-banner')).toBeHidden();
+  await expect(page.locator('#toast')).toContainText('Discarded the suggested diagram change');
 });

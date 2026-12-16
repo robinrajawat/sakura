@@ -1271,17 +1271,21 @@ body.theme-light .segmented-btn.active{background:color-mix(in srgb,var(--accent
 .cross-tab-banner-btn:hover{opacity:.88}
 .cross-tab-banner-dismiss{appearance:none;border:none;background:none;color:var(--fg);opacity:.55;cursor:pointer;font-size:17px;line-height:1;padding:2px 5px;flex-shrink:0}
 .cross-tab-banner-dismiss:hover{opacity:1}
-/* An AI assistant's suggestion waiting for this document: calm (accent, not an alert), one line each. */
-.suggestion-banner{display:flex;flex-direction:column;gap:6px;padding:8px 14px;background:color-mix(in srgb,var(--accent) 9%,var(--bg));border-bottom:1px solid color-mix(in srgb,var(--accent) 28%,transparent);font:500 var(--fs-sm) 'Inter',sans-serif;color:var(--fg);flex-shrink:0}
+/* An AI assistant's suggestion waiting for this document: a quiet card above the title, the width of
+   the text, each suggestion one line with its buttons right after the words. */
+.suggestion-banner{display:flex;flex-direction:column;margin:0 0 20px;border:1px solid color-mix(in srgb,var(--accent) 26%,var(--border));border-radius:10px;background:color-mix(in srgb,var(--accent) 5%,var(--bg));font:500 var(--fs-md) 'Inter',sans-serif;color:var(--fg);overflow:hidden}
 .suggestion-banner[hidden]{display:none}
-.suggestion-banner-line{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.suggestion-banner-text{flex:1;min-width:12em;line-height:1.4}
-.suggestion-banner-text::before{content:"\2726";margin-right:6px;color:var(--accent)}
+.suggestion-banner-line{display:flex;align-items:center;gap:6px 10px;flex-wrap:wrap;padding:8px 10px 8px 14px}
+.suggestion-banner-line+.suggestion-banner-line{border-top:1px solid color-mix(in srgb,var(--accent) 16%,var(--border))}
+.suggestion-banner-text{flex:1 1 16em;min-width:0;line-height:1.45}
+.suggestion-banner-text::before{content:"\2726";margin-right:8px;color:var(--accent)}
 .suggestion-banner-text strong{font-weight:600}
-.suggestion-banner-btn{appearance:none;border:1px solid var(--border);background:var(--bg);color:var(--fg);font:600 var(--fs-xs) 'Inter',sans-serif;padding:5px 11px;border-radius:6px;cursor:pointer;flex-shrink:0}
-.suggestion-banner-btn:hover{background:var(--hover)}
-.suggestion-banner-btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
-.suggestion-banner-btn.primary:hover{opacity:.9;background:var(--accent)}
+.suggestion-banner-actions{display:flex;gap:4px;margin-left:auto;flex-shrink:0}
+.suggestion-banner-btn{appearance:none;border:1px solid transparent;background:transparent;color:var(--muted);font:600 var(--fs-sm) 'Inter',sans-serif;padding:4px 10px;border-radius:6px;cursor:pointer;flex-shrink:0}
+.suggestion-banner-btn:hover{background:var(--hover);color:var(--fg)}
+/* The app's main-button colours, as in the inbox and the review windows (readable in both themes). */
+.suggestion-banner-btn.primary{background:var(--btn-primary-bg);border-color:var(--btn-primary-bg);color:var(--btn-primary-fg)}
+.suggestion-banner-btn.primary:hover{background:var(--btn-primary-hover);border-color:var(--btn-primary-hover);color:var(--btn-primary-fg)}
 @media print{.suggestion-banner{display:none!important}}
 .history-modal-overlay{position:fixed;inset:0;z-index:200;background:rgba(0,0,0,.38);display:flex;align-items:center;justify-content:center;opacity:0;pointer-events:none;transition:opacity .18s}
 .history-modal-overlay.open{opacity:1;pointer-events:all}
@@ -4816,7 +4820,7 @@ html.calm-layout #sb-auto-rewrite-chip.is-quiet:hover,html.calm-layout #sb-auto-
 <li>Ask it to "put this in Sakura" and, if you allowed it when connecting, it sends a new draft to your inbox (the bell): preview it, then Add (it starts as a Draft) or Decline. Drafts you never add are removed after 30 days. Before you add it, ask for changes and it replaces the draft. It never changes your existing documents</li>
 <li>Refine a diagram: ask it to change one ("in my <i>Login</i> document, add a retry step to the sequence diagram"). If you allowed suggestions when connecting, it reads the drawing and sends a suggested change to your inbox: Review shows the diagram now and as suggested, side by side, with what it changed; Apply (a version of the document is kept first, and Undo is offered) or Discard. Ask again to revise it; the new suggestion replaces the old one. Nothing changes until you apply it</li>
 <li>Edit a document the same way: ask it to "in <i>Launch plan</i>, mark pricing and SSO as agreed and group the open items under a new heading". It sends the suggested changes to your inbox; Review lists each one (edit, add, move, delete, status) with a tick, so you can apply some and leave the rest. A row you changed since is left unticked; Apply keeps a version first, and Undo takes it all back</li>
-<li>A suggestion waiting for you (rows or a diagram) also shows as a bar at the top of the document it is for, with Review and Discard. Clear all in the inbox leaves drafts and suggestions in place until you add, apply, decline or discard them</li>
+<li>A suggestion waiting for you (rows or a diagram) also shows in a bar above the title of the document it is for, with Review and Discard. Clear all in the inbox leaves drafts and suggestions in place until you add, apply, decline or discard them</li>
 <li>Not sure what to ask? Just say "Sakura": the assistant lists your recent documents and what it can do. In Claude, the Sakura connector also offers ready-made starters: Work on a document, What's still open, Search my notes</li>
 <li>Useful phrases: "Be my assistant for my Sakura document <i>System landscape</i>", "What's still open in <i>…</i>?", "Search my Sakura notes for <i>…</i>". It re-reads a document before answering, so it sees your latest edits</li>
 <li>What it reads goes to that assistant's provider. Settings → Account → AI assistants shows what's connected and when each last used it, so one you removed in the assistant stands out; Disconnect ends access at once</li>
@@ -4954,10 +4958,8 @@ html.calm-layout #sb-auto-rewrite-chip.is-quiet:hover,html.calm-layout #sb-auto-
   <button class="cross-tab-banner-btn" id="cross-tab-reload-btn">Reload latest</button>
   <button class="cross-tab-banner-dismiss" id="cross-tab-dismiss-btn" data-tip="Dismiss">×</button>
 </div>
-<!-- An AI assistant's suggestion waiting in the inbox, shown in the document it is for (owner 2026-12-16). -->
-<div id="suggestion-banner" class="suggestion-banner" role="status" hidden></div>
 <div id="editor-row">
-<div id="editor-wrap"><div id="editor-title-row"><div id="editor-title-inner"><input id="header-title" type="text" placeholder="Untitled" aria-label="Title" autocomplete="off" /><div id="editor-meta-row">
+<div id="editor-wrap"><div id="editor-title-row"><div id="editor-title-inner"><div id="suggestion-banner" class="suggestion-banner" role="status" hidden></div><input id="header-title" type="text" placeholder="Untitled" aria-label="Title" autocomplete="off" /><div id="editor-meta-row">
         <div class="todo-dd-wrap" id="doc-status-wrap">
           <button type="button" class="doc-status-chip unset" id="doc-status-chip" data-tip="Document status" aria-haspopup="true" aria-expanded="false">No status</button>
         </div>
@@ -19514,11 +19516,11 @@ async function openRowsSuggestion(n){
   el('rows-suggestion-overlay').classList.add('open');
   setTimeout(()=>el('rows-suggestion-apply')?.focus(),30);
 }
-// In-document bar (owner 2026-12-16: "show some kind of indication in the document itself if something
+// In the document (owner 2026-12-16: "show some kind of indication in the document itself if something
 // is actually waiting on it in the inbox", "even the diagram changes"): each of your AI assistant's
-// suggestions waiting in the inbox -- row changes or a diagram change -- shows at the top of the
-// document it is for, with Review and Discard, as Google Docs and GitHub show pending suggestions in
-// place. Which document a suggestion is for is in its record (suggestions/{uid}/items), read once per
+// suggestions waiting in the inbox -- row changes or a diagram change -- shows in a bar above the
+// title, inside the document column (a full-window strip was "not very elegant", owner), with Review
+// and Discard beside the words. Which document a suggestion is for is in its record (suggestions/{uid}/items), read once per
 // notice. No dismiss: the bar goes when the suggestion is applied or discarded.
 var _suggestionTargets=new Map(); // notice id -> {docId, kind, count, title} | 'loading' | null
 function refreshSuggestionTargets(){
@@ -19560,7 +19562,9 @@ function updateSuggestionBanner(){
       const b=document.createElement('strong'); b.textContent=t.title||'Untitled diagram'; text.append(b);
     }else text.textContent='Your AI assistant suggested '+(t.count===1?'a change':(t.count||'some')+' changes')+' to this document';
     const btn=(label,primary,fn)=>{ const x=document.createElement('button'); x.type='button'; x.className='suggestion-banner-btn'+(primary?' primary':''); x.textContent=label; x.addEventListener('click',fn); return x; };
-    line.append(text,
+    const actions=document.createElement('span'); actions.className='suggestion-banner-actions';
+    line.append(text,actions);
+    actions.append(
       btn('Review',true,()=>{ if(!n.read)markNotificationRead(n.id); if(n.type==='rows_suggestion')openRowsSuggestion(n); else openDiagramSuggestion(n); }),
       btn('Discard',false,()=>declineInboxCopy(n)));
     bar.appendChild(line);
@@ -20093,7 +20097,7 @@ document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&isNotifMenuOpen())
 /* GENERATED:notifications:END */
 
 function renderNotifList(){
-  updateSuggestionBanner(); // a suggestion being discarded (Undo still possible) leaves the bar at once
+  updateSuggestionBanner(); // a suggestion being discarded (Undo still possible) leaves the document at once
   const list=el('notif-list'); if(!list)return;
   list.innerHTML='';
   if(typeof _expiringDrafts!=='undefined')sweepExpiredAssistantDrafts();
