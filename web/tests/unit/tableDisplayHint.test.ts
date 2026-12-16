@@ -18,6 +18,7 @@ describe('parseTableDisplayHint', () => {
     expect(parseTableDisplayHint('<!-- show as: Pros and cons -->')).toBe('proscons');
     expect(parseTableDisplayHint('<!-- show as: Horizontal timeline -->')).toBe('timeline:horizontal');
     expect(parseTableDisplayHint('<!-- show as: Gantt chart -->')).toBe('gantt');
+    expect(parseTableDisplayHint('<!-- show as: RACI -->')).toBe('matrix');
     expect(parseTableDisplayHint('<!-- show as: kanban -->')).toBe('board');
     expect(parseTableDisplayHint('<!-- show as: table -->')).toBe('table');
   });

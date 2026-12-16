@@ -1676,6 +1676,17 @@ body:has(#diagram-viewer.open) .sb-context-menu,body:has(#node-image-viewer.open
 .pv-gantt-row.upcoming .pv-gantt-milestone{background:var(--bg);border:2px solid var(--accent);box-sizing:border-box}
 .pv-gantt-today{position:absolute;top:0;bottom:-1px;width:0;border-left:1.5px dashed var(--warning);z-index:1;pointer-events:none}
 .pv-gantt-undated{grid-column:1/-1;padding-top:6px;font:400 12px 'Inter',sans-serif;color:var(--muted)}
+/* Matrix: the polished table with value cells tinted by the theme's named colours, and a legend. */
+.pv-matrix{width:100%;cursor:context-menu}
+.pv-table-figure.pos-center .pv-matrix{width:max-content;max-width:100%;margin-left:auto;margin-right:auto}
+.pv-matrix-table .pv-mx-col{text-align:center;min-width:3.5em}
+.pv-matrix-table td[data-mx]{font-weight:600}
+[data-mx]{--mx:var(--fc-gray);color:var(--mx);background:color-mix(in srgb,var(--mx) 14%,transparent);-webkit-print-color-adjust:exact;print-color-adjust:exact}
+[data-mx="blue"]{--mx:var(--fc-blue)}[data-mx="purple"]{--mx:var(--fc-purple)}[data-mx="green"]{--mx:var(--fc-green)}
+[data-mx="orange"]{--mx:var(--fc-orange)}[data-mx="red"]{--mx:var(--fc-red)}
+.pv-mx-legend{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:8px;font:400 12px 'Inter',sans-serif;color:var(--muted)}
+.pv-mx-key{display:inline-flex;align-items:center;gap:6px}
+.pv-mx-swatch{display:inline-block;min-width:18px;padding:1px 6px;border-radius:4px;text-align:center;font-weight:600}
 .pv-board{display:grid;grid-template-columns:repeat(var(--board-cols,4),minmax(0,1fr));gap:12px;width:100%;align-items:start;cursor:context-menu;--lane:var(--fc-gray)}
 .pv-board-lane{display:flex;flex-direction:column;gap:8px;min-width:0;padding:10px;border-radius:12px;background:color-mix(in srgb,var(--fg) 3.5%,var(--bg));-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .pv-board-lane[data-group="progress"]{--lane:var(--fc-orange)}
@@ -4669,7 +4680,8 @@ html.calm-layout #sb-auto-rewrite-chip.is-quiet:hover,html.calm-layout #sb-auto-
           <div class="help-section" data-cat="objects" id="help-section-tables">
 <h4>Tables</h4>
 <ul>
-<li>Right-click a row → Add table… and pick a size. Click the table to edit; <span class="help-kbd">Esc</span> or a click outside finishes</li>
+<li>Right-click a row → Add table…, then pick a size or start from a ready-made one (Status board, Timeline, Gantt, RACI matrix, Cards…). Click the table to edit; <span class="help-kbd">Esc</span> or a click outside finishes</li>
+<li>Right-click a table → Show as to change how it looks: chips, cards, a status board, a timeline or Gantt, a matrix, pros &amp; cons, or a chart. One that doesn't fit the table is greyed out and says why</li>
 <li><span class="help-kbd">Tab</span> moves to the next cell (and adds a row at the end), <span class="help-kbd">Enter</span> moves down, <span class="help-kbd">Shift</span> + <span class="help-kbd">Enter</span> is a new line in the cell</li>
 <li>Right-click a cell to add, move, sort or delete rows and columns, or to align a column</li>
 <li>Paste a range from Excel or Google Sheets while editing to fill the cells</li>
@@ -6762,6 +6774,34 @@ function renderGanttHtml(table){
   const undated=g.undated.length?`<div class="pv-gantt-undated">Not on the chart (no dates): ${esc(g.undated.join(', '))}</div>`:'';
   return `<div class="pv-gantt"><div class="pv-gantt-row pv-gantt-axis"><div class="pv-gantt-task"></div><div class="pv-gantt-track">${ticks}</div></div>${rows}${undated}</div>`;
 }
+// Matrix (Show as › Compare & decide › Matrix): the table as it is, with each cell in its value
+// columns tinted by its value -- RACI letters, High / Medium / Low, Yes / No / Partial or a few
+// labels -- and a legend underneath (RACI letters spelled out, otherwise how often each value
+// occurs). Which columns and which colours: src/utils/matrix.ts. Stored as data-table-display="matrix".
+function tableMatrixEligible(table){ return !!matrixInfo(tableTextGrid(table)).info; }
+function tableMatrixReason(table){ return matrixInfo(tableTextGrid(table)).reason; }
+function isTableShownAsMatrix(table){ return !!(table&&table.getAttribute('data-table-display')==='matrix'); }
+function renderMatrixHtml(table){
+  const {info}=matrixInfo(tableTextGrid(table)); if(!info)return null;
+  const clone=table.cloneNode(true);
+  ['data-table-display','data-feature-chart','data-chart-type','data-heatmap','data-heatmap-reverse','data-position'].forEach(a=>clone.removeAttribute(a));
+  const counts=new Map();
+  Array.from(clone.rows).forEach((r,ri)=>info.columns.forEach(ci=>{
+    const c=r.cells[ci]; if(!c)return;
+    c.classList.add('pv-mx-col');
+    if(ri===0)return;
+    const tone=matrixCellTone(info,c.textContent||''); if(!tone)return;
+    c.setAttribute('data-mx',tone);
+    const k=(c.textContent||'').trim().toLowerCase(); counts.set(k,(counts.get(k)||0)+1);
+  }));
+  applyTableAutoAlign(clone);
+  applyTablePersonChips(clone);
+  applyTableDisplayPolish(clone);
+  clone.classList.add('pv-matrix-table');
+  const legend=info.values.map(v=>`<span class="pv-mx-key"><span class="pv-mx-swatch" data-mx="${v.tone}">${esc(v.value)}</span>`
+    +`<span class="pv-mx-meaning">${esc(v.meaning||String(counts.get(v.value.toLowerCase())||0))}</span></span>`).join('');
+  return `<div class="pv-matrix">${clone.outerHTML}<div class="pv-mx-legend">${legend}</div></div>`;
+}
 // Status board: open points grouped into lanes by their status — Open, In progress, Blocked, other
 // statuses, Done (see boardLanes) — each row a card with its item, owner, due date (red once past
 // and not done) and a note. The status column is the one headed Status / State / Stage, or the
@@ -7475,6 +7515,7 @@ function tableFeatureDisplayHtml(table){
   if(isTableShownAsProgress(table)&&tableProgressEligible(table))return renderProgressHtml(table);
   if(isTableShownAsTimeline(table)&&tableTimelineEligible(table))return renderTimelineHtml(table);
   if(isTableShownAsGantt(table)&&tableGanttEligible(table))return renderGanttHtml(table);
+  if(isTableShownAsMatrix(table)&&tableMatrixEligible(table))return renderMatrixHtml(table);
   if(isTableShownAsBoard(table)&&tableStatusBoardEligible(table))return renderStatusBoardHtml(table);
   if(isTableShownAsProsCons(table)&&tableProsConsEligible(table))return renderProsConsHtml(table);
   if(isTableShownAsApi(table)&&tableApiEligible(table))return renderApiRequestHtml(table);
@@ -7486,7 +7527,7 @@ function tableFeatureDisplayHtml(table){
   }
   return null;
 }
-function isTableFeatured(table){ return isTableShownAsRowCards(table)||isTableShownAsChips(table)||isTableShownAsInline(table)||isTableShownAsProgress(table)||isTableShownAsTimeline(table)||isTableShownAsGantt(table)||isTableShownAsBoard(table)||isTableShownAsProsCons(table)||isTableShownAsApi(table)||isTableFeaturedAsChart(table); }
+function isTableFeatured(table){ return isTableShownAsRowCards(table)||isTableShownAsChips(table)||isTableShownAsInline(table)||isTableShownAsProgress(table)||isTableShownAsTimeline(table)||isTableShownAsGantt(table)||isTableShownAsMatrix(table)||isTableShownAsBoard(table)||isTableShownAsProsCons(table)||isTableShownAsApi(table)||isTableFeaturedAsChart(table); }
 function isTableFeaturedAsChart(table){
   return !!(table&&table.getAttribute('data-feature-chart')==='1');
 }
@@ -8800,6 +8841,107 @@ function ganttLayout(grid, now = Date.now()) {
 }
 
 /* GENERATED:gantt:END */
+/* GENERATED:matrix:START — DO NOT EDIT BY HAND. Source of truth: src/utils/matrix.ts (tests: tests/unit/matrix.test.ts). Regenerate with `npm run generate` after changing the source; CI fails if this block drifts from what the generator produces (see .github/workflows/ci.yml and scripts/generate-index-blocks.mjs). */
+/**
+ * Matrix (Show as › Compare & decide › Matrix, owner 2026-12-16): a table whose cells hold a few
+ * short repeated values -- a RACI chart (R / A / C / I), a risk or priority grid (High / Medium /
+ * Low), a feature comparison (Yes / No / Partial, ✓ / ✗) or any small set of labels -- shown with
+ * each cell tinted by its value and a legend underneath. The first column names the rows; every
+ * other column whose cells are all short values is coloured (a free-text column, such as Notes,
+ * stays plain). Pure decisions only; index.html's renderMatrixHtml draws the table.
+ *
+ * Colours are the theme's named colours (blue, purple, green, orange, red, gray), so they follow
+ * light and dark mode. Known words keep their meaning (High is red, Low green, Yes green, No red,
+ * A purple, R blue …); other values get the categorical colours in order of first appearance.
+ */
+/** At most this many distinct values: more reads as text, not a matrix. */
+const MATRIX_MAX_VALUES = 8;
+/** Longest cell text that still counts as a value ("Not supported" fits; a sentence doesn't). */
+const MATRIX_MAX_VALUE_LENGTH = 24;
+const MATRIX_MAX_ROWS = 60;
+const RACI_MEANING = { R: 'Responsible', A: 'Accountable', S: 'Supports', C: 'Consulted', I: 'Informed' };
+const RACI_TONE = { A: 'purple', R: 'blue', S: 'green', C: 'orange', I: 'gray' };
+const RACI_RANK = 'ARSCI';
+const RACI_RE = /^[RASCI](\s*[/,&+]\s*[RASCI])*$/i;
+const MATRIX_WORD_TONES = [
+    [/^(critical|very high|severe|high|major|must|must have|p0|p1|red)$/i, 'red'],
+    [/^(medium|med|moderate|should|should have|p2|amber|partial|partly|some|limited|planned|maybe|in progress|~)$/i, 'orange'],
+    [/^(low|very low|minor|could|could have|p3|green|yes|y|true|done|supported|included|available|✓|✔|✔️|☑|☑️|✅)$/i, 'green'],
+    [/^(no|n|false|not supported|not included|unavailable|none|✗|✘|×|❌)$/i, 'red'],
+    [/^(n\/a|na|won'?t|won'?t have|tbd|unknown|\?|-|—|–)$/i, 'gray']
+];
+const MATRIX_CATEGORICAL = ['blue', 'purple', 'green', 'orange', 'red', 'gray'];
+const mxText = (c) => String(c ?? '').trim();
+/** The RACI letters in a cell ("A/R" → ['A','R']), strongest first; null when it isn't RACI. */
+function raciLetters(value) {
+    const v = mxText(value);
+    if (!RACI_RE.test(v))
+        return null;
+    const letters = [...new Set(v.toUpperCase().replace(/[^RASCI]/g, '').split(''))];
+    return letters.sort((a, b) => RACI_RANK.indexOf(a) - RACI_RANK.indexOf(b));
+}
+/** Which columns a Matrix colours and how each distinct value looks, or why the table doesn't fit. */
+function matrixInfo(grid) {
+    const no = (reason) => ({ info: null, reason });
+    const head = grid[0] || [];
+    const body = grid.slice(1).filter((r) => r.some((c) => mxText(c)));
+    if (head.length < 2)
+        return no('A matrix needs a label column and at least one column of values.');
+    if (body.length < 2)
+        return no('A matrix needs at least two rows.');
+    if (body.length > MATRIX_MAX_ROWS)
+        return no(`A matrix fits up to ${MATRIX_MAX_ROWS} rows; this table has ${body.length}.`);
+    const columns = [];
+    for (let ci = 1; ci < head.length; ci++) {
+        const filled = body.map((r) => mxText(r[ci])).filter(Boolean);
+        if (!filled.length)
+            continue;
+        if (filled.some((v) => v.length > MATRIX_MAX_VALUE_LENGTH || /\n/.test(v)))
+            continue;
+        // Numbers belong to Heat-map (Show as › Table, then Heat-map).
+        if (filled.filter((v) => parseCellNumber(v) !== null).length * 2 > filled.length)
+            continue;
+        columns.push(ci);
+    }
+    if (!columns.length)
+        return no('A matrix needs columns of short repeated values (e.g. R / A / C / I, High / Medium / Low, Yes / No).');
+    const cells = body.flatMap((r) => columns.map((ci) => mxText(r[ci]))).filter(Boolean);
+    const distinct = [];
+    const seen = new Set();
+    for (const v of cells) {
+        const k = v.toLowerCase();
+        if (!seen.has(k)) {
+            seen.add(k);
+            distinct.push(v);
+        }
+    }
+    if (distinct.length > MATRIX_MAX_VALUES)
+        return no(`A matrix colours up to ${MATRIX_MAX_VALUES} different values; these columns have ${distinct.length}.`);
+    if (distinct.length === cells.length)
+        return no('A matrix needs values that repeat (e.g. R / A / C / I, High / Medium / Low, Yes / No).');
+    const raci = distinct.every((v) => raciLetters(v) !== null);
+    const fixed = (v) => raci ? RACI_TONE[raciLetters(v)[0]] : MATRIX_WORD_TONES.find(([re]) => re.test(v))?.[1] ?? null;
+    // Values with no fixed meaning take the categorical colours that known words haven't used.
+    const used = new Set(distinct.map(fixed).filter(Boolean));
+    const free = MATRIX_CATEGORICAL.filter((t) => !used.has(t));
+    const pool = free.length ? free : MATRIX_CATEGORICAL;
+    let next = 0;
+    const values = distinct.map((value) => ({
+        value,
+        tone: fixed(value) ?? pool[next++ % pool.length],
+        meaning: raci ? raciLetters(value).map((l) => RACI_MEANING[l]).join(' and ') : ''
+    }));
+    return { info: { columns, values, raci }, reason: '' };
+}
+/** The look for one cell's text, or null for a blank cell or a column the matrix leaves plain. */
+function matrixCellTone(info, value) {
+    const k = mxText(value).toLowerCase();
+    if (!k)
+        return null;
+    return info.values.find((v) => v.value.toLowerCase() === k)?.tone ?? null;
+}
+
+/* GENERATED:matrix:END */
 /* GENERATED:apiRequest:START — DO NOT EDIT BY HAND. Source of truth: src/utils/apiRequest.ts (tests: tests/unit/apiRequest.test.ts). Regenerate with `npm run generate` after changing the source; CI fails if this block drifts from what the generator produces (see .github/workflows/ci.yml and scripts/generate-index-blocks.mjs). */
 /**
  * API request tables (owner, 2026-10-30: document API calls in specs, not run them).
@@ -10440,7 +10582,7 @@ function buildTableEditItems(table,cell,commit){
 // a chart or Cards without first having to enter edit mode at all.
 // The table's display: one "Show as ›" submenu grouped by purpose -- Table & lists (Table, Inline,
 // Chips), Cards & records (Cards, Row cards), Track work (Status board, Lanes by…, Progress bars), Timeline
-// (Vertical, Horizontal, Gantt), Compare & decide (Pros & cons), Chart (the chart shapes) and
+// (Vertical, Horizontal, Gantt), Compare & decide (Matrix, Pros & cons), Chart (the chart shapes) and
 // Technical (API request) -- then its options in a fixed order — Heat-map (a table), title
 // (a chart or Cards), size (a chart). Anything that doesn't apply is listed but disabled, with the
 // reason on hover, so the menu never changes shape.
@@ -10454,6 +10596,7 @@ function currentTableDisplay(table){
   if(isTableShownAsRowCards(table))return 'rowcards';
   if(isTableShownAsTimeline(table))return isTimelineHorizontal(table)?'timeline:horizontal':'timeline';
   if(isTableShownAsGantt(table))return 'gantt';
+  if(isTableShownAsMatrix(table))return 'matrix';
   if(isTableFeaturedAsChart(table)){ const t=getTableChartType(table); return t==='cards'?'cards':'chart:'+t; }
   return 'table';
 }
@@ -10468,11 +10611,11 @@ function setTableDisplay(table,mode){
   else table.removeAttribute('data-timeline-layout');
   if(mode==='chips'){ setTableChips(table,true); return; }
   if(mode==='progress'){ setTableProgress(table,true); return; }
-  if(mode==='timeline'||mode==='timeline:horizontal'||mode==='gantt'||mode==='board'||mode==='proscons'||mode==='api'||mode==='inline'||mode==='rowcards'){
+  if(mode==='timeline'||mode==='timeline:horizontal'||mode==='gantt'||mode==='matrix'||mode==='board'||mode==='proscons'||mode==='api'||mode==='inline'||mode==='rowcards'){
     const attr=mode.startsWith('timeline')?'timeline':mode;
     table.setAttribute('data-table-display',attr); table.removeAttribute('data-feature-chart'); table.removeAttribute('data-chart-type');
     table.removeAttribute('data-heatmap'); table.removeAttribute('data-heatmap-reverse');
-    showToast({timeline:'Showing as timeline',gantt:'Showing as Gantt',board:'Showing as status board',proscons:'Showing as pros & cons',api:'Showing as API request',inline:'Showing inline',rowcards:'Showing as row cards'}[attr]); return;
+    showToast({timeline:'Showing as timeline',gantt:'Showing as Gantt',matrix:'Showing as matrix',board:'Showing as status board',proscons:'Showing as pros & cons',api:'Showing as API request',inline:'Showing inline',rowcards:'Showing as row cards'}[attr]); return;
   }
   table.removeAttribute('data-table-display');
   if(mode==='table'){ table.removeAttribute('data-feature-chart'); table.removeAttribute('data-chart-type'); showToast('Showing as table'); return; }
@@ -10529,6 +10672,7 @@ function buildChartFeatureItems(table,commit,figure){
     ...(tlFix>=0?[opt('timeline@'+tlFix,'Use “'+head[tlFix]+'” as the date',true,'','Vertical timeline, in date order')]:[]),
     opt('gantt','Gantt',tableGanttEligible(table),tableGanttReason(table)),
     {heading:'Compare & decide'},
+    opt('matrix','Matrix',tableMatrixEligible(table),tableMatrixReason(table)),
     opt('proscons','Pros & cons',tableProsConsEligible(table),colsReason(2,2,'Pros & cons needs headers like Pros / Cons (or Advantages / Disadvantages, For / Against).')),
     {heading:'Chart'},
     ...CHART_TYPES.filter(t=>t!=='cards').map(t=>{ const it=opt('chart:'+t,CHART_TYPE_LABELS[t].replace(/ chart$/,''),typeAvail[t].ok,typeAvail[t].reason); if(it.disabled&&/numbers to plot|numeric/i.test(typeAvail[t].reason||''))it.sub='Needs a column of numbers'; return it; }),
@@ -10772,6 +10916,7 @@ const TABLE_STARTERS=[
   {key:'gantt',label:'Gantt',cols:'Task · Start · End · Owner'},
   {key:'cards',label:'Cards',cols:'Metric · Value · Change'},
   {key:'progress',label:'Progress bars',cols:'Workstream · Done %'},
+  {key:'matrix',label:'RACI matrix',cols:'Task · one column per person'},
   {key:'proscons',label:'Pros & cons',cols:'Pros · Cons'},
   {key:'api',label:'API request',cols:'Method · URL · Headers · Body · Response'},
   {key:'chips',label:'Codes (chips)',cols:'Code · Meaning'},
@@ -10787,6 +10932,7 @@ function tableStarterHtml(key){
     case 'gantt': return t(['Task','Start','End','Owner'],[['Plan',day(-10),day(-3),'Alex'],['Build',day(-4),day(12),'Sam'],['Test',day(8),day(18),'Alex'],['Launch',day(20),day(20),'Sam']],' data-table-display="gantt"');
     case 'cards': return t(['Metric','Value','Change'],[['Orders','1,240','+8%'],['Revenue','€86k','+3%'],['Returns','2.1%','-0.4%']],' data-feature-chart="1" data-chart-type="cards"');
     case 'progress': return t(['Workstream','Done'],[['Design','80%'],['Build','45%'],['Test','10%']],' data-table-display="progress"');
+    case 'matrix': return t(['Task','Alex','Sam','Jo'],[['Scope','A','R','C'],['Design','C','A','R'],['Build','I','A','R'],['Launch','A','R','I']],' data-table-display="matrix"');
     case 'proscons': return t(['Pros','Cons'],[['Faster delivery','Higher cost'],['Fewer manual steps','Needs training']],' data-table-display="proscons"');
     case 'api': return t(['Field','Value'],[['Method','POST'],['URL','https://api.example.com/v1/orders'],['Header','Content-Type: application/json'],['Body','{"orderId": "4711", "priority": "express"}'],['Status','201 Created'],['Response','{"id": "4711", "status": "accepted"}'],['Status','422 Unprocessable Entity'],['Response','{"error": "priority must be standard or express"}'],['Description','Creates an order']].map(r=>r.map(esc)),' data-table-display="api"');
     case 'chips': return t(['Code','Meaning'],[['P1','Critical'],['P2','High'],['P3','Normal']],' data-table-display="chips"');
@@ -28230,6 +28376,7 @@ const TABLE_DISPLAY_HINTS = {
     timeline: { label: 'Timeline', attrs: { 'data-table-display': 'timeline' } },
     'timeline:horizontal': { label: 'Horizontal timeline', attrs: { 'data-table-display': 'timeline', 'data-timeline-layout': 'horizontal' } },
     gantt: { label: 'Gantt', attrs: { 'data-table-display': 'gantt' } },
+    matrix: { label: 'Matrix', attrs: { 'data-table-display': 'matrix' } },
     'chart:bar': { label: 'Bar chart', attrs: { 'data-feature-chart': '1', 'data-chart-type': 'bar' } },
     'chart:stackedBar': { label: 'Stacked bar chart', attrs: { 'data-feature-chart': '1', 'data-chart-type': 'stackedBar' } },
     'chart:line': { label: 'Line chart', attrs: { 'data-feature-chart': '1', 'data-chart-type': 'line' } },
@@ -28246,7 +28393,7 @@ const TABLE_DISPLAY_ALIASES = {
     table: 'table', plaintable: 'table', card: 'cards', kpicards: 'cards', rowcard: 'rowcards',
     progress: 'progress', progressbar: 'progress', board: 'board', statusboard: 'board', kanban: 'board',
     prosandcons: 'proscons', proscons: 'proscons', api: 'api', apirequest: 'api', verticaltimeline: 'timeline',
-    ganttchart: 'gantt', roadmap: 'gantt',
+    ganttchart: 'gantt', roadmap: 'gantt', raci: 'matrix', racimatrix: 'matrix', racichart: 'matrix', riskmatrix: 'matrix', comparison: 'matrix', comparisonmatrix: 'matrix',
     bar: 'chart:bar', barchart: 'chart:bar', stackedbar: 'chart:stackedBar', line: 'chart:line', linechart: 'chart:line',
     pie: 'chart:pie', doughnut: 'chart:doughnut', donut: 'chart:doughnut', donutchart: 'chart:doughnut', codes: 'chips'
 };

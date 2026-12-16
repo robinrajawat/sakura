@@ -601,6 +601,15 @@ initAiProvidersState({
     footer: ''
   },
   {
+    // Matrix (Show as › Compare & decide › Matrix): which columns hold short repeated values (RACI
+    // letters, High/Medium/Low, Yes/No, labels) and the colour and legend meaning of each value.
+    // index.html's renderMatrixHtml tints the cells. No production wiring needed -- pure functions.
+    name: 'matrix',
+    sourceFile: 'src/utils/matrix.ts',
+    testFile: 'tests/unit/matrix.test.ts',
+    footer: ''
+  },
+  {
     // API request tables (Field | Value shown as a request card): reading the cells as a request,
     // the full URL, pretty JSON and Copy as cURL. index.html's renderApiRequestHtml draws the card.
     name: 'apiRequest',
