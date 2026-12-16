@@ -34,6 +34,8 @@ export interface MdExportRow {
   tableHints?: string[];
   /** One-line mentions of what Markdown can't hold: "Picture: Floor plan", "Diagram: Flow". */
   mentions?: string[];
+  /** The row's id, written after its words as `{#12}` (get_document with row_ids, for suggesting changes). */
+  id?: string;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -305,11 +307,12 @@ export function mdSerializeDocument(title: string, rows: MdExportRow[]): string 
     const isHeading = !!r.heading && r.heading > 0 && parentIsHeading;
     headingAt[depth] = isHeading;
     const blocks = blocksFor(r);
+    const idTag = r.id ? ' {#' + r.id + '}' : '';
 
     if (isHeading) {
       contentCol[depth] = -1;
       blank();
-      out.push('#'.repeat(Math.min(6, depth + 2)) + ' ' + mdInline(r.text, r.marks));
+      out.push('#'.repeat(Math.min(6, depth + 2)) + ' ' + mdInline(r.text, r.marks) + idTag);
       if (blocks.length) { out.push(''); out.push(...blocks); }
       out.push('');
       prevWasList = false;
@@ -323,7 +326,7 @@ export function mdSerializeDocument(title: string, rows: MdExportRow[]): string 
     const box = r.isCheckbox ? (r.checked ? '[x] ' : '[ ] ') : '';
     // A row whose words would read as a task box or a list marker gets its first character escaped.
     const body = mdInline(r.text, r.marks, true);
-    out.push(indent + marker + box + (box ? body : body.replace(/^\[([ xX])\]/, '\\[$1\\]')));
+    out.push(indent + marker + box + (box ? body : body.replace(/^\[([ xX])\]/, '\\[$1\\]')) + idTag);
     if (blocks.length) {
       const under = ' '.repeat(contentCol[depth]);
       out.push('');

@@ -121,6 +121,7 @@ export function notifText(n: NotifItem): string {
   }
   // The notice names the document; the review window names the diagram.
   if (n.type === 'diagram_suggestion') return `Your AI assistant suggested a change to a diagram in "${n.docTitle || 'Untitled'}"`;
+  if (n.type === 'rows_suggestion') return `Your AI assistant suggested changes to "${n.docTitle || 'Untitled'}"`;
   return n.message || 'New notification';
 }
 
@@ -236,7 +237,7 @@ export async function markNotificationRead(id: string): Promise<void> {
 export function inboxPayloadCollection(n: Pick<NotifItem, 'type' | 'docId'> | undefined): string | null {
   if (!n || !n.docId) return null;
   if (n.type === 'doc_copy') return 'copies';
-  if (n.type === 'diagram_suggestion') return 'suggestions';
+  if (n.type === 'diagram_suggestion' || n.type === 'rows_suggestion') return 'suggestions';
   return null;
 }
 /** Best-effort removal of what a notice pointed at (a sent copy or a suggestion) once the notice is gone. */

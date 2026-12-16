@@ -115,17 +115,25 @@ service cloud.firestore {
     // the drawing to the diagram (saving a version first) or discards it, deleting the item.
     match /suggestions/{uid}/items/{itemId} {
       allow read, delete: if request.auth != null && request.auth.uid == uid;
+      // Two kinds: a revised diagram (suggest_diagram_change), or changes to rows of a document
+      // (suggest_document_changes: ops is the JSON list of row operations, web/src/utils/rowSuggest.ts).
       allow create: if request.auth != null && request.auth.uid == uid &&
         request.resource.data.fromUid == request.auth.uid &&
-        request.resource.data.kind == 'diagram' &&
         request.resource.data.docId is string &&
-        request.resource.data.diagramId is string &&
-        request.resource.data.xml is string &&
-        request.resource.data.xml.size() <= 300000 &&
         request.resource.data.summary is string &&
         request.resource.data.summary.size() <= 2000 &&
         request.resource.data.createdAt is number &&
-        request.resource.data.keys().hasOnly(['fromUid','fromEmail','fromDisplayName','kind','docId','docTitle','diagramId','diagramTitle','xml','baseSig','summary','createdAt']);
+        ((request.resource.data.kind == 'diagram' &&
+          request.resource.data.diagramId is string &&
+          request.resource.data.xml is string &&
+          request.resource.data.xml.size() <= 300000 &&
+          request.resource.data.keys().hasOnly(['fromUid','fromEmail','fromDisplayName','kind','docId','docTitle','diagramId','diagramTitle','xml','baseSig','summary','createdAt'])) ||
+         (request.resource.data.kind == 'rows' &&
+          request.resource.data.rowsDocId == request.resource.data.docId &&
+          request.resource.data.ops is string &&
+          request.resource.data.ops.size() <= 400000 &&
+          request.resource.data.count is int &&
+          request.resource.data.keys().hasOnly(['fromUid','fromEmail','fromDisplayName','kind','docId','rowsDocId','docTitle','ops','count','summary','createdAt'])));
     }
 
     // App-wide admin check for /feedback triage. Hardcoded email kept as a bootstrap fallback (so

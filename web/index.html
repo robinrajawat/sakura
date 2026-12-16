@@ -1584,6 +1584,33 @@ body:has(#diagram-viewer.open) .sb-context-menu,body:has(#node-image-viewer.open
 #diagram-suggestion-overlay.actual-size .diagram-suggestion-pane img{max-width:none;max-height:none;cursor:zoom-out}
 .diagram-suggestion-empty{color:var(--muted);font-size:var(--fs-xs);text-align:center;max-width:36ch;line-height:1.4}
 @media (max-width:760px){.diagram-suggestion-compare{grid-template-columns:1fr;grid-auto-rows:minmax(220px,1fr)}.history-modal.diagram-suggestion-modal{height:calc(100vh - 24px)}}
+/* Document suggestions: one line per change with a tick box; added words green, removed struck through. */
+.history-modal.rows-suggestion-modal{width:min(760px,calc(100vw - 32px));max-height:min(820px,calc(100vh - 48px))}
+.rows-suggestion-modal .inbox-preview-actions{margin-left:auto}
+.rows-suggestion-foot-note{font-size:var(--fs-xs);color:var(--muted)}
+.rows-suggestion-body{display:flex;flex-direction:column;gap:10px;padding:12px 16px;overflow:auto}
+.rows-suggestion-listhead{display:flex;align-items:center;justify-content:space-between;font-size:var(--fs-xs);font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
+.rows-suggestion-link{appearance:none;border:none;background:none;padding:0;font:inherit;text-transform:none;letter-spacing:0;font-weight:500;color:var(--accent);cursor:pointer}
+.rows-suggestion-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;border:1px solid var(--border);border-radius:10px;overflow:hidden}
+.rows-suggestion-item{display:flex;gap:10px;align-items:flex-start;padding:9px 12px;border-top:1px solid var(--border)}
+.rows-suggestion-item:first-child{border-top:none}
+.rows-suggestion-item input{margin-top:3px;flex:none;accent-color:var(--accent)}
+.rows-suggestion-item.missing{opacity:.55}
+.rows-suggestion-what{flex:1;min-width:0;cursor:pointer;font-size:var(--fs-md);line-height:1.45;color:var(--fg)}
+.rows-suggestion-line{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 8px}
+.rows-suggestion-kind{flex:none;padding:1px 7px;border-radius:999px;font-size:var(--fs-2xs);font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);background:color-mix(in srgb,var(--fg) 7%,transparent)}
+.rows-suggestion-kind[data-kind="add"]{color:var(--fc-green);background:color-mix(in srgb,var(--fc-green) 13%,transparent)}
+.rows-suggestion-kind[data-kind="delete"]{color:var(--fc-red);background:color-mix(in srgb,var(--fc-red) 12%,transparent)}
+.rows-suggestion-what ins{text-decoration:none;color:var(--fc-green);background:color-mix(in srgb,var(--fc-green) 10%,transparent);border-radius:3px;padding:0 2px}
+.rows-suggestion-what del{color:var(--fc-red);text-decoration-color:color-mix(in srgb,var(--fc-red) 70%,transparent)}
+.rows-suggestion-arrow,.rows-suggestion-where{color:var(--muted)}
+.rows-suggestion-where{font-size:var(--fs-sm)}
+.rows-suggestion-details{margin-top:2px;font-size:var(--fs-sm);color:var(--muted)}
+.rows-suggestion-flag{margin-top:3px;font-size:var(--fs-xs);color:var(--fg);padding-left:8px;border-left:2px solid var(--warning)}
+.rows-suggestion-table{margin-top:6px;overflow:auto;font-size:var(--fs-sm)}
+.rows-suggestion-table table{border-collapse:collapse}
+.rows-suggestion-table th,.rows-suggestion-table td{border:1px solid var(--border);padding:3px 8px;text-align:left}
+@media (max-width:760px){.rows-suggestion-foot-note{display:none}}
 .notif-from-assistant .notif-item-text::before{content:"\2726";margin-right:6px;color:var(--accent)}
 /* Tables (plain, polished, and every Show as display) as the computer draws them. Shared by
    index.html and the phone's reader (hub.html), which shows the computer's ready-made copy of each
@@ -4419,7 +4446,7 @@ html.calm-layout #sb-auto-rewrite-chip.is-quiet:hover,html.calm-layout #sb-auto-
           <div class="settings-section" data-cat="account" id="settings-section-account-assistants" data-feature-hidden="1" style="display:none">
             <div class="settings-section-title">AI assistants</div>
             <div class="settings-list">
-              <div class="settings-list-row"><div class="settings-row-text"><span class="settings-switch-text">Connect an assistant</span><span class="settings-row-desc">Lets Claude, ChatGPT or another assistant that supports MCP read your documents, and, if you allow it, send new drafts to your inbox for you to preview and add, and suggest changes to your diagrams for you to compare and apply. Nothing in your documents changes unless you apply it. Add this address as a connector in the assistant, then allow it when Sakura asks. What it reads goes to that assistant's provider.</span><code id="mcp-connect-url" class="mcp-connect-url">https://ai.sakura-notes.com/mcp</code></div><button type="button" class="btn" id="mcp-copy-url-btn">Copy address</button></div>
+              <div class="settings-list-row"><div class="settings-row-text"><span class="settings-switch-text">Connect an assistant</span><span class="settings-row-desc">Lets Claude, ChatGPT or another assistant that supports MCP read your documents, and, if you allow it, send new drafts to your inbox for you to preview and add, and suggest changes to your documents (rows, statuses, tables, diagrams) for you to review and apply. Nothing in your documents changes unless you apply it. Add this address as a connector in the assistant, then allow it when Sakura asks. What it reads goes to that assistant's provider.</span><code id="mcp-connect-url" class="mcp-connect-url">https://ai.sakura-notes.com/mcp</code></div><button type="button" class="btn" id="mcp-copy-url-btn">Copy address</button></div>
             </div>
             <div id="mcp-connections-status" class="muted-help mcp-connections-status"></div>
             <div class="settings-list" id="mcp-connections-list" hidden></div>
@@ -4770,6 +4797,7 @@ html.calm-layout #sb-auto-rewrite-chip.is-quiet:hover,html.calm-layout #sb-auto-
 <li>The assistant opens Sakura; sign in if asked, then Allow. It can list, read and search your documents, find what's still open, say what changed lately, and go through your To-Dos; never change anything. Documents in Trash are left out</li>
 <li>Ask it to "put this in Sakura" and, if you allowed it when connecting, it sends a new draft to your inbox (the bell): preview it, then Add (it starts as a Draft) or Decline. Drafts you never add are removed after 30 days. Before you add it, ask for changes and it replaces the draft. It never changes your existing documents</li>
 <li>Refine a diagram: ask it to change one ("in my <i>Login</i> document, add a retry step to the sequence diagram"). If you allowed suggestions when connecting, it reads the drawing and sends a suggested change to your inbox: Review shows the diagram now and as suggested, side by side, with what it changed; Apply (a version of the document is kept first, and Undo is offered) or Discard. Ask again to revise it; the new suggestion replaces the old one. Nothing changes until you apply it</li>
+<li>Edit a document the same way: ask it to "in <i>Launch plan</i>, mark pricing and SSO as agreed and group the open items under a new heading". It sends the suggested changes to your inbox; Review lists each one (edit, add, move, delete, status) with a tick, so you can apply some and leave the rest. A row you changed since is left unticked; Apply keeps a version first, and Undo takes it all back</li>
 <li>Not sure what to ask? Just say "Sakura": the assistant lists your recent documents and what it can do. In Claude, the Sakura connector also offers ready-made starters: Work on a document, What's still open, Search my notes</li>
 <li>Useful phrases: "Be my assistant for my Sakura document <i>System landscape</i>", "What's still open in <i>…</i>?", "Search my Sakura notes for <i>…</i>". It re-reads a document before answering, so it sees your latest edits</li>
 <li>What it reads goes to that assistant's provider. Settings → Account → AI assistants shows what's connected and when each last used it, so one you removed in the assistant stands out; Disconnect ends access at once</li>
@@ -5436,6 +5464,24 @@ html.calm-layout #sb-auto-rewrite-chip.is-quiet:hover,html.calm-layout #sb-auto-
       <div class="history-modal-footer">
         <button id="diagram-suggestion-zoom" class="btn" type="button">Actual size</button>
         <span class="inbox-preview-actions"><button id="diagram-suggestion-discard" class="btn">Discard</button><button id="diagram-suggestion-apply" class="btn primary">Apply</button></span>
+      </div>
+    </div>
+  </div>
+  <div id="rows-suggestion-overlay" class="history-modal-overlay" role="dialog" aria-modal="true" aria-label="Suggested changes to a document">
+    <div class="history-modal rows-suggestion-modal">
+      <div class="app-modal-head">
+        <div><h2 id="rows-suggestion-title"></h2><div class="cs-sub" id="rows-suggestion-sub"></div></div>
+        <button id="rows-suggestion-close-x" class="app-modal-close-btn" aria-label="Close"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="4" y1="4" x2="20" y2="20"/><line x1="20" y1="4" x2="4" y2="20"/></svg></button>
+      </div>
+      <div class="history-modal-body rows-suggestion-body">
+        <p id="rows-suggestion-summary" class="diagram-suggestion-summary"></p>
+        <p id="rows-suggestion-warning" class="diagram-suggestion-warning" role="alert" hidden></p>
+        <div class="rows-suggestion-listhead"><span id="rows-suggestion-count"></span><button id="rows-suggestion-toggle-all" class="rows-suggestion-link" type="button"></button></div>
+        <ol id="rows-suggestion-list" class="rows-suggestion-list"></ol>
+      </div>
+      <div class="history-modal-footer">
+        <span class="rows-suggestion-foot-note">A version is kept first, and Undo takes it back</span>
+        <span class="inbox-preview-actions"><button id="rows-suggestion-discard" class="btn">Discard</button><button id="rows-suggestion-apply" class="btn primary">Apply</button></span>
       </div>
     </div>
   </div>
@@ -19242,7 +19288,7 @@ function declineInboxCopy(n){
   renderNotifList();
   let undone=false;
   const timer=setTimeout(()=>{ if(undone)return; deleteNotification(n.id).finally(()=>{ _decliningCopies.delete(n.id); renderNotifList(); }); },DECLINE_UNDO_MS);
-  showActionToast((n.type==='diagram_suggestion'?'Discarded the suggested diagram change in \u201c'+(n.docTitle||'the document'):'Declined \u201c'+(n.docTitle||'a document'))+'\u201d','Undo',()=>{ undone=true; clearTimeout(timer); _decliningCopies.delete(n.id); renderNotifList(); },DECLINE_UNDO_MS);
+  showActionToast((n.type==='diagram_suggestion'?'Discarded the suggested diagram change in \u201c'+(n.docTitle||'the document'):n.type==='rows_suggestion'?'Discarded the suggested changes to \u201c'+(n.docTitle||'the document'):'Declined \u201c'+(n.docTitle||'a document'))+'\u201d','Undo',()=>{ undone=true; clearTimeout(timer); _decliningCopies.delete(n.id); renderNotifList(); },DECLINE_UNDO_MS);
 }
 // Drafts from your AI assistant that you never added are removed after 30 days (owner 2026-11-25),
 // as long as versions are kept; a colleague's copy waits until you decide.
@@ -19263,7 +19309,7 @@ function sweepExpiredAssistantDrafts(){
 // changes until the person compares the diagram as it is with the suggestion and taps Apply, which
 // keeps a version of the document first and offers Undo. Only the account's own assistant can write
 // there (firestore.rules), and a notice that didn't come from it is not shown.
-function isAssistantSuggestion(n){ return !!(n&&n.type==='diagram_suggestion'&&n.docId&&isFromMe(n.fromUid)); }
+function isAssistantSuggestion(n){ return !!(n&&(n.type==='diagram_suggestion'||n.type==='rows_suggestion')&&n.docId&&isFromMe(n.fromUid)); }
 let _suggestionReview=null; // {n, s, docId, diagramId, picture}
 const SUGGESTION_BUTTONS=['diagram-suggestion-apply','diagram-suggestion-discard'];
 function setSuggestionBusy(on){ SUGGESTION_BUTTONS.forEach(id=>{ const b=el(id); if(b)b.disabled=on; }); }
@@ -19360,6 +19406,153 @@ el('diagram-suggestion-apply')?.addEventListener('click',applyDiagramSuggestion)
 el('diagram-suggestion-discard')?.addEventListener('click',()=>{ const r=_suggestionReview; closeDiagramSuggestion(); if(r)declineInboxCopy(r.n); });
 el('diagram-suggestion-overlay')?.addEventListener('keydown',e=>{ if(e.key==='Escape'){ e.stopPropagation(); closeDiagramSuggestion(); } });
 onOverlayBackdropClick(el('diagram-suggestion-overlay'),closeDiagramSuggestion);
+// ===== Document suggestions from your AI assistant (owner 2026-12-16) =====
+// The assistant reads a document with row ids (MCP get_document row_ids) and suggests changes to its
+// rows (suggest_document_changes): words, notes, statuses, checkboxes, headings, added, deleted or
+// moved rows, tables -- kept in suggestions/{uid}/items as kind 'rows' with a rows_suggestion notice.
+// Review lists each change with a tick box (all ticked, except a row changed since the assistant read
+// it); Apply keeps a version of the document first, applies the ticked changes as one step that
+// Ctrl/Cmd+Z undoes, and shows where they landed. Rules shared with the Worker: src/utils/rowSuggest.ts.
+let _rowsReview=null; // {n, s, docId, ops, boxes}
+function setRowsSuggestionBusy(on){ ['rows-suggestion-apply','rows-suggestion-discard'].forEach(id=>{ const b=el(id); if(b)b.disabled=on; }); }
+function rowsReviewTicked(r){ return r.boxes.map(b=>!!b&&b.checked&&!b.disabled); }
+function updateRowsSuggestionCount(){
+  const r=_rowsReview; if(!r)return;
+  const n=rowsReviewTicked(r).filter(Boolean).length, all=r.boxes.filter(b=>!b.disabled).length;
+  const apply=el('rows-suggestion-apply'); if(apply){ apply.textContent=n?'Apply '+n+' change'+(n===1?'':'s'):'Apply'; apply.disabled=!n; }
+  el('rows-suggestion-count').textContent=r.ops.length+' suggested change'+(r.ops.length===1?'':'s');
+  const t=el('rows-suggestion-toggle-all'); t.textContent=n===all?'Untick all':'Tick all'; t.hidden=!all;
+}
+function rowsReviewItem(op,rv,k){
+  const li=document.createElement('li'); li.className='rows-suggestion-item'+(rv.missing?' missing':'')+(rv.stale?' stale':'');
+  const box=document.createElement('input'); box.type='checkbox'; box.id='rows-sugg-'+k; box.checked=!rv.missing&&!rv.stale; box.disabled=rv.missing;
+  box.addEventListener('change',updateRowsSuggestionCount);
+  const label=document.createElement('label'); label.htmlFor=box.id; label.className='rows-suggestion-what';
+  const kind={edit:'Edit',add:'Add',delete:'Delete',move:'Move',table:'Table'}[rv.kind]||rv.kind;
+  const q=t=>'“'+(String(t||'').trim()||'(empty row)')+'”';
+  const line=document.createElement('div'); line.className='rows-suggestion-line';
+  const chip=document.createElement('span'); chip.className='rows-suggestion-kind'; chip.dataset.kind=rv.kind; chip.textContent=kind; line.appendChild(chip);
+  const add=(tag,text,cls)=>{ const e=document.createElement(tag); if(cls)e.className=cls; e.textContent=text; line.appendChild(e); return e; };
+  if(rv.kind==='edit'){
+    if(rv.newText!==undefined){ add('del',rv.rowText||'(empty row)'); add('span','→','rows-suggestion-arrow'); add('ins',rv.newText||'(empty row)'); }
+    else add('span',rv.rowText||'(empty row)','rows-suggestion-row');
+  }else if(rv.kind==='add'){
+    add('ins',rv.newText||'(empty row)'); add('span',(rv.where==='under'?'under ':'after ')+q(rv.rowText),'rows-suggestion-where');
+  }else if(rv.kind==='delete'){
+    add('del',rv.rowText||'(empty row)');
+    if(rv.childCount)add('span','and the '+rv.childCount+' row'+(rv.childCount===1?'':'s')+' under it','rows-suggestion-where');
+  }else if(rv.kind==='move'){
+    add('span',rv.rowText||'(empty row)','rows-suggestion-row'); add('span',(rv.where==='under'?'under ':'after ')+q(rv.newText),'rows-suggestion-where');
+  }else add('span',rv.rowText||'(empty row)','rows-suggestion-row');
+  label.appendChild(line);
+  const extra=[];
+  if(rv.statusTo!==undefined)extra.push((rv.statusFrom&&rv.statusFrom!=='No status'?rv.statusFrom+' → ':'Status: ')+rv.statusTo);
+  extra.push(...rv.details);
+  if(extra.length){ const d=document.createElement('div'); d.className='rows-suggestion-details'; d.textContent=extra.join(' · '); label.appendChild(d); }
+  if(op.op==='table'&&op.tableHtml){
+    const wrap=document.createElement('div'); wrap.className='rows-suggestion-table';
+    wrap.innerHTML=tidyTableHtml(sakuraSanitizeRichHtml(op.tableHtml));
+    label.appendChild(wrap);
+  }
+  const flags=[...(rv.missing?['This row is no longer in the document']:[]),...(rv.stale?['Changed since your assistant read it: unticked, so your edit is kept']:[]),...(rv.missing?[]:rv.warnings)];
+  flags.forEach(f=>{ const w=document.createElement('div'); w.className='rows-suggestion-flag'; w.textContent=f; label.appendChild(w); });
+  li.append(box,label);
+  return {li,box};
+}
+async function openRowsSuggestion(n){
+  if(!currentUser||!isAssistantSuggestion(n))return;
+  let s;
+  try{
+    const {mod,db}=await loadFirestoreMods();
+    const snap=await mod.getDoc(mod.doc(db,'suggestions',currentUser.uid,'items',n.docId));
+    if(!snap.exists()){ showToast('This suggestion was already applied or discarded'); deleteNotification(n.id); return; }
+    s=snap.data();
+  }catch(e){ showToast('Could not open the suggestion — try again'); return; }
+  let ops=null;
+  try{ ops=JSON.parse(String(s?.ops||'')); }catch(e){}
+  if(!s||s.fromUid!==currentUser.uid||s.kind!=='rows'||!Array.isArray(ops)||!ops.length){ showToast('This suggestion can’t be opened'); return; }
+  if(!loadActiveDocsIndex().some(d=>d.id===s.docId)){ showToast('That document is no longer in your documents'); return; }
+  if(currentDocId!==s.docId)switchDoc(s.docId);
+  commitEdit();
+  const review={n,s,docId:s.docId,ops,boxes:[]};
+  _rowsReview=review;
+  el('rows-suggestion-title').textContent='Suggested changes to '+(s.docTitle||'this document');
+  el('rows-suggestion-sub').textContent='From your AI assistant · '+formatRelativeTime(Number(s.createdAt)||Date.now());
+  const summary=el('rows-suggestion-summary'); summary.textContent=String(s.summary||''); summary.hidden=!s.summary;
+  const reviews=reviewRowOps(nodes,ops,ids=>deletedObjectsPhrase(collectDeleteImpact(ids.map(Number))));
+  const list=el('rows-suggestion-list'); list.innerHTML='';
+  reviews.forEach((rv,k)=>{ const {li,box}=rowsReviewItem(ops[k],rv,k); review.boxes.push(box); list.appendChild(li); });
+  const stale=reviews.filter(rv=>rv.stale).length, missing=reviews.filter(rv=>rv.missing).length;
+  const warn=el('rows-suggestion-warning');
+  warn.textContent=[stale?stale+' of these rows changed after your AI assistant read them; those changes are unticked, so your edits are kept.':'',missing?missing+' change'+(missing===1?' is':'s are')+' for rows no longer in the document and can’t be applied.':''].filter(Boolean).join(' ');
+  warn.hidden=!stale&&!missing;
+  setRowsSuggestionBusy(false);
+  updateRowsSuggestionCount();
+  el('rows-suggestion-overlay').classList.add('open');
+  setTimeout(()=>el('rows-suggestion-apply')?.focus(),30);
+}
+function closeRowsSuggestion(){ el('rows-suggestion-overlay')?.classList.remove('open'); _rowsReview=null; }
+async function applyRowsSuggestion(){
+  const r=_rowsReview; if(!r)return;
+  if(currentDocId!==r.docId){ closeRowsSuggestion(); showToast('That document is no longer open'); return; }
+  const ticked=rowsReviewTicked(r);
+  if(!ticked.some(Boolean))return;
+  setRowsSuggestionBusy(true);
+  commitEdit();
+  // The document as it was is kept in Version history first, like a diagram suggestion.
+  try{ await recordDocRevision(r.docId,currentDocRevisionContent(),'Before your AI assistant’s changes'); }catch(e){ console.warn('[sakura] could not keep a version before applying a suggestion:',e); }
+  if(_rowsReview!==r||currentDocId!==r.docId){ setRowsSuggestionBusy(false); return; }
+  // What came from outside is cleaned like anything else loaded.
+  const ops=r.ops.map(op=>({...op,
+    ...(op.text!==undefined?{text:String(op.text)}:{}),
+    ...(op.note!==undefined?{note:sakuraSanitizeRichHtml(String(op.note||''))}:{}),
+    ...(op.tableHtml?{tableHtml:tidyTableHtml(sakuraSanitizeRichHtml(String(op.tableHtml)))}:{})}));
+  const before=new Set(nodes.map(x=>x.id));
+  pushUndo(); const undoDepth=undoStack.length;
+  const madeIds=new Map();
+  const res=applyRowOps(nodes,ops,ticked,(op,depth)=>{ const x=makeNode('',depth,null); madeIds.set(op,x.id); return x; });
+  const now=Date.now();
+  const byId=new Map(res.rows.map(x=>[x.id,x]));
+  ops.forEach((op,k)=>{
+    if(!ticked[k])return;
+    const id=op.op==='add'?madeIds.get(op):op.row;
+    const node=id!=null?byId.get(Number(id))||byId.get(id):null;
+    [node].filter(Boolean).forEach(x=>{
+      x.modifiedAt=now;
+      if(op.text!==undefined){ delete x.marks; delete x.marksText; if(op.marks&&op.marks.length)normalizeNodeMarks(x,{marks:op.marks,marksText:x.text}); }
+      if(op.status!==undefined){ delete x.markerBy; delete x.markerAt; delete x.markerOwner; if(x.marker)x.markerAt=now; }
+      if(op.checked!==undefined||op.checkbox!==undefined)x.completedAt=x.checked?now:null;
+      if(op.heading!==undefined)x.styles=normalizeStyles(x.styles);
+    });
+  });
+  const gone=[...before].filter(id=>!byId.has(id));
+  nodes=res.rows;
+  if(gone.length){ removeLinkedObjectsForNodeIds(gone); removeIdsFromAutoRewriteQueue(gone); cleanupRowLinksTo(gone); }
+  rebuildParentIds();
+  // Show where the changes landed: unfold the rows above the first one and scroll to it.
+  const first=res.touched.map(id=>byId.get(Number(id))||byId.get(id)).find(Boolean);
+  if(first){ let p=first; while(p&&p.parentId!=null){ collapsedIds.delete(p.parentId); p=nodes.find(x=>x.id===p.parentId); } setSingleSelection(first.id); }
+  editingId=null;
+  markDirty(); scheduleAutoSave(); render();
+  if(first){ scrollToNode(first.id,'center'); flashNode(first.id); }
+  closeRowsSuggestion();
+  deleteNotification(r.n.id); // the suggestion goes with its notice
+  const msg='Applied '+res.applied+' change'+(res.applied===1?'':'s')+' to “'+(r.s.docTitle||'the document')+'”'+(res.skipped&&res.applied<ticked.filter(Boolean).length?' (some could no longer be applied)':'');
+  showActionToast(msg,'Undo',()=>{
+    if(currentDocId!==r.docId||undoStack.length!==undoDepth){ showToast('Something else has changed since; the document as it was is in Version history'); return; }
+    undo(); markDirty(); scheduleAutoSave();
+  },8000);
+}
+el('rows-suggestion-close-x')?.addEventListener('click',closeRowsSuggestion);
+el('rows-suggestion-apply')?.addEventListener('click',applyRowsSuggestion);
+el('rows-suggestion-discard')?.addEventListener('click',()=>{ const r=_rowsReview; closeRowsSuggestion(); if(r)declineInboxCopy(r.n); });
+el('rows-suggestion-toggle-all')?.addEventListener('click',()=>{
+  const r=_rowsReview; if(!r)return;
+  const live=r.boxes.filter(b=>!b.disabled), on=!live.every(b=>b.checked);
+  live.forEach(b=>{ b.checked=on; }); updateRowsSuggestionCount();
+});
+el('rows-suggestion-overlay')?.addEventListener('keydown',e=>{ if(e.key==='Escape'){ e.stopPropagation(); closeRowsSuggestion(); } });
+onOverlayBackdropClick(el('rows-suggestion-overlay'),closeRowsSuggestion);
 // Recipient side: a doc_copy notification's docId is the id of the copy in copies/{uid}/items.
 // One document per inbox item, whatever happens (owner 2026-11-25: "should not end up in duplicate"):
 // its id comes from the inbox item's id (docIdForCopy), so Add twice, or on two devices at once,
@@ -19570,6 +19763,8 @@ function notifText(n) {
     // The notice names the document; the review window names the diagram.
     if (n.type === 'diagram_suggestion')
         return `Your AI assistant suggested a change to a diagram in "${n.docTitle || 'Untitled'}"`;
+    if (n.type === 'rows_suggestion')
+        return `Your AI assistant suggested changes to "${n.docTitle || 'Untitled'}"`;
     return n.message || 'New notification';
 }
 /** The cloud (Firestore) and local (device-only) notification channels merged, newest first. */
@@ -19686,7 +19881,7 @@ function inboxPayloadCollection(n) {
         return null;
     if (n.type === 'doc_copy')
         return 'copies';
-    if (n.type === 'diagram_suggestion')
+    if (n.type === 'diagram_suggestion' || n.type === 'rows_suggestion')
         return 'suggestions';
     return null;
 }
@@ -19799,8 +19994,8 @@ function renderNotifList(){
   const list=el('notif-list'); if(!list)return;
   list.innerHTML='';
   if(typeof _expiringDrafts!=='undefined')sweepExpiredAssistantDrafts();
-  // A diagram suggestion only ever comes from your own AI assistant; any other is not shown.
-  const items=combinedNotifItems().filter(n=>(typeof _decliningCopies==='undefined'||!_decliningCopies.has(n.id))&&(n.type!=='diagram_suggestion'||isAssistantSuggestion(n)));
+  // A suggestion (diagram or rows) only ever comes from your own AI assistant; any other is not shown.
+  const items=combinedNotifItems().filter(n=>(typeof _decliningCopies==='undefined'||!_decliningCopies.has(n.id))&&((n.type!=='diagram_suggestion'&&n.type!=='rows_suggestion')||isAssistantSuggestion(n)));
   const clearBtn=el('notif-clear-all-btn'); if(clearBtn)clearBtn.style.display=items.length?'':'none';
   if(!items.length){
     const empty=document.createElement('div'); empty.className='notif-empty'; empty.textContent="You're all caught up";
@@ -19822,11 +20017,11 @@ function renderNotifList(){
       item.classList.add('notif-copy','notif-from-assistant');
       text.textContent='';
       const strong=document.createElement('span'); strong.className='notif-copy-title'; strong.textContent=n.docTitle||'Untitled';
-      text.append('Your AI assistant suggested a change to a diagram in ',strong);
+      text.append(n.type==='rows_suggestion'?'Your AI assistant suggested changes to ':'Your AI assistant suggested a change to a diagram in ',strong);
       meta.textContent='Nothing changes until you apply it \u00B7 '+formatRelativeTime(n.createdAt||Date.now());
       const actions=document.createElement('div'); actions.className='notif-copy-actions';
       const btn=(label,primary,fn)=>{ const b=document.createElement('button'); b.type='button'; b.className='notif-copy-btn'+(primary?' primary':''); b.textContent=label; b.addEventListener('click',e=>{ e.stopPropagation(); fn(); }); actions.appendChild(b); };
-      btn('Review',true,()=>{ toggleNotifMenu(false); if(!n.read)markNotificationRead(n.id); openDiagramSuggestion(n); });
+      btn('Review',true,()=>{ toggleNotifMenu(false); if(!n.read)markNotificationRead(n.id); if(n.type==='rows_suggestion')openRowsSuggestion(n); else openDiagramSuggestion(n); });
       btn('Discard',false,()=>declineInboxCopy(n));
       body.appendChild(actions);
     }
@@ -20202,7 +20397,7 @@ async function refreshMcpConnections(){
     const row=document.createElement('div'); row.className='settings-list-row';
     const text=document.createElement('div'); text.className='settings-row-text';
     const name=document.createElement('span'); name.className='settings-switch-text'; name.textContent=String(c.name||'AI assistant');
-    const when=document.createElement('span'); when.className='settings-row-desc'; when.textContent='Connected '+new Date(Number(c.connectedAt)||Date.now()).toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'})+' \u00b7 '+(c.lastUsedAt?'last used '+formatRelativeTime(c.lastUsedAt):'not used yet')+' \u00b7 can read your documents'+[c.canSend?'send drafts to your inbox':'',c.canSuggest?'suggest diagram changes':''].filter(Boolean).map(function(t,i,a){return (i===a.length-1?' and ':', ')+t;}).join('');
+    const when=document.createElement('span'); when.className='settings-row-desc'; when.textContent='Connected '+new Date(Number(c.connectedAt)||Date.now()).toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'})+' \u00b7 '+(c.lastUsedAt?'last used '+formatRelativeTime(c.lastUsedAt):'not used yet')+' \u00b7 can read your documents'+[c.canSend?'send drafts to your inbox':'',c.canSuggest?'suggest changes':''].filter(Boolean).map(function(t,i,a){return (i===a.length-1?' and ':', ')+t;}).join('');
     text.append(name,when);
     const btn=document.createElement('button'); btn.type='button'; btn.className='btn'; btn.textContent='Disconnect';
     btn.addEventListener('click',()=>disconnectMcpConnection(c.id,String(c.name||'AI assistant'),btn));
@@ -29354,10 +29549,11 @@ function mdSerializeDocument(title, rows) {
         const isHeading = !!r.heading && r.heading > 0 && parentIsHeading;
         headingAt[depth] = isHeading;
         const blocks = blocksFor(r);
+        const idTag = r.id ? ' {#' + r.id + '}' : '';
         if (isHeading) {
             contentCol[depth] = -1;
             blank();
-            out.push('#'.repeat(Math.min(6, depth + 2)) + ' ' + mdInline(r.text, r.marks));
+            out.push('#'.repeat(Math.min(6, depth + 2)) + ' ' + mdInline(r.text, r.marks) + idTag);
             if (blocks.length) {
                 out.push('');
                 out.push(...blocks);
@@ -29375,7 +29571,7 @@ function mdSerializeDocument(title, rows) {
         const box = r.isCheckbox ? (r.checked ? '[x] ' : '[ ] ') : '';
         // A row whose words would read as a task box or a list marker gets its first character escaped.
         const body = mdInline(r.text, r.marks, true);
-        out.push(indent + marker + box + (box ? body : body.replace(/^\[([ xX])\]/, '\\[$1\\]')));
+        out.push(indent + marker + box + (box ? body : body.replace(/^\[([ xX])\]/, '\\[$1\\]')) + idTag);
         if (blocks.length) {
             const under = ' '.repeat(contentCol[depth]);
             out.push('');
@@ -29391,6 +29587,458 @@ function mdSerializeDocument(title, rows) {
 }
 
 /* GENERATED:markdownExport:END */
+/* GENERATED:rowSuggest:START — DO NOT EDIT BY HAND. Source of truth: src/utils/rowSuggest.ts (tests: tests/unit/rowSuggest.test.ts). Regenerate with `npm run generate` after changing the source; CI fails if this block drifts from what the generator produces (see .github/workflows/ci.yml and scripts/generate-index-blocks.mjs). */
+/**
+ * Document suggestions from AI assistants (owner 2026-12-16, docs/document-suggestions-plan.md):
+ * an assistant suggests changes to rows of one document -- edit a row's words, note, status or
+ * checkbox, add rows, delete rows, move rows, replace a table -- and the person reviews each change
+ * and applies the ones they keep. Shared by the Worker (reading and checking what the assistant
+ * sent) and the app (the review list and applying it), so both agree on every rule.
+ *
+ * An edit is a list of operations on row ids, not a rewritten section: untouched rows keep
+ * everything Markdown can't carry (threads, pictures, diagrams, tags, formatting, history), and the
+ * list of operations is the list of changes to review. Each operation records a signature of the
+ * row it was based on (rowSig), so a row edited since is flagged instead of overwritten.
+ *
+ * Pure: no DOM, no Firestore. Markdown in the assistant's text, notes and tables is converted with
+ * the Markdown import (markdownImport.ts), so it is built from escaped text only.
+ */
+const ROW_SUGGEST_MAX_OPS = 200;
+const ROW_TEXT_MAX = 2000;
+const ROW_NOTE_MAX = 20000;
+const ROW_TABLE_MAX = 50000;
+const ROW_STATUS_WORDS = {
+    agreed: 'confirmed', confirmed: 'confirmed', decided: 'confirmed',
+    'follow-up': 'followup', followup: 'followup', 'follow up': 'followup', open: 'followup',
+    'out of scope': 'parked', parked: 'parked',
+    none: '', '': '', clear: ''
+};
+const ROW_STATUS_LABEL = { confirmed: 'Agreed', followup: 'Follow-up', parked: 'Out of scope', '': 'No status' };
+const rsStr = (v) => (typeof v === 'string' ? v : v == null ? '' : String(v));
+const rsDepth = (r) => Math.max(0, Math.floor(Number(r.depth) || 0));
+const rsHeading = (r) => Number(r.styles?.heading) || 0;
+/** A short, stable signature of what a row says (words, note, status, checkbox, tables). */
+function rowSig(r) {
+    const tables = Array.isArray(r.tables) ? r.tables.map(rsStr).join('\u0002') : '';
+    const s = [rsStr(r.text), rsStr(r.note), rsStr(r.marker), r.isCheckbox ? '1' : '0', r.checked ? '1' : '0', tables].join('\u0001');
+    let h = 0x811c9dc5;
+    for (let i = 0; i < s.length; i++) {
+        h ^= s.charCodeAt(i);
+        h = Math.imul(h, 0x01000193);
+    }
+    return (h >>> 0).toString(36) + '.' + s.length.toString(36);
+}
+/** "12", 12, "#12" or "{#12}" → "12". */
+function cleanRowId(v) {
+    return rsStr(v).trim().replace(/^\{?#?/, '').replace(/\}$/, '').trim();
+}
+/** Index just past a row's last descendant. */
+function subtreeEnd(rows, i) {
+    const d = rsDepth(rows[i]);
+    let j = i + 1;
+    while (j < rows.length && rsDepth(rows[j]) > d)
+        j++;
+    return j;
+}
+function noteHtmlFromMarkdown(md) {
+    const body = md.replace(/\r\n?/g, '\n').split('\n').map((l) => (l ? '  ' + l : '')).join('\n');
+    return parseMarkdown('- x\n\n' + body + '\n').rows[0]?.note || '';
+}
+function tableHtmlFromMarkdown(md) {
+    const body = md.replace(/\r\n?/g, '\n').trim().split('\n').map((l) => '  ' + l).join('\n');
+    return parseMarkdown('- x\n\n' + body + '\n').rows[0]?.tables?.[0] || '';
+}
+/**
+ * The assistant's operations checked against the document's rows and cleaned into RowOps. Any
+ * problem makes the whole suggestion fail with every reason listed, so the assistant can fix and
+ * send again; nothing partial is stored.
+ */
+function parseRowOps(input, rows) {
+    const errors = [];
+    const list = Array.isArray(input) ? input : [];
+    if (!list.length)
+        return { ops: [], errors: ['Send at least one change in "changes".'] };
+    if (list.length > ROW_SUGGEST_MAX_OPS)
+        return { ops: [], errors: [`At most ${ROW_SUGGEST_MAX_OPS} changes per suggestion; this has ${list.length}.`] };
+    // A working copy of the outline, so each change is checked against the rows as earlier changes left them.
+    let work = rows.slice();
+    const byId = (id) => work.findIndex((r) => rsStr(r.id) === id);
+    const refs = new Map();
+    let fresh = 0;
+    const ops = [];
+    list.forEach((raw, k) => {
+        const n = k + 1;
+        const err = (m) => errors.push(`Change ${n}: ${m}`);
+        const o = (raw && typeof raw === 'object' ? raw : {});
+        const kind = rsStr(o.op).trim().toLowerCase();
+        if (!['edit', 'add', 'delete', 'move', 'table'].includes(kind))
+            return err('"op" must be edit, add, delete, move or table.');
+        const resolve = (v) => {
+            const id = cleanRowId(v);
+            if (!id)
+                return null;
+            if (refs.has(id))
+                return 'new:' + refs.get(id);
+            return byId(id) >= 0 ? id : null;
+        };
+        const target = () => {
+            const id = cleanRowId(o.row);
+            if (!id) {
+                err('"row" (a row id from get_document with row_ids) is required.');
+                return null;
+            }
+            const i = byId(id);
+            if (i < 0) {
+                err(`there is no row ${id}${refs.has(id) ? ' you can change (it is a row this suggestion adds: put its words in the add)' : ' (or an earlier change deletes it)'}.`);
+                return null;
+            }
+            return { id, i };
+        };
+        const op = { op: kind };
+        // Words, note, status, checkbox and heading, for edit and add.
+        let bad = false;
+        const fields = () => {
+            let any = false;
+            const n0 = errors.length;
+            if (o.text !== undefined) {
+                const t = rsStr(o.text).replace(/\s*\n\s*/g, ' ').trim();
+                if (t.length > ROW_TEXT_MAX) {
+                    err(`"text" is over ${ROW_TEXT_MAX} characters.`);
+                    bad = true;
+                    return false;
+                }
+                const inl = mdParseInline(t);
+                op.text = inl.text;
+                if (inl.marks.length)
+                    op.marks = inl.marks;
+                any = true;
+            }
+            if (o.note !== undefined) {
+                const md = rsStr(o.note);
+                if (md.length > ROW_NOTE_MAX) {
+                    err(`"note" is over ${ROW_NOTE_MAX} characters.`);
+                    bad = true;
+                    return false;
+                }
+                op.note = md.trim() ? noteHtmlFromMarkdown(md) : '';
+                any = true;
+            }
+            if (o.status !== undefined) {
+                const w = rsStr(o.status).trim().toLowerCase();
+                if (!(w in ROW_STATUS_WORDS)) {
+                    err('"status" must be agreed, follow-up, out of scope or none.');
+                    bad = true;
+                    return false;
+                }
+                op.status = ROW_STATUS_WORDS[w];
+                any = true;
+            }
+            if (o.checkbox !== undefined) {
+                op.checkbox = !!o.checkbox;
+                any = true;
+            }
+            if (o.checked !== undefined) {
+                op.checked = !!o.checked;
+                any = true;
+            }
+            if (o.heading !== undefined) {
+                const h = Number(o.heading);
+                if (!(h >= 0 && h <= 3 && Number.isInteger(h))) {
+                    err('"heading" must be 0 (plain row) to 3.');
+                    bad = true;
+                    return false;
+                }
+                op.heading = h;
+                any = true;
+            }
+            bad = errors.length > n0;
+            return any;
+        };
+        const place = (forMove) => {
+            const a = o.after !== undefined ? 'after' : o.under !== undefined ? 'under' : '';
+            if (!a || (o.after !== undefined && o.under !== undefined)) {
+                err('say where with exactly one of "after" or "under" (a row id, or the ref of a row this suggestion adds).');
+                return false;
+            }
+            const at = resolve(o[a]);
+            if (!at) {
+                err(`there is no row ${cleanRowId(o[a]) || '(empty)'} to put it ${a}.`);
+                return false;
+            }
+            if (forMove) {
+                const ai = byId(at);
+                if (ai >= forMove.from && ai < forMove.to) {
+                    err('a row can\'t be moved after or under itself or a row under it.');
+                    return false;
+                }
+            }
+            if (a === 'after')
+                op.after = at;
+            else
+                op.under = at;
+            const ai = byId(at);
+            if (ai >= 0)
+                op.base = rowSig(work[ai]);
+            return true;
+        };
+        if (kind === 'edit') {
+            const t = target();
+            if (!t)
+                return;
+            op.row = t.id;
+            op.base = rowSig(work[t.i]);
+            if (!fields())
+                return bad ? undefined : err('say what to change: text, note, status, checkbox, checked or heading.');
+        }
+        else if (kind === 'add') {
+            if (rsStr(o.text).trim() === '')
+                return err('an added row needs "text".');
+            if (!place(null))
+                return;
+            if (!fields())
+                return;
+            const ref = cleanRowId(o.ref);
+            if (ref) {
+                if (refs.has(ref) || byId(ref) >= 0)
+                    return err(`"ref" ${ref} is already used; pick another name.`);
+                op.ref = ref;
+            }
+            // Into the working copy, so later changes can find it.
+            const id = 'new:' + fresh;
+            if (ref)
+                refs.set(ref, fresh);
+            fresh++;
+            const ai = byId(op.after || op.under || '');
+            const depth = op.under ? rsDepth(work[ai]) + 1 : rsDepth(work[ai]);
+            const at = subtreeEnd(work, ai);
+            work = [...work.slice(0, at), { id, text: op.text, depth }, ...work.slice(at)];
+        }
+        else if (kind === 'delete') {
+            const t = target();
+            if (!t)
+                return;
+            const end = subtreeEnd(work, t.i);
+            if (end > t.i + 1 && o.with_children !== true)
+                return err(`row ${t.id} has rows under it; to delete them too, add "with_children": true.`);
+            op.row = t.id;
+            op.base = rowSig(work[t.i]);
+            if (end > t.i + 1)
+                op.withChildren = true;
+            work = [...work.slice(0, t.i), ...work.slice(end)];
+        }
+        else if (kind === 'move') {
+            const t = target();
+            if (!t)
+                return;
+            const end = subtreeEnd(work, t.i);
+            op.row = t.id;
+            if (!place({ from: t.i, to: end }))
+                return;
+            op.base = rowSig(work[t.i]);
+            work = moveBlock(work, t.i, end, op.after, op.under);
+        }
+        else {
+            const t = target();
+            if (!t)
+                return;
+            const md = rsStr(o.markdown);
+            if (md.length > ROW_TABLE_MAX)
+                return err(`"markdown" is over ${ROW_TABLE_MAX} characters.`);
+            const html = tableHtmlFromMarkdown(md);
+            if (!html)
+                return err('"markdown" must be a Markdown table (a header row, a | --- | line, then rows).');
+            const count = Array.isArray(work[t.i].tables) ? work[t.i].tables.length : 0;
+            const idx = o.table === undefined ? 0 : Number(o.table);
+            if (!(Number.isInteger(idx) && idx >= 0 && idx <= count))
+                return err(`row ${t.id} has ${count} table${count === 1 ? '' : 's'}; "table" is 0${count ? ' to ' + count : ''} (${count} adds one).`);
+            op.row = t.id;
+            op.table = idx;
+            op.tableHtml = html;
+            op.base = rowSig(work[t.i]);
+        }
+        ops.push(op);
+    });
+    return errors.length ? { ops: [], errors } : { ops, errors };
+}
+/** The block rows[from..to) moved after `after` (past its rows) or to the end of `under`'s rows. */
+function moveBlock(rows, from, to, after, under) {
+    const block = rows.slice(from, to);
+    const rest = [...rows.slice(0, from), ...rows.slice(to)];
+    const anchor = rest.findIndex((r) => rsStr(r.id) === (after || under));
+    if (anchor < 0)
+        return rows;
+    const at = subtreeEnd(rest, anchor);
+    const depth = under ? rsDepth(rest[anchor]) + 1 : rsDepth(rest[anchor]);
+    const delta = depth - rsDepth(block[0]);
+    const moved = block.map((r) => ({ ...r, depth: rsDepth(r) + delta }));
+    return [...rest.slice(0, at), ...moved, ...rest.slice(at)];
+}
+/**
+ * The review list for a suggestion against the document as it is now. `extras(ids)` names what
+ * deleting those rows takes with them ("a diagram, 2 comments"), '' when nothing.
+ */
+function reviewRowOps(rows, ops, extras = () => '') {
+    const find = (id) => (id && !id.startsWith('new:') ? rows.findIndex((r) => rsStr(r.id) === id) : -1);
+    // Added rows are new:0, new:1 … in order (what parseRowOps puts in after / under for a ref).
+    const addedText = new Map();
+    let addIdx = 0;
+    return ops.map((op) => {
+        const target = op.op === 'add' ? (op.after || op.under) : op.row;
+        const isNew = !!target && target.startsWith('new:');
+        const i = find(target);
+        const r = i >= 0 ? rows[i] : null;
+        const missing = !r && !isNew;
+        const stale = !!r && !!op.base && rowSig(r) !== op.base;
+        const out = { kind: op.op, rowText: r ? rsStr(r.text) : isNew ? (addedText.get(target) || 'a new row') : '', details: [], stale, missing, warnings: [] };
+        if (op.op === 'add') {
+            out.newText = op.text || '';
+            out.where = op.after ? 'after' : 'under';
+            addedText.set('new:' + addIdx++, op.text || '');
+        }
+        if (op.op === 'edit' || op.op === 'add') {
+            if (op.op === 'edit' && op.text !== undefined && op.text !== (r ? rsStr(r.text) : '')) {
+                out.newText = op.text;
+                if (r && Array.isArray(r.marks) && r.marks.length)
+                    out.warnings.push('Its formatting (bold, links…) is replaced by the suggested words');
+            }
+            if (op.status !== undefined) {
+                const from = r && op.op === 'edit' ? rsStr(r.marker) : '';
+                if (op.op === 'add' ? op.status !== '' : op.status !== from) {
+                    out.statusFrom = ROW_STATUS_LABEL[from] || '';
+                    out.statusTo = ROW_STATUS_LABEL[op.status];
+                }
+            }
+            if (op.note !== undefined && (op.op === 'add' || op.note !== rsStr(r?.note)))
+                out.details.push(op.note ? (op.op === 'add' || !rsStr(r?.note) ? 'Adds a note' : 'Note changed') : 'Note removed');
+            if (op.checkbox !== undefined && (op.op === 'add' ? op.checkbox : op.checkbox !== !!r?.isCheckbox))
+                out.details.push(op.checkbox ? 'Becomes a checkbox' : 'No longer a checkbox');
+            if (op.checked !== undefined && (op.op === 'add' ? op.checked : op.checked !== !!r?.checked))
+                out.details.push(op.checked ? 'Ticked' : 'Unticked');
+            if (op.heading !== undefined && (op.op === 'add' ? op.heading > 0 : op.heading !== (r ? rsHeading(r) : 0)))
+                out.details.push(op.heading ? 'Heading' : 'No longer a heading');
+        }
+        if (op.op === 'delete' && r) {
+            out.childCount = subtreeEnd(rows, i) - i - 1;
+            const ids = rows.slice(i, subtreeEnd(rows, i)).map((x) => rsStr(x.id));
+            const lost = extras(ids);
+            if (lost)
+                out.warnings.push('Also deletes ' + lost);
+        }
+        if (op.op === 'move') {
+            out.where = op.after ? 'after' : 'under';
+            const a = find(op.after || op.under);
+            const anchor = a >= 0 ? rsStr(rows[a].text) : (op.after || op.under || '').startsWith('new:') ? (addedText.get((op.after || op.under)) || 'a new row') : '';
+            if (!anchor)
+                out.missing = true;
+            out.newText = anchor;
+        }
+        if (op.op === 'table')
+            out.details.push((r && Array.isArray(r.tables) && (op.table ?? 0) < r.tables.length) ? 'Table updated' : 'Adds a table');
+        return out;
+    });
+}
+/**
+ * The rows after applying the ticked changes, in order. `make` builds a new row (with a fresh id)
+ * from an add. Rows that are edited are copied, never changed in place. A change whose row is gone,
+ * or that depends on an unticked add, is skipped.
+ */
+function applyRowOps(rows, ops, ticked, make) {
+    let work = rows.slice();
+    const newIds = new Map(); // 'new:k' → the made row's id
+    let addIndex = 0;
+    let applied = 0, skipped = 0;
+    const touched = [];
+    const idOf = (ref) => (ref && ref.startsWith('new:') ? newIds.get(ref) : ref);
+    const at = (ref) => { const id = idOf(ref); return id == null ? -1 : work.findIndex((r) => rsStr(r.id) === id); };
+    const setFields = (r, op) => {
+        const c = { ...r };
+        const rec = c;
+        if (op.text !== undefined) {
+            rec.text = op.text;
+            rec.marks = op.marks ? op.marks.slice() : [];
+        }
+        if (op.note !== undefined)
+            rec.note = op.note;
+        if (op.status !== undefined)
+            rec.marker = op.status;
+        if (op.checkbox !== undefined) {
+            rec.isCheckbox = op.checkbox;
+            if (!op.checkbox)
+                rec.checked = false;
+        }
+        if (op.checked !== undefined)
+            rec.checked = op.checked && !!rec.isCheckbox;
+        if (op.heading !== undefined)
+            rec.styles = { ...(rec.styles || {}), heading: op.heading };
+        return c;
+    };
+    ops.forEach((op, k) => {
+        const myNew = op.op === 'add' ? 'new:' + addIndex++ : '';
+        if (!ticked[k]) {
+            skipped++;
+            return;
+        }
+        if (op.op === 'add') {
+            const ai = at(op.after || op.under);
+            if (ai < 0) {
+                skipped++;
+                return;
+            }
+            const depth = op.under ? rsDepth(work[ai]) + 1 : rsDepth(work[ai]);
+            const made = setFields(make(op, depth), op);
+            newIds.set(myNew, rsStr(made.id));
+            const pos = subtreeEnd(work, ai);
+            work = [...work.slice(0, pos), made, ...work.slice(pos)];
+            touched.push(rsStr(made.id));
+            applied++;
+            return;
+        }
+        const i = at(op.row);
+        if (i < 0) {
+            skipped++;
+            return;
+        }
+        if (op.op === 'edit') {
+            work[i] = setFields(work[i], op);
+        }
+        else if (op.op === 'delete') {
+            const end = op.withChildren ? subtreeEnd(work, i) : i + 1;
+            // A row that gained rows under it since: they move up a level rather than vanish.
+            const kids = work.slice(end, subtreeEnd(work, i)).map((r) => ({ ...r, depth: Math.max(0, rsDepth(r) - 1) }));
+            work = [...work.slice(0, i), ...kids, ...work.slice(subtreeEnd(work, i))];
+        }
+        else if (op.op === 'move') {
+            const anchor = at(op.after || op.under);
+            if (anchor < 0) {
+                skipped++;
+                return;
+            }
+            const end = subtreeEnd(work, i);
+            if (anchor >= i && anchor < end) {
+                skipped++;
+                return;
+            }
+            work = moveBlock(work, i, end, op.after ? idOf(op.after) : undefined, op.under ? idOf(op.under) : undefined);
+        }
+        else {
+            const c = { ...work[i] };
+            const tables = Array.isArray(c.tables) ? c.tables.slice() : [];
+            tables[Math.min(op.table ?? 0, tables.length)] = op.tableHtml || '';
+            c.tables = tables;
+            work[i] = c;
+        }
+        if (op.op !== 'delete')
+            touched.push(rsStr(op.row));
+        applied++;
+    });
+    return { rows: work, applied, skipped, touched };
+}
+/** How an outline row reads with its id, for get_document's row_ids: "Pricing {#12}". */
+function rowIdTag(id) {
+    return '{#' + rsStr(id) + '}';
+}
+
+/* GENERATED:rowSuggest:END */
 /* GENERATED:clipboardStructure:START — DO NOT EDIT BY HAND. Source of truth: src/utils/clipboardStructure.ts (tests: tests/unit/clipboardStructure.test.ts). Regenerate with `npm run generate` after changing the source; CI fails if this block drifts from what the generator produces (see .github/workflows/ci.yml and scripts/generate-index-blocks.mjs). */
 /**
  * Reads the structure of formatted text pasted from another app (owner 2026-11-19: "make sure this

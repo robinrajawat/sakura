@@ -109,6 +109,16 @@ await t('someone else cannot read your suggestion', assertFails(getDoc(d(other, 
 await t('you find your suggestions for a diagram', assertSucceeds(getDocs(query(collection(me, 'suggestions/u1/items'), where('diagramId', '==', 'g1')))));
 await t('you read it', assertSucceeds(getDoc(d(me, 'suggestions/u1/items/s1'))));
 await t('you delete it', assertSucceeds(deleteDoc(d(me, 'suggestions/u1/items/s1'))));
+// Row suggestions (suggest_document_changes).
+const rows = { fromUid: 'u1', fromEmail: '', fromDisplayName: 'Your AI assistant', kind: 'rows', docId: 'd1', rowsDocId: 'd1', docTitle: 'Plan', ops: '[{"op":"edit","row":"2","status":"confirmed"}]', count: 1, summary: 'Statuses', createdAt: 1 };
+await t('your assistant suggests row changes', assertSucceeds(setDoc(d(me, 'suggestions/u1/items/r1'), rows)));
+await t('someone else cannot suggest row changes into your inbox', assertFails(setDoc(d(other, 'suggestions/u1/items/r2'), { ...rows, fromUid: 'u2' })));
+await t('row suggestion with an extra field refused', assertFails(setDoc(d(me, 'suggestions/u1/items/r3'), { ...rows, xml: '<mxfile/>' })));
+await t('row suggestion over 400k refused', assertFails(setDoc(d(me, 'suggestions/u1/items/r4'), { ...rows, ops: 'x'.repeat(400001) })));
+await t('row suggestion for another document id refused', assertFails(setDoc(d(me, 'suggestions/u1/items/r5'), { ...rows, rowsDocId: 'd2' })));
+await t('diagram fields under kind rows refused', assertFails(setDoc(d(me, 'suggestions/u1/items/r6'), { ...rows, kind: 'diagram' })));
+await t('you find your row suggestions for a document', assertSucceeds(getDocs(query(collection(me, 'suggestions/u1/items'), where('rowsDocId', '==', 'd1')))));
+await t('you delete a row suggestion', assertSucceeds(deleteDoc(d(me, 'suggestions/u1/items/r1'))));
 
 // Feedback: anyone files one (signed out too); only admins read, triage and delete.
 await t('signed out files feedback', assertSucceeds(setDoc(d(anon, 'feedback/f1'), { kind: 'error', message: 'boom' })));
