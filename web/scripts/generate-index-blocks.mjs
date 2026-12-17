@@ -444,6 +444,15 @@ initAiProvidersState({
     footer: ''
   },
   {
+    // Diagram starters (owner 2026-12-17): Add diagram… offers a blank diagram or a finished
+    // example by category (Process, Software, Cloud, SAP, Project & delivery), and the shape
+    // libraries the editor lists. index.html's openDiagramStartMenu shows them.
+    name: 'diagramStarters',
+    sourceFile: 'src/utils/diagramStarters.ts',
+    testFile: 'tests/unit/diagramStarters.test.ts',
+    footer: ''
+  },
+  {
     // "Show as" hints in Markdown (owner 2026-12-15): `<!-- show as: Cards -->` above a table.
     // Read by Markdown import (and AI drafts), written by Markdown export.
     name: 'tableDisplayHint',
