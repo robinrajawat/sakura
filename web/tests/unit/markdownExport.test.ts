@@ -166,3 +166,13 @@ describe('top-level numbering (owner 2026-12-17)', () => {
     expect(mdSerializeDocument('', rows)).not.toMatch(/^1\. One$/m);
   });
 });
+
+describe('headings in a numbered list (owner 2026-12-17)', () => {
+  it('keep their number in their words, so the count reads through', () => {
+    const md = mdSerializeDocument('', [{ text: 'Intro', depth: 0, heading: 1 }, { text: 'A', depth: 1 }, { text: 'Plan', depth: 0, heading: 1 }, { text: 'B', depth: 0 }], { topNumbered: true });
+    expect(md).toContain('## 1. Intro');
+    expect(md).toContain('## 2. Plan');
+    expect(md).toMatch(/^3\. B$/m);
+    expect(mdSerializeDocument('', [{ text: 'Intro', depth: 0, heading: 1 }])).toContain('## Intro');
+  });
+});

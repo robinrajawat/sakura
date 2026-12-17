@@ -175,3 +175,22 @@ test('in a list that isn\'t numbered, "2. " stays as typed', async ({ page }) =>
   expect(await numbered(page)).toBe(false);
   await expect.poll(() => page.evaluate(() => (window as any).eval('nodes[3].text'))).toBe('2. ');
 });
+
+// Owner 2026-12-17: an older document whose rows were typed "1. Plan", "2. Build" kept showing a dot
+// and "1." -- numbering the list takes the typed numbers off, formatting kept, as one Undo step.
+test('numbering a list whose rows have typed numbers takes them off, and Undo puts them back', async ({ page }) => {
+  await open(page);
+  await page.evaluate(() => (window as any).eval(`
+    const n = (id, depth, text, extra = {}) => normalizeNode({ id, depth, text, parentId: null, isCheckbox: false, checked: false, note: '', tags: [], styles: {}, ...extra });
+    nodes = [n(1, 0, '1. Plan', { marks: [{ s: 3, e: 7, k: 'b' }], marksText: '1. Plan' }), n(2, 1, 'Detail'), n(3, 0, '2. Build'), n(4, 0, 'Notes'), n(5, 0, '9. Odd')];
+    rebuildParentIds(); nextId = 6; undoStack = []; setSingleSelection(3); render();`));
+  await page.keyboard.press(`${mod}+Shift+7`);
+  expect(await page.evaluate(() => (window as any).eval('topNumbered'))).toBe(true);
+  expect(await page.evaluate(() => (window as any).eval('nodes.map(n => n.text)'))).toEqual(['Plan', 'Detail', 'Build', 'Notes', '9. Odd']);
+  expect(await page.evaluate(() => (window as any).eval('JSON.stringify(rowMarksOf(nodes[0]))'))).toBe(JSON.stringify([{ s: 0, e: 4, k: 'b' }]));
+  expect(await nums(page)).toEqual(['1.', '', '2.', '3.', '4.']);
+  await expect(page.locator('#toast')).toContainText('took the typed numbers off 2 rows');
+  await page.keyboard.press(`${mod}+z`);
+  expect(await page.evaluate(() => (window as any).eval('nodes.map(n => n.text)'))).toEqual(['1. Plan', 'Detail', '2. Build', 'Notes', '9. Odd']);
+  expect(await page.evaluate(() => (window as any).eval('topNumbered'))).toBe(false);
+});
