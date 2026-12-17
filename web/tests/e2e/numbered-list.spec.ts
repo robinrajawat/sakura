@@ -179,3 +179,22 @@ test('OPML and Markdown files keep the numbering, both ways', async ({ page }) =
   expect(r.fromMd).toEqual([['Steps', false], ['One', true], ['Two', true]]);
   expect(await nums(page)).toEqual(['', '1.', '2.']);
 });
+
+// Owner 2026-12-17: a numbered list pasted from another app (a chat, Word, a web page) came in with
+// dots; its "1." was taken off as a list marker and the numbering lost.
+test('a pasted 1. 2. 3. list comes in numbered, as text or as formatted text', async ({ page }) => {
+  const r = await page.evaluate(() => (window as any).eval(`(() => {
+    const plain = parseTextToTreeNodes('Steps\\n  1. Plan\\n  2. Build\\n     - detail\\n  3. Ship\\n- Note\\n1. Only one');
+    const html = structuredPasteRows('<p>Intro</p><ol><li>One</li><li>Two</li></ol>') || [];
+    setSingleSelection(7); pasteParsedNodes(plain);
+    return {
+      plain: plain.map(n => [n.text, !!n.numberedItem]),
+      html: html.map(n => [n.text, !!n.numberedItem]),
+      pasted: nodes.filter(n => n.numberedItem).map(n => n.text),
+    };
+  })()`));
+  expect(r.plain).toEqual([['Steps', false], ['Plan', true], ['Build', true], ['detail', false], ['Ship', true], ['Note', false], ['Only one', false]]);
+  expect(r.html).toEqual([['Intro', false], ['One', true], ['Two', true]]);
+  expect(r.pasted).toEqual(['Plan', 'Build', 'Ship']);
+  expect(await nums(page)).toContain('3.');
+});

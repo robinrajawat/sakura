@@ -32,6 +32,14 @@ describe('apps', () => {
       [2, 'Second step', 0, '', '']
     ]);
   });
+  it('numbered lists come in as numbered rows: Word desktop, Word on the web, a plain <ol> (owner 2026-12-17)', () => {
+    const numbered = (html: string) => read(html).map((r) => [r.text, !!r.numberedItem]).filter((x) => x[1]).map((x) => x[0]);
+    expect(numbered(SAMPLES.wordDesktop)).toEqual(['First step', 'Second step']);
+    expect(numbered(SAMPLES.wordWeb)).toEqual(['First step', 'Second step']);
+    expect(numbered('<ol><li>One<ol><li>a</li></ol></li><li>Two</li></ol><ul><li>Dot</li></ul>')).toEqual(['One', 'a', 'Two']);
+    // A checkbox item in an <ol> stays a checkbox.
+    expect(read('<ol><li><input type="checkbox">Call</li><li>Write</li></ol>').map((r) => [r.text, r.isCheckbox, !!r.numberedItem])).toEqual([['Call', true, false], ['Write', false, true]]);
+  });
   it('OneNote: a list inside a list nests under the item before it', () => {
     expect(shape(SAMPLES.oneNoteDesktop)).toEqual([
       [0, 'Meeting notes', 0, '', ''], [0, 'Some text before the list', 0, '', ''],

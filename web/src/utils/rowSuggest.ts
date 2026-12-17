@@ -15,6 +15,7 @@
  * the Markdown import (markdownImport.ts), so it is built from escaped text only.
  */
 import { mdParseInline, parseMarkdown, type MdMark } from './markdownImport';
+import { typedNumberOf } from './listNumbers';
 
 export type RowStatus = '' | 'confirmed' | 'followup' | 'parked';
 
@@ -30,6 +31,7 @@ export interface SuggestRow {
   tables?: unknown;
   marks?: unknown;
   styles?: unknown;
+  numberedItem?: unknown;
 }
 
 /** One change, as stored in a suggestion (the Worker's cleaned form of what the assistant sent). */
@@ -51,6 +53,8 @@ export interface RowOp {
   checked?: boolean;
   /** 0 for a plain row, 1..3 a heading. */
   heading?: number;
+  /** A numbered row (true) or a bulleted one (false); listNumbers.ts. */
+  numbered?: boolean;
   /** Delete: the rows under it go too. */
   withChildren?: boolean;
   /** Table: which of the row's tables (its count = add a new one). */
@@ -161,7 +165,7 @@ export function parseRowOps(input: unknown, rows: SuggestRow[], cleanXml: (xml: 
       return { id, i };
     };
     const op: RowOp = { op: kind as RowOp['op'] };
-    // Words, note, status, checkbox and heading, for edit and add.
+    // Words, note, status, checkbox, heading and numbering, for edit and add.
     let bad = false;
     const fields = (): boolean => {
       let any = false;
@@ -191,6 +195,16 @@ export function parseRowOps(input: unknown, rows: SuggestRow[], cleanXml: (xml: 
         if (!(h >= 0 && h <= 3 && Number.isInteger(h))) { err('"heading" must be 0 (plain row) to 3.'); bad = true; return false; }
         op.heading = h; any = true;
       }
+      if (o.numbered !== undefined) { op.numbered = !!o.numbered; any = true; }
+      // A numbered row shows its number itself: one typed into its words ("2. Plan") comes off.
+      if (op.numbered && op.text !== undefined) {
+        const t = typedNumberOf(op.text);
+        if (t) {
+          const cut = t[1];
+          op.text = op.text.slice(cut);
+          if (op.marks) op.marks = op.marks.map((m) => ({ ...m, s: Math.max(0, m.s - cut), e: m.e - cut })).filter((m) => m.e > m.s);
+        }
+      }
       bad = errors.length > n0;
       return any;
     };
@@ -211,7 +225,7 @@ export function parseRowOps(input: unknown, rows: SuggestRow[], cleanXml: (xml: 
     if (kind === 'edit') {
       const t = target(); if (!t) return;
       op.row = t.id; op.base = rowSig(work[t.i]);
-      if (!fields()) return bad ? undefined : err('say what to change: text, note, status, checkbox, checked or heading.');
+      if (!fields()) return bad ? undefined : err('say what to change: text, note, status, checkbox, checked, heading or numbered.');
     } else if (kind === 'add') {
       if (rsStr(o.text).trim() === '') return err('an added row needs "text".');
       if (!place(null)) return;
@@ -343,6 +357,7 @@ export function reviewRowOps(rows: SuggestRow[], ops: RowOp[], extras: (ids: str
       if (op.checkbox !== undefined && (op.op === 'add' ? op.checkbox : op.checkbox !== !!r?.isCheckbox)) out.details.push(op.checkbox ? 'Becomes a checkbox' : 'No longer a checkbox');
       if (op.checked !== undefined && (op.op === 'add' ? op.checked : op.checked !== !!r?.checked)) out.details.push(op.checked ? 'Ticked' : 'Unticked');
       if (op.heading !== undefined && (op.op === 'add' ? op.heading > 0 : op.heading !== (r ? rsHeading(r) : 0))) out.details.push(op.heading ? 'Heading' : 'No longer a heading');
+      if (op.numbered !== undefined && (op.op === 'add' ? op.numbered : op.numbered !== !!r?.numberedItem)) out.details.push(op.numbered ? 'Numbered' : 'No longer numbered');
     }
     if (op.op === 'delete' && r) {
       out.childCount = subtreeEnd(rows, i) - i - 1;
@@ -391,6 +406,8 @@ export function applyRowOps<R extends SuggestRow>(rows: R[], ops: RowOp[], ticke
     if (op.checkbox !== undefined) { rec.isCheckbox = op.checkbox; if (!op.checkbox) rec.checked = false; }
     if (op.checked !== undefined) rec.checked = op.checked && !!rec.isCheckbox;
     if (op.heading !== undefined) rec.styles = { ...((rec.styles as object) || {}), heading: op.heading };
+    if (op.numbered === true) rec.numberedItem = true;
+    else if (op.numbered === false) delete rec.numberedItem;
     return c;
   };
   ops.forEach((op, k) => {

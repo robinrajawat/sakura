@@ -25844,13 +25844,13 @@ function cutTypedNumber(row, cut) {
     }
 }
 /**
- * Repairs numbers typed into the words ("1. Warehouse document is created", "2. …"), as an AI
- * draft or a pasted list often has them: a run of two or more rows side by side under the same
- * parent, typed 1., 2., 3.… in order, loses the typed numbers (formatting marks shift with the
- * words) and becomes numbered rows. Anything less regular is left exactly as typed. Changes `list`
- * in place; returns how many runs it repaired.
+ * Marks runs of numbered rows from the numbers they came with: `typed[i]` is the number row i
+ * had (its "2." in a pasted list or Markdown, 0 for none). Two or more rows side by side under the
+ * same parent, numbered 1, 2, 3… in order, become numbered rows; anything less regular is left as
+ * it is. Checkbox rows can't sit in a run. Calls `onRun` with each run's row indexes; returns how
+ * many runs it found. Changes `list` in place.
  */
-function repairTypedNumbers(list) {
+function markNumberedRuns(list, typed, onRun) {
     // Each parent's children, in order (-1: the top level).
     const kids = new Map();
     const open = [];
@@ -25863,32 +25863,41 @@ function repairTypedNumbers(list) {
         kids.get(parent).push(i);
         open[d] = i;
     });
-    let repaired = 0;
+    let runs = 0;
     kids.forEach((rows) => {
         let k = 0;
         while (k < rows.length) {
-            const first = typedNumberOf(list[rows[k]].text);
-            if (!first || first[0] !== 1 || list[rows[k]].isCheckbox) {
+            if (typed[rows[k]] !== 1 || list[rows[k]].isCheckbox) {
                 k++;
                 continue;
             }
-            const run = [[rows[k], first[1]]];
+            const run = [rows[k]];
             let j = k + 1;
-            while (j < rows.length) {
-                const t = typedNumberOf(list[rows[j]].text);
-                if (!t || t[0] !== run.length + 1 || list[rows[j]].isCheckbox)
-                    break;
-                run.push([rows[j], t[1]]);
-                j++;
-            }
+            while (j < rows.length && typed[rows[j]] === run.length + 1 && !list[rows[j]].isCheckbox)
+                run.push(rows[j++]);
             if (run.length >= 2) {
-                run.forEach(([i, cut]) => { cutTypedNumber(list[i], cut); list[i].numberedItem = true; });
-                repaired++;
+                run.forEach((i) => { list[i].numberedItem = true; });
+                if (onRun)
+                    onRun(run);
+                runs++;
             }
             k = j;
         }
     });
-    return repaired;
+    return runs;
+}
+/**
+ * Repairs numbers typed into the words ("1. Warehouse document is created", "2. …"), as an AI
+ * draft or a pasted list often has them: a run of two or more rows side by side under the same
+ * parent, typed 1., 2., 3.… in order, loses the typed numbers (formatting marks shift with the
+ * words) and becomes numbered rows. Anything less regular is left exactly as typed. Changes `list`
+ * in place; returns how many runs it repaired.
+ */
+function repairTypedNumbers(list) {
+    const found = list.map((r) => typedNumberOf(r.text));
+    return markNumberedRuns(list, found.map((t) => (t ? t[0] : 0)), (run) => {
+        run.forEach((i) => cutTypedNumber(list[i], found[i][1]));
+    });
 }
 
 /* GENERATED:listNumbers:END */
@@ -28571,7 +28580,7 @@ function asciiTreeToBoxDrawing(lines){
   if(!body.every((l,i)=>branch.test(l)||!/^\s*[|`+\\]/.test(l)))return lines;
   return lines.map(l=>l.replace(branch,(m,pre,c)=>pre.replace(/\|/g,'│')+(c==='`'||c==='\\'?'└':'├')+'── '));
 }
-function parseTextToTreeNodes(text){const rawLines=asciiTreeToBoxDrawing(String(text||'').replace(/\r/g,'').split('\n')); const bulletRe=/^(?:[-*+•●◦▪▫■□‣⁃◉○→➜➝➞·§]|o(?=[ \t]{2,})|(?:\d+|[A-Za-z]|[ivxlcdmIVXLCDM]+)[.)])\s+/; const sepRe=/^[\s\-–—_=~•●▪▫■□⋯·.]{3,}$/; const treeConnectorRe=/[│┃├└┣┗┠┝┞┢┡┟─━]/; const branchCharRe=/[├└┣┗┠┝┞┢┡┟]/; const hasTreeConnectors=rawLines.some(l=>treeConnectorRe.test(l)); const noPrefixRe=/^[\t \u00a0\u2000-\u200b\u202f\u205f\u3000│┃├└┣┗┠┝┞┢┡┟─━]/; const out=[]; const rows=[]; let pendingIndentWidth=null; let afterBlank=false; for(let li=0;li<rawLines.length;li++){const raw=rawLines[li]; if(!raw||!raw.trim()){afterBlank=true; continue} const nextLine=rawLines.slice(li+1).find(l=>l&&l.trim())||''; const blankBefore=afterBlank||(rows.length&&rows[rows.length-1].lastBranch&&/^[├└┣┗]/.test(nextLine)); afterBlank=false; let line=raw.replace(/\u00a0/g,' ').replace(/[\u2000-\u200b\u202f\u205f\u3000]/g,' '); const isNoPrefixLine=!noPrefixRe.test(line); if(hasTreeConnectors&&rows.length&&isNoPrefixLine&&!blankBefore&&!bulletRe.test(line.trim())&&!/^(?:\[(?: |x|X)\]|☐|☑|✅|✓)\s+/.test(line.trim())){if(pendingIndentWidth!==null){const label=line.trim(); if(label){rows.push({text:label,indentWidth:pendingIndentWidth,hadBullet:false})} pendingIndentWidth=null; continue} rows[rows.length-1].text=(rows[rows.length-1].text+' '+line.trim()).trim(); continue} const strippedForBranch=line; line=line.replace(/[│┃]/g,'  ').replace(/[├└┣┗┠┝┞┢┡┟]/g,' ').replace(/[─━]/g,' '); if(sepRe.test(line.trim())){pendingIndentWidth=null; continue} const m=line.match(/^[\t ]*/); const indentRaw=(m?m[0]:'').replace(/\t/g,'  '); const indentWidth=indentRaw.length; let label=line.slice((m?m[0]:'').length).trim(); const hadBullet=bulletRe.test(label); label=label.replace(bulletRe,'').trim(); const box=label.match(/^\[( |x|X)\]\s+/); const isCheckbox=!!box&&hadBullet; const checked=isCheckbox&&box[1]!==' '; label=label.replace(/^\[(?: |x|X)\]\s+/,'').replace(/^(?:☐|☑|✅|✓)\s+/,'').trim(); if(!label){pendingIndentWidth=branchCharRe.test(strippedForBranch)?indentWidth+1:null; continue} pendingIndentWidth=null; rows.push({text:label,indentWidth,hadBullet,isCheckbox,checked,lastBranch:/[└┗]/.test(strippedForBranch)})} if(!rows.length)return []; const stack=[{width:-1,depth:-1}]; rows.forEach(row=>{while(stack.length>1&&row.indentWidth<=stack[stack.length-1].width)stack.pop(); const depth=stack[stack.length-1].depth+1; stack.push({width:row.indentWidth,depth}); out.push({text:row.text,depth,styles:emptyStyles(),parentId:null,isCheckbox:row.isCheckbox,checked:row.checked})}); const minDepth=Math.min(...out.map(n=>n.depth)); return out.map(n=>({text:n.text,depth:n.depth-minDepth,styles:normalizeStyles(n.styles),parentId:null,...(n.isCheckbox?{isCheckbox:true,checked:n.checked}:{})}))}
+function parseTextToTreeNodes(text){const rawLines=asciiTreeToBoxDrawing(String(text||'').replace(/\r/g,'').split('\n')); const bulletRe=/^(?:[-*+•●◦▪▫■□‣⁃◉○→➜➝➞·§]|o(?=[ \t]{2,})|(?:\d+|[A-Za-z]|[ivxlcdmIVXLCDM]+)[.)])\s+/; const sepRe=/^[\s\-–—_=~•●▪▫■□⋯·.]{3,}$/; const treeConnectorRe=/[│┃├└┣┗┠┝┞┢┡┟─━]/; const branchCharRe=/[├└┣┗┠┝┞┢┡┟]/; const hasTreeConnectors=rawLines.some(l=>treeConnectorRe.test(l)); const noPrefixRe=/^[\t \u00a0\u2000-\u200b\u202f\u205f\u3000│┃├└┣┗┠┝┞┢┡┟─━]/; const out=[]; const rows=[]; let pendingIndentWidth=null; let afterBlank=false; for(let li=0;li<rawLines.length;li++){const raw=rawLines[li]; if(!raw||!raw.trim()){afterBlank=true; continue} const nextLine=rawLines.slice(li+1).find(l=>l&&l.trim())||''; const blankBefore=afterBlank||(rows.length&&rows[rows.length-1].lastBranch&&/^[├└┣┗]/.test(nextLine)); afterBlank=false; let line=raw.replace(/\u00a0/g,' ').replace(/[\u2000-\u200b\u202f\u205f\u3000]/g,' '); const isNoPrefixLine=!noPrefixRe.test(line); if(hasTreeConnectors&&rows.length&&isNoPrefixLine&&!blankBefore&&!bulletRe.test(line.trim())&&!/^(?:\[(?: |x|X)\]|☐|☑|✅|✓)\s+/.test(line.trim())){if(pendingIndentWidth!==null){const label=line.trim(); if(label){rows.push({text:label,indentWidth:pendingIndentWidth,hadBullet:false})} pendingIndentWidth=null; continue} rows[rows.length-1].text=(rows[rows.length-1].text+' '+line.trim()).trim(); continue} const strippedForBranch=line; line=line.replace(/[│┃]/g,'  ').replace(/[├└┣┗┠┝┞┢┡┟]/g,' ').replace(/[─━]/g,' '); if(sepRe.test(line.trim())){pendingIndentWidth=null; continue} const m=line.match(/^[\t ]*/); const indentRaw=(m?m[0]:'').replace(/\t/g,'  '); const indentWidth=indentRaw.length; let label=line.slice((m?m[0]:'').length).trim(); const hadBullet=bulletRe.test(label); const typedNum=(/^(\d{1,3})[.)]\s/.exec(label)||[])[1]; label=label.replace(bulletRe,'').trim(); const box=label.match(/^\[( |x|X)\]\s+/); const isCheckbox=!!box&&hadBullet; const checked=isCheckbox&&box[1]!==' '; label=label.replace(/^\[(?: |x|X)\]\s+/,'').replace(/^(?:☐|☑|✅|✓)\s+/,'').trim(); if(!label){pendingIndentWidth=branchCharRe.test(strippedForBranch)?indentWidth+1:null; continue} pendingIndentWidth=null; rows.push({text:label,indentWidth,hadBullet,isCheckbox,checked,typedNum:typedNum?Number(typedNum):0,lastBranch:/[└┗]/.test(strippedForBranch)})} if(!rows.length)return []; const stack=[{width:-1,depth:-1}]; rows.forEach(row=>{while(stack.length>1&&row.indentWidth<=stack[stack.length-1].width)stack.pop(); const depth=stack[stack.length-1].depth+1; stack.push({width:row.indentWidth,depth}); out.push({text:row.text,depth,styles:emptyStyles(),parentId:null,isCheckbox:row.isCheckbox,checked:row.checked})}); /* A pasted 1. 2. 3. list (two or more in order, side by side) comes in numbered (owner 2026-12-17; listNumbers.ts). */ markNumberedRuns(out,rows.map(r=>r.typedNum||0)); const minDepth=Math.min(...out.map(n=>n.depth)); return out.map(n=>({text:n.text,depth:n.depth-minDepth,styles:normalizeStyles(n.styles),parentId:null,...(n.isCheckbox?{isCheckbox:true,checked:n.checked}:{}),...(n.numberedItem?{numberedItem:true}:{})}))}
 function pasteParsedNodes(parsed,toastVerb='Pasted',clipExtras=null){if(!Array.isArray(parsed)||!parsed.length)return; pushUndo(); markDirty(); const insertIdx=getIndex(nodes,selectedId);
   // parseTextToTreeNodes (and friends) always normalize the parsed block's own top-level
   // items to depth 0, relative to the copied content itself -- correct in isolation, but
@@ -28584,7 +28593,7 @@ function pasteParsedNodes(parsed,toastVerb='Pasted',clipExtras=null){if(!Array.i
   // point's own depth makes pasted content land as siblings of the node being edited, which
   // is what every other insertion path in this file already does.
   const offsetDepth=computePasteOffsetDepth(nodes,insertIdx);
-  const mapped=parsed.map(n=>withPastedMarks(withPastedCheck(makeNodeFromTyped(n.text||'',n.depth+offsetDepth,null,n.styles||emptyStyles(),n.note||'',!!n.isCheckbox,n.tables),n),n)); insertParsedNodesCore(nodes,insertIdx,mapped); rebuildParentIds();
+  const mapped=parsed.map(n=>withPastedMarks(withPastedCheck(makeNodeFromTyped(n.text||'',n.depth+offsetDepth,null,n.styles||emptyStyles(),n.note||'',!!n.isCheckbox,n.tables),n),n)); parsed.forEach((n,i)=>{ if(n.numberedItem&&!mapped[i].isCheckbox)mapped[i].numberedItem=true; }); insertParsedNodesCore(nodes,insertIdx,mapped); rebuildParentIds();
   let dgAdded=0; let imgAdded=0; let qaAdded=0; let rmAdded=0;
   if(Array.isArray(clipExtras)&&clipExtras.length){
     clipExtras.forEach(ex=>{
@@ -28692,7 +28701,7 @@ function structuredPasteRows(html){
   // The plain reading, without list markers (Word's own "1." and "o" are not words of the text).
   const flat=clipboardHtmlToText(html).split('\n').reduce((n,l)=>n+clipWordCount(l.replace(PASTE_LIST_MARKER_RE,'')),0);
   if(words<flat)return null;
-  return rows.map(r=>({text:r.text,depth:r.depth,parentId:null,styles:normalizeStyles({...emptyStyles(),heading:r.heading}),marks:r.marks,isCheckbox:r.isCheckbox,checked:r.checked,note:'',tables:r.tables.map(t=>tidyTableHtml(sakuraSanitizeRichHtml(t))).filter(Boolean)}));
+  return rows.map(r=>({text:r.text,depth:r.depth,parentId:null,styles:normalizeStyles({...emptyStyles(),heading:r.heading}),marks:r.marks,isCheckbox:r.isCheckbox,checked:r.checked,...(r.numberedItem?{numberedItem:true}:{}),note:'',tables:r.tables.map(t=>tidyTableHtml(sakuraSanitizeRichHtml(t))).filter(Boolean)}));
 }
 // A paste that is only a table (Excel, Sheets, a table copied on its own) becomes a table on the row,
 // as before. With text around it (part of a Word document, a web page section), the text is kept
@@ -30685,7 +30694,7 @@ function parseRowOps(input, rows, cleanXml = basicDrawioXml) {
             return { id, i };
         };
         const op = { op: kind };
-        // Words, note, status, checkbox and heading, for edit and add.
+        // Words, note, status, checkbox, heading and numbering, for edit and add.
         let bad = false;
         const fields = () => {
             let any = false;
@@ -30741,6 +30750,20 @@ function parseRowOps(input, rows, cleanXml = basicDrawioXml) {
                 op.heading = h;
                 any = true;
             }
+            if (o.numbered !== undefined) {
+                op.numbered = !!o.numbered;
+                any = true;
+            }
+            // A numbered row shows its number itself: one typed into its words ("2. Plan") comes off.
+            if (op.numbered && op.text !== undefined) {
+                const t = typedNumberOf(op.text);
+                if (t) {
+                    const cut = t[1];
+                    op.text = op.text.slice(cut);
+                    if (op.marks)
+                        op.marks = op.marks.map((m) => ({ ...m, s: Math.max(0, m.s - cut), e: m.e - cut })).filter((m) => m.e > m.s);
+                }
+            }
             bad = errors.length > n0;
             return any;
         };
@@ -30778,7 +30801,7 @@ function parseRowOps(input, rows, cleanXml = basicDrawioXml) {
             op.row = t.id;
             op.base = rowSig(work[t.i]);
             if (!fields())
-                return bad ? undefined : err('say what to change: text, note, status, checkbox, checked or heading.');
+                return bad ? undefined : err('say what to change: text, note, status, checkbox, checked, heading or numbered.');
         }
         else if (kind === 'add') {
             if (rsStr(o.text).trim() === '')
@@ -30928,6 +30951,8 @@ function reviewRowOps(rows, ops, extras = () => '') {
                 out.details.push(op.checked ? 'Ticked' : 'Unticked');
             if (op.heading !== undefined && (op.op === 'add' ? op.heading > 0 : op.heading !== (r ? rsHeading(r) : 0)))
                 out.details.push(op.heading ? 'Heading' : 'No longer a heading');
+            if (op.numbered !== undefined && (op.op === 'add' ? op.numbered : op.numbered !== !!r?.numberedItem))
+                out.details.push(op.numbered ? 'Numbered' : 'No longer numbered');
         }
         if (op.op === 'delete' && r) {
             out.childCount = subtreeEnd(rows, i) - i - 1;
@@ -30989,6 +31014,10 @@ function applyRowOps(rows, ops, ticked, make) {
             rec.checked = op.checked && !!rec.isCheckbox;
         if (op.heading !== undefined)
             rec.styles = { ...(rec.styles || {}), heading: op.heading };
+        if (op.numbered === true)
+            rec.numberedItem = true;
+        else if (op.numbered === false)
+            delete rec.numberedItem;
         return c;
     };
     ops.forEach((op, k) => {
@@ -31093,6 +31122,23 @@ function clipstStyle(n) {
 function clipstHidden(n) {
     const st = clipstStyle(n);
     return /display\s*:\s*none/.test(st) || /mso-list\s*:\s*ignore/.test(st) || clipstAttr(n, 'aria-hidden') === 'true' && clipstTag(n) !== 'LI';
+}
+/** The number Word printed before a list paragraph ("2." in its mso-list:Ignore span), or 0. */
+function clipstWordNumber(el) {
+    let found = 0;
+    const look = (n, depth) => {
+        if (found || depth > 4 || n.nodeType !== 1)
+            return;
+        if (/mso-list\s*:\s*ignore/.test(clipstStyle(n))) {
+            const m = /^\s*(\d{1,3})[.)]/.exec(n.textContent || '');
+            found = m ? Number(m[1]) : -1;
+            return;
+        }
+        for (const c of Array.from(n.childNodes))
+            look(c, depth + 1);
+    };
+    look(el, 0);
+    return found > 0 ? found : 0;
 }
 function clipstIsBlock(n) {
     return n.nodeType === 1 && CLIPST_BLOCK_TAGS.has(clipstTag(n));
@@ -31247,6 +31293,8 @@ function clipstCheckbox(li) {
  */
 function readClipboardStructure(root) {
     const rows = [];
+    // Numbers a row came with but that only count in a run (Word's list paragraphs).
+    const typed = new Map();
     const headingStack = [];
     const sectionDepth = () => (headingStack.length ? headingStack[headingStack.length - 1].depth + 1 : 0);
     const pushRow = (inl, depth, extra = {}) => {
@@ -31263,6 +31311,8 @@ function readClipboardStructure(root) {
         if (!text && !(extra.tables && extra.tables.length))
             return null;
         const row = { text, marks, depth: Math.max(0, depth), heading: 0, tables: [], ...extra, isCheckbox, checked };
+        if (isCheckbox || !row.numberedItem)
+            delete row.numberedItem;
         rows.push(row);
         return row;
     };
@@ -31281,6 +31331,8 @@ function readClipboardStructure(root) {
     let flushInline = () => { };
     const list = (el, level) => {
         let lastItem = null;
+        // An <ol>'s items are numbered rows (owner 2026-12-17: a pasted numbered list kept its numbers).
+        const ordered = clipstTag(el) === 'OL';
         for (const c of Array.from(el.childNodes)) {
             if (c.nodeType !== 1 || clipstHidden(c))
                 continue;
@@ -31308,7 +31360,7 @@ function readClipboardStructure(root) {
             // <li><p>…</p><p>…</p></li> (Word on the web, Google Docs): the paragraphs are one item.
             const inl = clipstInline(inlineKids, {});
             const box = clipstCheckbox(c);
-            lastItem = pushRow(inl, sectionDepth() + level, box) ?? lastItem;
+            lastItem = pushRow(inl, sectionDepth() + level, { ...box, ...(ordered ? { numberedItem: true } : {}) }) ?? lastItem;
             for (const k of later) {
                 const kt = clipstTag(k);
                 if (kt === 'UL' || kt === 'OL')
@@ -31357,14 +31409,20 @@ function readClipboardStructure(root) {
         const wl = /mso-list\s*:\s*l\d+\s+level(\d+)/.exec(st);
         if (wl) {
             const inl = clipstInline(Array.from(el.childNodes), {});
+            let num = clipstWordNumber(el);
             // Word's own bullet/number text, when it wasn't marked mso-list:Ignore.
             const lead = /^(?:[·•o§▪▫■□\-–]|\d{1,3}[.)]|[a-zA-Z][.)]|[ivxIVX]{1,5}[.)])\s+/.exec(inl.text);
             if (lead) {
+                const d = /^(\d{1,3})[.)]/.exec(lead[0]);
+                if (d && !num)
+                    num = Number(d[1]);
                 const cut = lead[0].length;
                 inl.text = inl.text.slice(cut);
                 inl.marks = inl.marks.map((m) => ({ ...m, s: Math.max(0, m.s - cut), e: m.e - cut })).filter((m) => m.e > m.s);
             }
-            pushRow(inl, sectionDepth() + Math.max(0, +wl[1] - 1));
+            const row = pushRow(inl, sectionDepth() + Math.max(0, +wl[1] - 1));
+            if (row && num)
+                typed.set(row, num);
             return;
         }
         const kids = Array.from(el.childNodes);
@@ -31411,6 +31469,9 @@ function readClipboardStructure(root) {
         }
         block(c);
     }
+    // Word's 1., 2., 3. list paragraphs side by side become numbered rows.
+    if (typed.size)
+        markNumberedRuns(rows, rows.map((r) => typed.get(r) || 0));
     return rows;
 }
 /** Words of 2+ letters/digits, for the "never fewer words than the plain reading" check. */
