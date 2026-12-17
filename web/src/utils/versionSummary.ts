@@ -17,6 +17,7 @@
  * Pure. Wired into index.html via scripts/generate-index-blocks.mjs's `versionSummary` block.
  */
 import { isStorablePicture, pictureKey, pictureRefKey } from './pictureRefs';
+import { migrateLegacyNumbering, type LegacyNumberedRow } from './listNumbers';
 
 export type VersionRow = { id?: unknown; text?: unknown; note?: unknown; tables?: unknown; images?: unknown; isCheckbox?: unknown; checked?: unknown; depth?: unknown; [k: string]: unknown };
 export type VersionDiagram = { id?: unknown; title?: unknown; xml?: unknown; anchorNodeId?: unknown; note?: unknown };
@@ -35,8 +36,6 @@ export type VersionChange = {
   titleChanged: boolean;
   statusChanged: boolean;
   linkChanged: boolean;
-  /** The top-level rows' numbering was switched on or off (owner 2026-12-17). */
-  numberingChanged: boolean;
 };
 
 const STYLE_KEYS = ['heading', 'bold', 'italic', 'underline', 'strike', 'color', 'highlight'];
@@ -61,8 +60,24 @@ export function versionRowContentKey(r: VersionRow): string {
   return JSON.stringify([
     r.text ?? '', r.note ?? '', r.tables ?? [], imagesByKey(r.images), !!r.isCheckbox, !!r.checked,
     Array.isArray(r.marks) && r.marks.length ? r.marks : [], setStyles(r.styles),
-    Array.isArray(r.tags) ? r.tags : [], r.marker || ''
+    Array.isArray(r.tags) ? r.tags : [], r.marker || '', !!r.numberedItem
   ]);
+}
+
+/**
+ * A copy with its numbering in the per-row form (listNumbers.ts): a version saved before
+ * 2026-12-17 kept it on the parent rows and the document, and would otherwise differ from today's
+ * copy on every numbered row. The copy itself is left as it is.
+ */
+function withRowNumbering(copy: VersionCopy | null | undefined): VersionCopy | null | undefined {
+  if (!copy || !Array.isArray(copy.nodes)) return copy;
+  const legacy = copy.topNumbered === true || copy.nodes.some((r) => r && r.numbered !== undefined);
+  if (!legacy) return copy;
+  const nodes = copy.nodes.map((r) => ({ ...r, depth: Number(r?.depth) || 0 }));
+  migrateLegacyNumbering(nodes as unknown as LegacyNumberedRow[], copy.topNumbered === true);
+  const out: VersionCopy = { ...copy, nodes };
+  delete out.topNumbered;
+  return out;
 }
 
 /** Indexes (into `seq`) of a longest increasing run, not necessarily contiguous. */
@@ -109,6 +124,8 @@ function versionEntryIds(copy: VersionCopy | null | undefined): Set<string> {
 
 /** What changed going from `older` to `newer`. */
 export function summarizeVersionChange(older: VersionCopy | null | undefined, newer: VersionCopy | null | undefined): VersionChange {
+  older = withRowNumbering(older);
+  newer = withRowNumbering(newer);
   const a = versionRowsById(older), b = versionRowsById(newer);
   let rowsAdded = 0, rowsRemoved = 0, rowsEdited = 0, rowsMoved = 0;
   // Rows in both, in the newer order, by their place in the older copy: those outside the longest
@@ -138,8 +155,7 @@ export function summarizeVersionChange(older: VersionCopy | null | undefined, ne
     diagramsAdded, diagramsRemoved, diagramsEdited,
     titleChanged: String(older?.title ?? '') !== String(newer?.title ?? ''),
     statusChanged: String(older?.docStatus ?? '') !== String(newer?.docStatus ?? ''),
-    linkChanged: String(older?.docLinkedUrl ?? '') !== String(newer?.docLinkedUrl ?? ''),
-    numberingChanged: (older?.topNumbered === true) !== (newer?.topNumbered === true)
+    linkChanged: String(older?.docLinkedUrl ?? '') !== String(newer?.docLinkedUrl ?? '')
   };
 }
 
@@ -160,7 +176,6 @@ export function formatVersionSummary(c: VersionChange): string {
   if (c.titleChanged) parts.push('title changed');
   if (c.statusChanged) parts.push('status changed');
   if (c.linkChanged) parts.push('link changed');
-  if (c.numberingChanged) parts.push('numbering changed');
   return parts.length ? parts.join(' · ') : 'No changes to the content';
 }
 
@@ -243,7 +258,7 @@ export type RestoreRowChange = {
   noteChanged: boolean;
 };
 export type RestoreDiagramChange = { kind: 'back' | 'goes' | 'edit'; id: string; title: string; now?: VersionDiagram; ver?: VersionDiagram };
-export type RestoreDocChange = { what: 'title' | 'status' | 'link' | 'numbering'; now: string; ver: string };
+export type RestoreDocChange = { what: 'title' | 'status' | 'link'; now: string; ver: string };
 export type RestorePlan = { rows: RestoreRowChange[]; diagrams: RestoreDiagramChange[]; doc: RestoreDocChange[] };
 
 const VERSION_STATUS_WORD: Record<string, string> = { 'confirmed': 'Agreed', 'followup': 'Follow-up', 'parked': 'Out of scope' };
@@ -258,6 +273,8 @@ const versionSameJson = (a: unknown, b: unknown) => JSON.stringify(a ?? null) ==
  * review window does). `plain` gives a row's words. Pure.
  */
 export function restorePlan(now: VersionCopy | null | undefined, ver: VersionCopy | null | undefined, plain: (r: VersionRow) => string): RestorePlan {
+  now = withRowNumbering(now);
+  ver = withRowNumbering(ver);
   const a = versionRowsById(now), b = versionRowsById(ver);
   const nowList = Array.isArray(now?.nodes) ? now!.nodes!.filter((r) => r && r.id != null) : [];
   const verList = Array.isArray(ver?.nodes) ? ver!.nodes!.filter((r) => r && r.id != null) : [];
@@ -283,6 +300,7 @@ export function restorePlan(now: VersionCopy | null | undefined, ver: VersionCop
         if (!!n.isCheckbox !== !!v.isCheckbox) details.push(v.isCheckbox ? 'Becomes a checkbox' : 'No longer a checkbox');
         else if (v.isCheckbox && !!n.checked !== !!v.checked) details.push(v.checked ? 'Ticked' : 'Unticked');
         if (headingOf(n) !== headingOf(v)) details.push(headingOf(v) ? 'Becomes a heading' : 'No longer a heading');
+        if (!!n.numberedItem !== !!v.numberedItem) details.push(v.numberedItem ? 'Becomes numbered' : 'No longer numbered');
         const noteChanged = String(n.note ?? '') !== String(v.note ?? '');
         if (noteChanged) details.push(String(v.note ?? '').replace(/<[^>]*>|&nbsp;|\s/g, '') ? (String(n.note ?? '').replace(/<[^>]*>|&nbsp;|\s/g, '') ? 'Note changes' : 'Note comes back') : 'Note goes');
         const tablesChanged = !versionSameJson(n.tables ?? [], v.tables ?? []);
@@ -310,8 +328,5 @@ export function restorePlan(now: VersionCopy | null | undefined, ver: VersionCop
   pair('title', now?.title, ver?.title);
   pair('status', now?.docStatus, ver?.docStatus);
   pair('link', now?.docLinkedUrl, ver?.docLinkedUrl);
-  // Top-level rows numbered or bulleted (owner 2026-12-17).
-  const listing = (d: VersionCopy | null | undefined) => (d?.topNumbered === true ? 'Numbered' : 'Bulleted');
-  pair('numbering', listing(now), listing(ver));
   return { rows, diagrams, doc };
 }

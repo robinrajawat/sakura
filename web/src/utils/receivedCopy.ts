@@ -15,6 +15,8 @@
  * Wired into index.html via scripts/generate-index-blocks.mjs's `receivedCopy` block.
  */
 
+import { migrateLegacyNumbering, type LegacyNumberedRow } from './listNumbers';
+
 export interface CopyCleaners {
   sanitize: (html: string) => string;
   tidyTable: (html: string) => string;
@@ -57,8 +59,9 @@ export function cleanReceivedCopy(d: Rec, c: CopyCleaners): Rec {
   d.nodes = nodes;
   d.nextId = maxId + 1;
   d.title = typeof d.title === 'string' ? d.title : '';
-  // The document's switch for numbering its top-level rows: on or absent (owner 2026-12-17).
-  if (d.topNumbered !== true) delete d.topNumbered;
+  // Numbering from before 2026-12-17 (on the parent rows and the document) becomes numbered rows.
+  migrateLegacyNumbering(nodes as unknown as LegacyNumberedRow[], d.topNumbered === true);
+  delete d.topNumbered;
   const firstRow = nodes[0]?.id ?? null;
   d.diagrams = (Array.isArray(d.diagrams) ? d.diagrams : [])
     .filter((g): g is Rec => isRec(g) && typeof g.xml === 'string' && !!g.xml.trim())

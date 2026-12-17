@@ -148,10 +148,12 @@ describe('serializeOpmlCore', () => {
   });
 });
 
-describe('top-level numbering in OPML (owner 2026-12-17)', () => {
-  it('marks the body when the document numbers its top level', () => {
+describe('numbered rows in OPML (per row, owner 2026-12-17)', () => {
+  it('marks each numbered row, leaf or not, and never the body', () => {
     const fixedDate = new Date('2026-01-15T12:00:00.000Z');
-    expect(serializeOpmlCore([node(0, 'One')], 'D', true, stripHtmlToText, fixedDate, true)).toContain('<body _numbered="true">');
-    expect(serializeOpmlCore([node(0, 'One')], 'D', true, stripHtmlToText, fixedDate)).toContain('<body>');
+    const xml = serializeOpmlCore([{ ...node(0, 'One'), numberedItem: true }, node(1, 'Sub'), { ...node(0, 'Two'), numberedItem: true }], 'D', true, stripHtmlToText, fixedDate);
+    expect(xml).toContain('<body>');
+    expect(xml).toContain('<outline text="One" _listNumber="true"><outline text="Sub"/></outline>');
+    expect(xml).toContain('<outline text="Two" _listNumber="true"/>');
   });
 });

@@ -139,14 +139,23 @@ describe('mcpNotes', () => {
 });
 
 describe('numbered lists', () => {
-  it('a numbered row\'s children read as 1. 2.', () => {
+  it('numbered rows read as 1. 2.', () => {
     const md = documentToMarkdown({ title: 'D', nodes: [
+      { id: 1, text: 'Runtime flow', depth: 0 },
+      { id: 2, text: 'Create', depth: 1, numberedItem: true },
+      { id: 3, text: 'Detail', depth: 2 },
+      { id: 4, text: 'Confirm', depth: 1, numberedItem: true },
+    ] });
+    expect(md).toContain('- Runtime flow\n  1. Create\n     - Detail\n  2. Confirm');
+  });
+  it('a document numbered before 2026-12-17 (parent and top-level switches) reads the same', () => {
+    const md = documentToMarkdown({ title: 'D', topNumbered: true, nodes: [
       { id: 1, text: 'Runtime flow', depth: 0, numbered: true },
       { id: 2, text: 'Create', depth: 1 },
       { id: 3, text: 'Detail', depth: 2 },
       { id: 4, text: 'Confirm', depth: 1 },
     ] });
-    expect(md).toContain('- Runtime flow\n  1. Create\n     - Detail\n  2. Confirm');
+    expect(md).toContain('1. Runtime flow\n   1. Create\n      - Detail\n   2. Confirm');
   });
 });
 

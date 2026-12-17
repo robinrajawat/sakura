@@ -93,7 +93,7 @@ export function buildDraft(input: DraftInput, now: number): DraftBuilt | string 
       tags: [],
       isCheckbox: r.isCheckbox,
       checked: r.checked,
-      ...(r.numbered ? { numbered: true } : {}),
+      ...(r.numberedItem ? { numberedItem: true } : {}),
       ...(marks.length ? { marks, marksText: text } : {}),
       ...(marker ? { marker, markerAt: now } : {}),
       createdAt: now,
@@ -114,8 +114,7 @@ export function buildDraft(input: DraftInput, now: number): DraftBuilt | string 
     diagrams.push({ id: 'dg' + now + '-' + i, title: dTitle, xml, note: '', anchorNodeId: (row || nodes[0]).id, pageCount: 1, createdAt: now, modifiedAt: now });
   }
 
-  // A numbered list at the very top of the Markdown numbers the document's top-level rows (owner 2026-12-17).
-  const doc = { rowFormat: 2, title, docStatus: 'draft', author: '', nodes, nextId: nodes.length + 1, diagrams, remarks: [], qa: [], ...(parsed.topNumbered ? { topNumbered: true } : {}) };
+  const doc = { rowFormat: 2, title, docStatus: 'draft', author: '', nodes, nextId: nodes.length + 1, diagrams, remarks: [], qa: [] };
   return {
     doc, title, notes,
     stats: { rows: nodes.length, tables: nodes.reduce((a, n) => a + n.tables.length, 0), diagrams: diagrams.length, followUps }

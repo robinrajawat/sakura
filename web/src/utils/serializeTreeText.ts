@@ -37,9 +37,7 @@ declare function buildPrefix(
 declare function computeOutlineNumbers(list: QueryableNode[], outlineNumbering: boolean): string[];
 
 // Numbered lists (listNumbers.ts): used when whole-document outline numbering is off.
-declare function computeListNumbers(list: { depth: number; numbered?: boolean }[], topNumbered?: boolean): number[];
-// The document's switch for its top-level list (index.html's global; owner 2026-12-17).
-declare let topNumbered: boolean | undefined;
+declare function computeListNumbers(list: { depth: number; numberedItem?: boolean; isCheckbox?: boolean }[]): number[];
 
 declare function getNodePlainText(node: QueryableNode): string;
 
@@ -60,7 +58,7 @@ export function serializeTreeTextCore(
   if (!scopeNodes.length) return '';
   const minDepth = rebaseDepth ? Math.min(...scopeNodes.map((n) => n.depth)) : 0;
   const outlineNums = computeOutlineNumbers(scopeNodes, outlineNumbering);
-  const listNums = outlineNumbering ? null : computeListNumbers(scopeNodes as { depth: number; numbered?: boolean }[], typeof topNumbered !== 'undefined' && topNumbered === true);
+  const listNums = outlineNumbering ? null : computeListNumbers(scopeNodes as { depth: number; numberedItem?: boolean; isCheckbox?: boolean }[]);
   const numbers = outlineNums.map((n, i) => n || (listNums && listNums[i] ? listNums[i] + '.' : ''));
   return scopeNodes
     .map((node, idx) => {

@@ -1,8 +1,15 @@
 /**
- * Numbered lists (owner 2026-11-26): a row with `numbered: true` shows its direct children as
- * 1, 2, 3 in place of their dots. One level only, digits only: a grandchild list is numbered
- * only if its own parent is switched on, and starts again at 1. Nothing is written into the
- * rows' text, so moving a row renumbers the list.
+ * Numbered lists, one row at a time (owner 2026-12-17: "convert to the per-row model, do it
+ * properly"; as in Google Docs, Word and Notion). A row with `numberedItem: true` is a numbered
+ * item: it shows a number where its dot was. Consecutive numbered rows under the same parent
+ * count 1, 2, 3; any other row there (a bulleted one, a heading that isn't numbered) ends the run,
+ * and the next numbered row starts again at 1. A row's own rows underneath don't break its run,
+ * and a checkbox row neither takes a number nor breaks the run (1, ☐, 2; owner 2026-12-15).
+ * Digits at every depth. Nothing is written into the rows' text, so moving a row renumbers it.
+ *
+ * Before this (2026-11-26 to 2026-12-17) the switch sat on the parent (`numbered: true` numbered a
+ * row's children) and on the document for its top level (`topNumbered`). migrateLegacyNumbering
+ * turns that into the per-row form; every place a document is read calls it.
  *
  * Shared by the editor, the PDF, Markdown export (the app's and the AI connector's), Markdown
  * import, OPML and copy as text; spliced into index.html by scripts/generate-index-blocks.mjs.
@@ -10,31 +17,78 @@
 
 export interface NumberableRow {
   depth: number;
-  numbered?: boolean;
-  /** A checkbox row shows its box instead of a number and the numbering skips it (1, ☐, 2), owner 2026-12-15. */
+  numberedItem?: boolean;
   isCheckbox?: boolean;
 }
 
 /**
- * Each row's number in its parent's numbered list, or 0 when its parent isn't numbered (or it is a
- * checkbox row). Parents are found from depth in list order, so a list that leaves rows out (rows
- * left out of an export, a zoomed-in branch) numbers what it actually shows.
- *
- * The top-level rows' list belongs to the document (owner 2026-12-17: numbering at depth zero):
- * `topNumbered` is the document's own switch (its `topNumbered` field), and numbers the depth-0
- * rows by the same rules. Pass it only when depth 0 in `list` is the document's top level.
+ * Each row's number, or 0 for a row that isn't numbered (a checkbox row is never numbered). Parents
+ * are found from depth in list order, so a list that leaves rows out (rows left out of an export,
+ * a zoomed-in branch, a copied part) numbers what it actually shows.
  */
-export function computeListNumbers(list: NumberableRow[], topNumbered = false): number[] {
-  const open: { numbered: boolean; count: number }[] = [];
-  const root = { numbered: !!topNumbered, count: 0 };
-  return list.map((row) => {
+export function computeListNumbers(list: NumberableRow[]): number[] {
+  return computeListLayout(list).numbers;
+}
+
+/**
+ * The numbers, and for each checkbox row whether it sits inside a run of numbered rows (the editor
+ * then gives its box the number's wider slot, so the words line up).
+ */
+export function computeListLayout(list: NumberableRow[]): { numbers: number[]; inRun: boolean[] } {
+  const runs: number[] = []; // per depth: the count so far in the current run of siblings
+  const numbers: number[] = [];
+  const inRun: boolean[] = [];
+  list.forEach((row) => {
     const depth = Math.max(0, Math.floor(row.depth || 0));
-    open.length = Math.min(open.length, depth);
-    const parent = depth > 0 ? open[depth - 1] : root;
-    const n = parent && parent.numbered && !row.isCheckbox ? ++parent.count : 0;
-    open[depth] = { numbered: !!row.numbered, count: 0 };
-    return n;
+    // A shallower row closes the deeper levels: the next row there has a new parent.
+    runs.length = Math.min(runs.length, depth + 1);
+    const count = runs[depth] || 0;
+    if (row.isCheckbox) {
+      numbers.push(0);
+      inRun.push(count > 0);
+      runs[depth] = count;
+    } else if (row.numberedItem) {
+      runs[depth] = count + 1;
+      numbers.push(count + 1);
+      inRun.push(true);
+    } else {
+      runs[depth] = 0;
+      numbers.push(0);
+      inRun.push(false);
+    }
   });
+  return { numbers, inRun };
+}
+
+export interface LegacyNumberedRow extends NumberableRow {
+  /** Before 2026-12-17: this row's children were numbered. */
+  numbered?: boolean;
+}
+
+/**
+ * Turns the earlier switches into numbered rows, in place: a row's `numbered` (its children were
+ * numbered) marks each of its direct children (checkbox rows aside) and goes; `topNumbered` (the
+ * document numbered its top-level rows) marks each top-level row. Returns how many rows changed;
+ * a document without the old switches is left exactly as it is.
+ */
+export function migrateLegacyNumbering(list: LegacyNumberedRow[], topNumbered = false): number {
+  let changed = 0;
+  const mark = (r: LegacyNumberedRow) => { if (!r.isCheckbox && !r.numberedItem) { r.numberedItem = true; changed++; } };
+  if (topNumbered) list.forEach((r) => { if (Math.floor(r.depth || 0) <= 0) mark(r); });
+  list.forEach((r, p) => {
+    if (r.numbered === undefined) return;
+    const on = r.numbered === true;
+    delete r.numbered;
+    changed++;
+    if (!on) return;
+    const depth = Math.max(0, Math.floor(r.depth || 0));
+    for (let i = p + 1; i < list.length; i++) {
+      const d = Math.max(0, Math.floor(list[i].depth || 0));
+      if (d <= depth) break;
+      if (d === depth + 1) mark(list[i]);
+    }
+  });
+  return changed;
 }
 
 export interface TypedNumberRow extends NumberableRow {
@@ -44,54 +98,60 @@ export interface TypedNumberRow extends NumberableRow {
 
 const TYPED_NUMBER_RE = /^(\d{1,3})[.)][ \t]+/;
 
-/** Takes typed numbers off `rows` (1., 2., 3.… in order, two or more) and returns true, else leaves them. */
-function stripTypedNumbers(list: TypedNumberRow[], rows: number[]): boolean {
-  if (rows.length < 2) return false;
-  const cuts = rows.map((i, k) => {
-    const m = TYPED_NUMBER_RE.exec(list[i].text || '');
-    return m && Number(m[1]) === k + 1 ? m[0].length : -1;
-  });
-  if (cuts.some((c) => c < 0)) return false;
-  rows.forEach((i, k) => {
-    const row = list[i];
-    const cut = cuts[k];
-    row.text = row.text.slice(cut);
-    if (Array.isArray(row.marks)) {
-      row.marks = row.marks
-        .map((m) => ({ ...m, s: Math.max(0, m.s - cut), e: m.e - cut }))
-        .filter((m) => m.e > m.s);
-    }
-  });
-  return true;
+/** The typed number at the start of a row's words and its length ("2. " → [2, 3]), or null. */
+export function typedNumberOf(text: string): [number, number] | null {
+  const m = TYPED_NUMBER_RE.exec(text || '');
+  return m && m[0].length < text.length ? [Number(m[1]), m[0].length] : null;
+}
+
+function cutTypedNumber(row: TypedNumberRow, cut: number): void {
+  row.text = row.text.slice(cut);
+  if (Array.isArray(row.marks)) {
+    row.marks = row.marks
+      .map((m) => ({ ...m, s: Math.max(0, m.s - cut), e: m.e - cut }))
+      .filter((m) => m.e > m.s);
+  }
 }
 
 /**
- * Repairs lists whose numbers were typed into the words ("1. Warehouse document is created",
- * "2. …"), as an AI draft or a pasted list often has them: when every child of a row (two or
- * more) starts with 1., 2., 3.… in order, the numbers come off the text (formatting marks shift
- * with it) and the parent becomes a numbered list. Anything less regular is left exactly as
- * typed. Changes `list` in place; returns how many lists it repaired.
- *
- * With `top`, the top-level rows are a list too (the document's, owner 2026-12-17): when every
- * top-level row is typed 1., 2., 3.… in order, the numbers come off and `top.numbered` is set.
+ * Repairs numbers typed into the words ("1. Warehouse document is created", "2. …"), as an AI
+ * draft or a pasted list often has them: a run of two or more rows side by side under the same
+ * parent, typed 1., 2., 3.… in order, loses the typed numbers (formatting marks shift with the
+ * words) and becomes numbered rows. Anything less regular is left exactly as typed. Changes `list`
+ * in place; returns how many runs it repaired.
  */
-export function repairTypedNumbers(list: TypedNumberRow[], top?: { numbered: boolean }): number {
+export function repairTypedNumbers(list: TypedNumberRow[]): number {
+  // Each parent's children, in order (-1: the top level).
+  const kids = new Map<number, number[]>();
+  const open: number[] = [];
+  list.forEach((r, i) => {
+    const d = Math.max(0, Math.floor(r.depth || 0));
+    open.length = Math.min(open.length, d);
+    const parent = d > 0 ? open[d - 1] ?? -1 : -1;
+    if (!kids.has(parent)) kids.set(parent, []);
+    kids.get(parent)!.push(i);
+    open[d] = i;
+  });
   let repaired = 0;
-  for (let p = 0; p < list.length; p++) {
-    const depth = Math.max(0, Math.floor(list[p].depth || 0));
-    const kids: number[] = [];
-    for (let i = p + 1; i < list.length; i++) {
-      const d = Math.max(0, Math.floor(list[i].depth || 0));
-      if (d <= depth) break;
-      if (d === depth + 1) kids.push(i);
+  kids.forEach((rows) => {
+    let k = 0;
+    while (k < rows.length) {
+      const first = typedNumberOf(list[rows[k]].text);
+      if (!first || first[0] !== 1 || list[rows[k]].isCheckbox) { k++; continue; }
+      const run: Array<[number, number]> = [[rows[k], first[1]]];
+      let j = k + 1;
+      while (j < rows.length) {
+        const t = typedNumberOf(list[rows[j]].text);
+        if (!t || t[0] !== run.length + 1 || list[rows[j]].isCheckbox) break;
+        run.push([rows[j], t[1]]);
+        j++;
+      }
+      if (run.length >= 2) {
+        run.forEach(([i, cut]) => { cutTypedNumber(list[i], cut); list[i].numberedItem = true; });
+        repaired++;
+      }
+      k = j;
     }
-    if (!stripTypedNumbers(list, kids)) continue;
-    list[p].numbered = true;
-    repaired++;
-  }
-  if (top && !top.numbered) {
-    const tops = list.map((r, i) => (Math.floor(r.depth || 0) <= 0 ? i : -1)).filter((i) => i >= 0);
-    if (stripTypedNumbers(list, tops)) { top.numbered = true; repaired++; }
-  }
+  });
   return repaired;
 }

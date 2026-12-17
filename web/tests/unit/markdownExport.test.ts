@@ -121,18 +121,18 @@ describe('document', () => {
   });
 });
 
-describe('numbered lists', () => {
+describe('numbered lists (per row, owner 2026-12-17)', () => {
   const rows: MdExportRow[] = [
-    { text: 'Runtime flow', depth: 0, heading: 1, numbered: true },
-    { text: 'Document is created', depth: 1, numbered: true, noteMd: 'A note.' },
-    { text: 'Inbound', depth: 2 },
-    { text: 'Outbound', depth: 2 },
-    { text: 'Process is determined', depth: 1 },
+    { text: 'Runtime flow', depth: 0, heading: 1 },
+    { text: 'Document is created', depth: 1, numberedItem: true, noteMd: 'A note.' },
+    { text: 'Inbound', depth: 2, numberedItem: true },
+    { text: 'Outbound', depth: 2, numberedItem: true },
+    { text: 'Process is determined', depth: 1, numberedItem: true },
     { text: 'Plain', depth: 0 },
     { text: 'child', depth: 1 },
   ];
 
-  it('writes 1. 2. for a numbered row\'s children and indents under the number', () => {
+  it('writes 1. 2. for numbered rows and indents under the number', () => {
     expect(mdSerializeDocument('Doc', rows)).toBe([
       '# Doc', '', '## Runtime flow', '',
       '1. Document is created', '', '   A note.', '',
@@ -146,30 +146,36 @@ describe('numbered lists', () => {
     // (A plain top-level row after a heading reads back as part of that heading's section, as it
     // always has: Markdown can't say otherwise. So the round trip stops before 'Plain'.)
     const back = parseMarkdown(mdSerializeDocument('Doc', rows.slice(0, 5)));
-    expect(back.rows.map((r) => [r.text, r.depth, !!r.numbered])).toEqual([
-      ['Runtime flow', 0, true], ['Document is created', 1, true], ['Inbound', 2, false], ['Outbound', 2, false],
-      ['Process is determined', 1, false],
+    expect(back.rows.map((r) => [r.text, r.depth, !!r.numberedItem])).toEqual([
+      ['Runtime flow', 0, false], ['Document is created', 1, true], ['Inbound', 2, true], ['Outbound', 2, true],
+      ['Process is determined', 1, true],
     ]);
     expect(back.rows[1].note).toContain('A note.');
   });
-});
 
-describe('top-level numbering (owner 2026-12-17)', () => {
-  it('writes 1. 2. at the top level and reads back as topNumbered', () => {
-    const rows: MdExportRow[] = [{ text: 'One', depth: 0 }, { text: 'Sub', depth: 1 }, { text: 'Two', depth: 0 }];
-    const md = mdSerializeDocument('', rows, { topNumbered: true });
+  it('writes 1. 2. at the top level, and a bulleted row between starts the count again', () => {
+    const top: MdExportRow[] = [
+      { text: 'One', depth: 0, numberedItem: true }, { text: 'Sub', depth: 1 }, { text: 'Two', depth: 0, numberedItem: true },
+      { text: 'Aside', depth: 0 }, { text: 'Again', depth: 0, numberedItem: true },
+    ];
+    const md = mdSerializeDocument('', top);
     expect(md).toMatch(/^1\. One$/m);
     expect(md).toMatch(/^2\. Two$/m);
+    expect(md).toMatch(/^- Aside$/m);
+    expect(md).toMatch(/^1\. Again$/m);
     const back = parseMarkdown(md);
-    expect(back.topNumbered).toBe(true);
-    expect(back.rows.map((r) => [r.text, r.depth])).toEqual([['One', 0], ['Sub', 1], ['Two', 0]]);
-    expect(mdSerializeDocument('', rows)).not.toMatch(/^1\. One$/m);
+    expect(back.rows.map((r) => [r.text, r.depth, !!r.numberedItem])).toEqual([
+      ['One', 0, true], ['Sub', 1, false], ['Two', 0, true], ['Aside', 0, false], ['Again', 0, true],
+    ]);
   });
 });
 
 describe('headings in a numbered list (owner 2026-12-17)', () => {
   it('keep their number in their words, so the count reads through', () => {
-    const md = mdSerializeDocument('', [{ text: 'Intro', depth: 0, heading: 1 }, { text: 'A', depth: 1 }, { text: 'Plan', depth: 0, heading: 1 }, { text: 'B', depth: 0 }], { topNumbered: true });
+    const md = mdSerializeDocument('', [
+      { text: 'Intro', depth: 0, heading: 1, numberedItem: true }, { text: 'A', depth: 1 },
+      { text: 'Plan', depth: 0, heading: 1, numberedItem: true }, { text: 'B', depth: 0, numberedItem: true },
+    ]);
     expect(md).toContain('## 1. Intro');
     expect(md).toContain('## 2. Plan');
     expect(md).toMatch(/^3\. B$/m);

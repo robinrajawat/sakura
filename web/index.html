@@ -876,7 +876,7 @@ html.phone .fold-chev{opacity:.7;width:32px;height:40px;margin-left:-32px;margin
 /* === Outline numbering === */
 .node-number{color:var(--muted);margin-right:7px;font-variant-numeric:tabular-nums;user-select:none;font-size:.92em;flex:0 0 auto}
 
-/* Numbered lists (owner 2026-11-26): a numbered row's children show "1." where their dot was. The
+/* Numbered lists (owner 2026-11-26; per row since 2026-12-17): a numbered row shows "1." where its dot was. The
    dot element stays (it is the drag and fold handle); only what it draws changes. */
 .node-dot.is-num,.fold-dot.is-num{width:1.75em;min-width:0;height:var(--row-line);margin:0 .35em 0 0;font-size:inherit;font-weight:400;justify-content:flex-end}
 /* One fixed, right-aligned column (fits "10."), so 9. and 10. start their words at the same place;
@@ -2817,7 +2817,7 @@ body{--pv-row-bcol:43px;--pv-heading-bcol:24px}
 .pv-section-h1{font-size:22px;line-height:1.3;letter-spacing:-.01em}
 .pv-section-h2{font-size:19px;line-height:1.32}
 .pv-section-h3{font-size:16.5px;line-height:1.36}
-/* A numbered top level in the PDF (owner 2026-12-17): the number before a section or heading's words. */
+/* A numbered section or heading in the PDF (owner 2026-12-17): its number before its words. */
 .pv-list-num{flex:none;font-variant-numeric:tabular-nums}
 /* === Pasted image resizing (inline notes) === */
 .node-note-line img{cursor:pointer}
@@ -4711,7 +4711,7 @@ html.calm-layout #sb-auto-rewrite-chip.is-quiet:hover,html.calm-layout #sb-auto-
 <li>Checkbox: the Insert list or right-click (on a phone, the checkbox on the keyboard bar, or press and hold the row). The box takes the place of the row's dot; in a numbered list the numbering skips it. A parent shows how many of its children are done, and checks itself when all are; the arrow left of its box folds it</li>
 <li>Type <span class="help-kbd">@</span> to link another row by name. The link follows a rename; if the row is deleted, the link becomes plain words</li>
 <li>Tags: right-click a row → Tags (on a computer). Click or tap a #tag on a row to show only rows with that tag</li>
-<li>Numbered list: in any row of a list, type <kbd>1.</kbd> and a space in an empty row, type <kbd>/numbered</kbd>, or press <kbd>Ctrl/Cmd+Shift+7</kbd> (again, or <kbd>/bulleted</kbd>, for dots). Or right-click a row of the list → More → Row › Numbered list (on a phone, long-press it); on a row with rows under it, that numbers those rows. A top-level row numbers the document's top-level rows. The rows show 1, 2, 3 (headings included); move one and the numbers follow. Numbers typed into the words before ("1. Plan") come off when you switch it on</li>
+<li>Numbered list: type <kbd>1.</kbd> and a space in an empty row, type <kbd>/numbered</kbd>, or press <kbd>Ctrl/Cmd+Shift+7</kbd>; with several rows selected, they all change. Or right-click a row → More → Row › Numbered list (on a phone, long-press it). The row shows a number where its dot was; numbered rows side by side count 1, 2, 3 (headings included), and a bulleted row between them starts the count again. Enter in a numbered row gives the next one; Enter in an empty one, the same keys again or <kbd>/bulleted</kbd> give the dot back. Move a row and the numbers follow. Numbers typed into the words before ("1. Plan") come off when you number the row</li>
 </ul>
 </div>
           <div class="help-section" data-cat="writing">
@@ -5889,8 +5889,15 @@ const CTX_QUICK_ROW=['ai-rewrite','note','remark','diagram','table','image','tag
 // dragging quick-row icons, right-click → Move/Remove, or More's pin buttons; saved in prefs as
 // ctxQuickRow. Declared up here because savePrefs/loadPrefs run during boot.
 let ctxQuickRowCustom=null;
-// topNumbered: the document numbers its top-level rows (owner 2026-12-17; listNumbers.ts).
-let topNumbered=false;
+// Numbered lists are per row (row.numberedItem; listNumbers.ts, owner 2026-12-17). A saved
+// document from before kept them on its parent rows (row.numbered) and on itself (topNumbered):
+// docRowsNumbered turns that into numbered rows wherever a document is read, before normalizeNode.
+function docRowsNumbered(d){
+  if(!d||typeof d!=='object')return d;
+  if(Array.isArray(d.nodes))migrateLegacyNumbering(d.nodes.filter(n=>n&&typeof n==='object'),d.topNumbered===true);
+  delete d.topNumbered;
+  return d;
+}
 let nodes=[]; let selectedId=null; let editingId=null; let nextId=1; let undoStack=[]; let redoStack=[]; let qaItems=[]; let diagrams=[]; let remarks=[]; let todosTextUndoStack=[]; let todosTextRedoStack=[]; let currentTheme='light'; let editorScale=1; let treeIndentWidth=3; let outlineNumbering=false; let selectAllMode=false; let inputCaret=null; let multiSelectedIds=[]; let selectionAnchorId=null; let flashNodeId=null; let flashTimer=null; let dirty=false; let suppressBeforeUnloadOnce=false; let titleAutoSyncEnabled=true; let lastAutoTitle=''; let currentDocId=null; let docStatus=''; let docLinkedUrl=''; let docLinkedUrlLabel=''; let lastSavedAt=null; let collapsedIds=new Set(); let focusedId=null; let searchOpen=false; let searchQuery=''; let searchMatches=[]; let searchIndex=-1; let dragState={draggedId:null,targetId:null,mode:null}; let contextMenuNodeId=null; let spellcheckEnabled=true; const compactRows=false; /* fixed: roomy Dynalist-style rows, no user toggle */ let inlineExpandNoteNodeIds=new Set(); let inlineExpandRemarksNodeIds=new Set(); let inlineExpandQaNodeIds=new Set(); let inlineExpandDiagramNodeIds=new Set();
 // Unlike the inlineExpand*NodeIds sets above (which track which items have been opened from
 // their closed-by-default state), a table/chart/Cards object has always rendered inline
@@ -14323,7 +14330,7 @@ function captionFromLegacyAlt(alt) {
 function emptyStyles(){return {bold:false,italic:false,underline:false,strike:false,highlight:false,color:false,heading:0}}
 function normalizeStyles(st){const hl=HIGHLIGHT_COLORS[st?.highlight]?st.highlight:false; const fc=FONT_COLORS.includes(st?.color)?st.color:false; const hd=Number.isInteger(st?.heading)&&st.heading>=1&&st.heading<=7?Math.min(st.heading,3):0; return {bold:!!st?.bold,italic:!!st?.italic,underline:!!st?.underline,strike:!!st?.strike,highlight:hl,color:fc,heading:hd}}
 function normalizeTags(t){return Array.isArray(t)?t.filter(s=>typeof s==='string'&&s.trim()).map(s=>s.trim()):[];}
-function normalizeNode(n){const _now=Date.now(); return normalizeNodeMarks({id:Number.isFinite(n.id)?n.id:nextId++,text:typeof n.text==='string'?n.text:'',depth:Number.isFinite(n.depth)?n.depth:0,parentId:n.parentId??null,styles:normalizeStyles(n.styles||{}),note:typeof n.note==='string'?sakuraSanitizeRichHtml(n.note):'',noteTitle:typeof n.noteTitle==='string'?n.noteTitle:'',tables:Array.isArray(n.tables)?n.tables.filter(t=>typeof t==='string').map(t=>tidyTableHtml(sakuraSanitizeRichHtml(t))):[],images:normalizeNodeImages(n.images,_now,newNodeImageId),tags:normalizeTags(n.tags),checked:!!n.checked,isCheckbox:!!n.isCheckbox,marker:normalizeThreadStatus(n.marker)||'',...normalizeRowStatusMeta(n),createdAt:Number.isFinite(n.createdAt)&&n.createdAt>0?n.createdAt:_now,modifiedAt:Number.isFinite(n.modifiedAt)&&n.modifiedAt>0?n.modifiedAt:_now,completedAt:(Number.isFinite(n.completedAt)&&n.completedAt>0)?n.completedAt:(n.checked&&n.isCheckbox?_now:null),...(n.noExport?{noExport:true}:{}),...(n.numbered?{numbered:true}:{})},n)}
+function normalizeNode(n){const _now=Date.now(); return normalizeNodeMarks({id:Number.isFinite(n.id)?n.id:nextId++,text:typeof n.text==='string'?n.text:'',depth:Number.isFinite(n.depth)?n.depth:0,parentId:n.parentId??null,styles:normalizeStyles(n.styles||{}),note:typeof n.note==='string'?sakuraSanitizeRichHtml(n.note):'',noteTitle:typeof n.noteTitle==='string'?n.noteTitle:'',tables:Array.isArray(n.tables)?n.tables.filter(t=>typeof t==='string').map(t=>tidyTableHtml(sakuraSanitizeRichHtml(t))):[],images:normalizeNodeImages(n.images,_now,newNodeImageId),tags:normalizeTags(n.tags),checked:!!n.checked,isCheckbox:!!n.isCheckbox,marker:normalizeThreadStatus(n.marker)||'',...normalizeRowStatusMeta(n),createdAt:Number.isFinite(n.createdAt)&&n.createdAt>0?n.createdAt:_now,modifiedAt:Number.isFinite(n.modifiedAt)&&n.modifiedAt>0?n.modifiedAt:_now,completedAt:(Number.isFinite(n.completedAt)&&n.completedAt>0)?n.completedAt:(n.checked&&n.isCheckbox?_now:null),...(n.noExport?{noExport:true}:{}),...(n.numberedItem?{numberedItem:true}:{})},n)}
 // images (8th arg) is always deep-copied with fresh image ids -- every caller passing one is
 // creating a NEW node from an existing one's content (duplicate, paste), so the copy's pictures
 // must be independent objects, not shared references into the source node.
@@ -14399,7 +14406,7 @@ function makeNode(text='',depth=0,parentId=null,styles,note='',isCheckbox=false,
 function setRowTextFromTyped(node,text){node.text=String(text??''); const c=convertLegacyRowMarkup(node.text,rowMarksOf(node)); if(c.changed){node.text=c.text; setRowMarksOn(node,c.marks)}}
 function makeNodeFromTyped(text,depth,parentId,styles,note,isCheckbox,tables){const c=convertLegacyRowMarkup(text); return makeNode(c.text,depth,parentId,styles,note,isCheckbox,tables,undefined,c.marks)}
 function makeBlankNode(depth=0,parentId=null){return makeNode('',depth,parentId)}
-function snapshot(withFolds){return JSON.stringify({rowFormat:ROW_FORMAT,nodes,topNumbered,nextId,selectedId,multiSelectedIds,selectionAnchorId,currentTheme,focusedId,remarks,qaItems,...(withFolds?{folds:foldState()}:{})})}
+function snapshot(withFolds){return JSON.stringify({rowFormat:ROW_FORMAT,nodes,nextId,selectedId,multiSelectedIds,selectionAnchorId,currentTheme,focusedId,remarks,qaItems,...(withFolds?{folds:foldState()}:{})})}
 // Folds aren't part of normal undo; Expand all / Collapse all push a snapshot that carries them so
 // Ctrl/Cmd+Z puts every fold back (owner, 2026-10-20). Undo/redo of such a step keeps carrying them.
 function foldState(){return {collapsed:[...collapsedIds],notes:[...inlineExpandNoteNodeIds],qa:[...inlineExpandQaNodeIds],closedQa:[...showClosedQaNodeIds],remarks:[...inlineExpandRemarksNodeIds],allRemarks:[...showAllRemarksNodeIds],diagrams:[...inlineExpandDiagramNodeIds],tables:[...collapsedTableNodeIds],images:[...collapsedImageNodeIds]}}
@@ -14414,7 +14421,7 @@ const snapshotHasFolds=s=>s.includes('"folds":{');
 // be issued that exact id again and silently inherit whatever orphaned entry was still anchored
 // to it -- reattaching old content to unrelated new content. Never reusing an id, even across
 // undo/redo, closes that without touching the intentional orphan/re-anchor behavior at all.
-function restoreFromSnapshot(s){const d=JSON.parse(s);nodes=(d.nodes||[]).map(normalizeNode);topNumbered=d.topNumbered===true; convertLegacyRows(nodes,d.rowFormat);nextId=Math.max(nextId,d.nextId||1);selectedId=d.selectedId??(nodes[0]?.id??null);multiSelectedIds=Array.isArray(d.multiSelectedIds)?d.multiSelectedIds.filter(id=>nodes.some(n=>n.id===id)):[];selectionAnchorId=d.selectionAnchorId??(selectedId??null);focusedId=(d.focusedId!=null&&nodes.some(n=>n.id===d.focusedId))?d.focusedId:null;editingId=null;selectAllMode=false;flashNodeId=null;if(Array.isArray(d.remarks))remarks=d.remarks;if(Array.isArray(d.qaItems))qaItems=d.qaItems;if(d.folds)applyFoldState(d.folds)}
+function restoreFromSnapshot(s){const d=docRowsNumbered(JSON.parse(s));nodes=(d.nodes||[]).map(normalizeNode); convertLegacyRows(nodes,d.rowFormat);nextId=Math.max(nextId,d.nextId||1);selectedId=d.selectedId??(nodes[0]?.id??null);multiSelectedIds=Array.isArray(d.multiSelectedIds)?d.multiSelectedIds.filter(id=>nodes.some(n=>n.id===id)):[];selectionAnchorId=d.selectionAnchorId??(selectedId??null);focusedId=(d.focusedId!=null&&nodes.some(n=>n.id===d.focusedId))?d.focusedId:null;editingId=null;selectAllMode=false;flashNodeId=null;if(Array.isArray(d.remarks))remarks=d.remarks;if(Array.isArray(d.qaItems))qaItems=d.qaItems;if(d.folds)applyFoldState(d.folds)}
 // Where the cursor was in the row being edited when a step was recorded (set while a row editor key
 // is handled), so Undo/Redo from the editor puts you back there instead of leaving edit mode.
 let _undoEditPos=null;
@@ -14672,11 +14679,11 @@ function trimDiagramsForRevision(arr){
 function docRevisionContentKey(o){
   if(!o)return null;
   let n=o.nodes||[]; try{ n=canonicalDocPictures(n); }catch(e){} // a picture or its reference: the same content
-  return JSON.stringify({n,d:trimDiagramsForRevision(o.diagrams).map(({createdAt,modifiedAt,...d})=>d),q:o.qa||[],r:o.remarks||[],t:o.title||'',a:o.author||'',s:typeof o.docStatus==='string'?o.docStatus:'',l:o.docLinkedUrl||'',...(o.topNumbered===true?{tn:1}:{})});
+  return JSON.stringify({n,d:trimDiagramsForRevision(o.diagrams).map(({createdAt,modifiedAt,...d})=>d),q:o.qa||[],r:o.remarks||[],t:o.title||'',a:o.author||'',s:typeof o.docStatus==='string'?o.docStatus:'',l:o.docLinkedUrl||''});
 }
 // The open document, in the shape a revision is recorded from.
 function currentDocRevisionContent(){
-  return {rowFormat:ROW_FORMAT,nodes,diagrams,qa:qaItems,remarks,title:el('header-title')?.value||'',author:el('doc-author')?.value||'',docStatus,docLinkedUrl,docLinkedUrlLabel,...(topNumbered?{topNumbered:true}:{})};
+  return {rowFormat:ROW_FORMAT,nodes,diagrams,qa:qaItems,remarks,title:el('header-title')?.value||'',author:el('doc-author')?.value||'',docStatus,docLinkedUrl,docLinkedUrlLabel};
 }
 // A document as stored, with each diagram's xml filled in from the overflow store (the stored
 // copy only carries diagram metadata — see saveToStorage), ready to record as a revision.
@@ -15530,7 +15537,7 @@ function saveToStorage(){
       if(_hydrated&&!d.blobSynced) return {...meta,xml:xml||'',previewSvg:previewSvg||'',pageSvgs:Array.isArray(pageSvgs)?pageSvgs:[]};
       return meta;
     });
-    const payload={rowFormat:ROW_FORMAT,nodes:picturesForDevice(nodes),nextId,selectedId,multiSelectedIds,selectionAnchorId,collapsed:[...collapsedIds],collapsedTables:[...collapsedTableNodeIds],collapsedImages:[...collapsedImageNodeIds],focusedId,title:el('header-title')?.value||'',author:el('doc-author')?.value||'',docStatus,docLinkedUrl,docLinkedUrlLabel,...(topNumbered?{topNumbered:true}:{}),qa:qaItems,diagrams:diagramMeta,remarks,remarkTombstones:docRemarkTombstones(currentDocId)};
+    const payload={rowFormat:ROW_FORMAT,nodes:picturesForDevice(nodes),nextId,selectedId,multiSelectedIds,selectionAnchorId,collapsed:[...collapsedIds],collapsedTables:[...collapsedTableNodeIds],collapsedImages:[...collapsedImageNodeIds],focusedId,title:el('header-title')?.value||'',author:el('doc-author')?.value||'',docStatus,docLinkedUrl,docLinkedUrlLabel,qa:qaItems,diagrams:diagramMeta,remarks,remarkTombstones:docRemarkTombstones(currentDocId)};
     // This is the write that actually persists the in-memory document. If it throws (most
     // commonly QuotaExceededError once localStorage is full), everything downstream of it —
     // including the IndexedDB mirror and File System Access backup, which both re-read from
@@ -15595,7 +15602,7 @@ function loadDocFromStorage(id){
   try{
     const raw=localStorage.getItem(docKey(id)); if(!raw)return false;
     const d=JSON.parse(raw); if(!Array.isArray(d.nodes)){ return false; }
-    nodes=d.nodes.map(normalizeNode); if(convertLegacyRows(nodes,d.rowFormat))keepLegacyRowsVersion(id,d); nextId=d.nextId||1; selectedId=d.selectedId??(nodes[0]?.id??null);
+    docRowsNumbered(d); nodes=d.nodes.map(normalizeNode); if(convertLegacyRows(nodes,d.rowFormat))keepLegacyRowsVersion(id,d); nextId=d.nextId||1; selectedId=d.selectedId??(nodes[0]?.id??null);
     multiSelectedIds=Array.isArray(d.multiSelectedIds)?d.multiSelectedIds.filter(idv=>nodes.some(n=>n.id===idv)):[];
     selectionAnchorId=d.selectionAnchorId??(selectedId??null);
     collapsedIds=new Set(Array.isArray(d.collapsed)?d.collapsed:[]);
@@ -15608,7 +15615,6 @@ function loadDocFromStorage(id){
     setDocAuthorField(d.author||'');
     setDocStatus(typeof d.docStatus==='string'?d.docStatus:'',false);
     setDocLinkedUrl(typeof d.docLinkedUrl==='string'?d.docLinkedUrl:'',typeof d.docLinkedUrlLabel==='string'?d.docLinkedUrlLabel:'',false);
-    topNumbered=d.topNumbered===true;
     qaItems=Array.isArray(d.qa)?d.qa:[];
     diagrams=Array.isArray(d.diagrams)?d.diagrams:[];
     diagrams.forEach(dg=>{ if(dg&&dg.xml)dg._hydrated=true; });
@@ -15819,7 +15825,7 @@ function captureActiveTabSnapshot(){
   if(activeTabDocId==null)return;
   const tab=findOpenTab(activeTabDocId); if(!tab)return;
   tab.nodes=nodes; tab.nextId=nextId; tab.selectedId=selectedId; tab.multiSelectedIds=multiSelectedIds; tab.selectionAnchorId=selectionAnchorId; tab.collapsedIds=collapsedIds; tab.collapsedTableNodeIds=collapsedTableNodeIds; tab.collapsedImageNodeIds=collapsedImageNodeIds; tab.focusedId=focusedId; tab.undoStack=undoStack; tab.redoStack=redoStack; tab.dirty=dirty;
-  tab.title=el('header-title')?.value||''; tab.author=el('doc-author')?.value||''; tab.docStatus=docStatus; tab.docLinkedUrl=docLinkedUrl; tab.docLinkedUrlLabel=docLinkedUrlLabel; tab.topNumbered=topNumbered; tab.qa=qaItems.slice(); tab.diagrams=diagrams.slice(); tab.remarks=Array.isArray(remarks)?remarks.slice():[];
+  tab.title=el('header-title')?.value||''; tab.author=el('doc-author')?.value||''; tab.docStatus=docStatus; tab.docLinkedUrl=docLinkedUrl; tab.docLinkedUrlLabel=docLinkedUrlLabel; tab.qa=qaItems.slice(); tab.diagrams=diagrams.slice(); tab.remarks=Array.isArray(remarks)?remarks.slice():[];
   tab.searchQuery=searchQuery; tab.searchMatches=searchMatches; tab.searchIndex=searchIndex;
   const pane=el('editor-pane'); tab.scrollTop=pane?pane.scrollTop:0;
 }
@@ -15832,7 +15838,6 @@ function applyTabSnapshot(tab){
   setDocTitleField(tab.title||''); setDocAuthorField(tab.author||'');
   setDocStatus(typeof tab.docStatus==='string'?tab.docStatus:'',false);
   setDocLinkedUrl(typeof tab.docLinkedUrl==='string'?tab.docLinkedUrl:'',typeof tab.docLinkedUrlLabel==='string'?tab.docLinkedUrlLabel:'',false);
-  topNumbered=tab.topNumbered===true;
   qaItems=Array.isArray(tab.qa)?tab.qa:[];
   diagrams=Array.isArray(tab.diagrams)?tab.diagrams:[];
   remarks=Array.isArray(tab.remarks)?tab.remarks:[];
@@ -15852,9 +15857,9 @@ function loadTabFromStorageObj(id){
   try{
     const raw=localStorage.getItem(docKey(id)); if(!raw)return null;
     const d=JSON.parse(raw); if(!Array.isArray(d.nodes))return null;
-    const nds=d.nodes.map(normalizeNode); if(convertLegacyRows(nds,d.rowFormat))keepLegacyRowsVersion(id,d,nds);
+    docRowsNumbered(d); const nds=d.nodes.map(normalizeNode); if(convertLegacyRows(nds,d.rowFormat))keepLegacyRowsVersion(id,d,nds);
     setDocRemarkTombstones(id,d.remarkTombstones);
-    return {docId:id, title:d.title||'', author:d.author||'', docStatus:typeof d.docStatus==='string'?d.docStatus:'', docLinkedUrl:typeof d.docLinkedUrl==='string'?d.docLinkedUrl:'', docLinkedUrlLabel:typeof d.docLinkedUrlLabel==='string'?d.docLinkedUrlLabel:'', topNumbered:d.topNumbered===true, qa:Array.isArray(d.qa)?d.qa:[], diagrams:Array.isArray(d.diagrams)?d.diagrams:[], remarks:Array.isArray(d.remarks)?d.remarks:[], nodes:nds, nextId:d.nextId||1, selectedId:d.selectedId??(nds[0]?.id??null), multiSelectedIds:Array.isArray(d.multiSelectedIds)?d.multiSelectedIds.filter(idv=>nds.some(n=>n.id===idv)):[], selectionAnchorId:d.selectionAnchorId??null, collapsedIds:new Set(Array.isArray(d.collapsed)?d.collapsed:[]),collapsedTableNodeIds:new Set(Array.isArray(d.collapsedTables)?d.collapsedTables:[]),collapsedImageNodeIds:new Set(Array.isArray(d.collapsedImages)?d.collapsedImages:[]), focusedId:(Number.isFinite(d.focusedId)&&nds.some(n=>n.id===d.focusedId))?d.focusedId:null, undoStack:[], redoStack:[], dirty:false, scrollTop:0, searchQuery:'', searchMatches:[], searchIndex:-1};
+    return {docId:id, title:d.title||'', author:d.author||'', docStatus:typeof d.docStatus==='string'?d.docStatus:'', docLinkedUrl:typeof d.docLinkedUrl==='string'?d.docLinkedUrl:'', docLinkedUrlLabel:typeof d.docLinkedUrlLabel==='string'?d.docLinkedUrlLabel:'', qa:Array.isArray(d.qa)?d.qa:[], diagrams:Array.isArray(d.diagrams)?d.diagrams:[], remarks:Array.isArray(d.remarks)?d.remarks:[], nodes:nds, nextId:d.nextId||1, selectedId:d.selectedId??(nds[0]?.id??null), multiSelectedIds:Array.isArray(d.multiSelectedIds)?d.multiSelectedIds.filter(idv=>nds.some(n=>n.id===idv)):[], selectionAnchorId:d.selectionAnchorId??null, collapsedIds:new Set(Array.isArray(d.collapsed)?d.collapsed:[]),collapsedTableNodeIds:new Set(Array.isArray(d.collapsedTables)?d.collapsedTables:[]),collapsedImageNodeIds:new Set(Array.isArray(d.collapsedImages)?d.collapsedImages:[]), focusedId:(Number.isFinite(d.focusedId)&&nds.some(n=>n.id===d.focusedId))?d.focusedId:null, undoStack:[], redoStack:[], dirty:false, scrollTop:0, searchQuery:'', searchMatches:[], searchIndex:-1};
   }catch(e){ console.warn('[sakura] loadTabFromStorageObj(',id,') failed — falling back to null:',e); return null }
 }
 
@@ -16086,7 +16091,7 @@ function ensureDocumentForEditing(){
   const payload={rowFormat:ROW_FORMAT,nodes:[],nextId:1,selectedId:null,multiSelectedIds:[],selectionAnchorId:null,collapsed:[],title:'',author:resolvedAuthor};
   try{localStorage.setItem(docKey(id),JSON.stringify(payload))}catch(e){}
   touchDocIndex(id,'Untitled');
-  const tab={docId:id,title:'',author:resolvedAuthor,docStatus:'',docLinkedUrl:'',docLinkedUrlLabel:'',topNumbered:false,nodes:[],nextId:1,selectedId:null,multiSelectedIds:[],selectionAnchorId:null,collapsedIds:new Set(),undoStack:[],redoStack:[],dirty:false,scrollTop:0,searchQuery:'',searchMatches:[],searchIndex:-1};
+  const tab={docId:id,title:'',author:resolvedAuthor,docStatus:'',docLinkedUrl:'',docLinkedUrlLabel:'',nodes:[],nextId:1,selectedId:null,multiSelectedIds:[],selectionAnchorId:null,collapsedIds:new Set(),undoStack:[],redoStack:[],dirty:false,scrollTop:0,searchQuery:'',searchMatches:[],searchIndex:-1};
   openTabs.push(tab);
   currentDocId=id; activeTabDocId=id; saveCurrentDocId(id);
   // Sync the actual input the rest of the app reads from (template stamping, save, status
@@ -16107,7 +16112,6 @@ function clearToNoDocumentState(){
   setDocTitleField(''); setDocAuthorField(defaultAuthorName||'');
   setDocStatus('',false);
   setDocLinkedUrl('','',false);
-  topNumbered=false;
   currentDocId=null; activeTabDocId=null; try{localStorage.removeItem(CURRENT_DOC_KEY)}catch(e){}
   render(); updateDirtyIndicator(); updateAuthorDisplay();
   if(typeof updateDocShareChipVisibility==='function')updateDocShareChipVisibility();
@@ -16281,8 +16285,25 @@ function versionRowContentKey(r) {
     return JSON.stringify([
         r.text ?? '', r.note ?? '', r.tables ?? [], imagesByKey(r.images), !!r.isCheckbox, !!r.checked,
         Array.isArray(r.marks) && r.marks.length ? r.marks : [], setStyles(r.styles),
-        Array.isArray(r.tags) ? r.tags : [], r.marker || ''
+        Array.isArray(r.tags) ? r.tags : [], r.marker || '', !!r.numberedItem
     ]);
+}
+/**
+ * A copy with its numbering in the per-row form (listNumbers.ts): a version saved before
+ * 2026-12-17 kept it on the parent rows and the document, and would otherwise differ from today's
+ * copy on every numbered row. The copy itself is left as it is.
+ */
+function withRowNumbering(copy) {
+    if (!copy || !Array.isArray(copy.nodes))
+        return copy;
+    const legacy = copy.topNumbered === true || copy.nodes.some((r) => r && r.numbered !== undefined);
+    if (!legacy)
+        return copy;
+    const nodes = copy.nodes.map((r) => ({ ...r, depth: Number(r?.depth) || 0 }));
+    migrateLegacyNumbering(nodes, copy.topNumbered === true);
+    const out = { ...copy, nodes };
+    delete out.topNumbered;
+    return out;
 }
 /** Indexes (into `seq`) of a longest increasing run, not necessarily contiguous. */
 function longestIncreasing(seq) {
@@ -16340,6 +16361,8 @@ function versionEntryIds(copy) {
 }
 /** What changed going from `older` to `newer`. */
 function summarizeVersionChange(older, newer) {
+    older = withRowNumbering(older);
+    newer = withRowNumbering(newer);
     const a = versionRowsById(older), b = versionRowsById(newer);
     let rowsAdded = 0, rowsRemoved = 0, rowsEdited = 0, rowsMoved = 0;
     // Rows in both, in the newer order, by their place in the older copy: those outside the longest
@@ -16386,8 +16409,7 @@ function summarizeVersionChange(older, newer) {
         diagramsAdded, diagramsRemoved, diagramsEdited,
         titleChanged: String(older?.title ?? '') !== String(newer?.title ?? ''),
         statusChanged: String(older?.docStatus ?? '') !== String(newer?.docStatus ?? ''),
-        linkChanged: String(older?.docLinkedUrl ?? '') !== String(newer?.docLinkedUrl ?? ''),
-        numberingChanged: (older?.topNumbered === true) !== (newer?.topNumbered === true)
+        linkChanged: String(older?.docLinkedUrl ?? '') !== String(newer?.docLinkedUrl ?? '')
     };
 }
 const versionPlural = (n, one, many) => n + ' ' + (n === 1 ? one : many);
@@ -16418,8 +16440,6 @@ function formatVersionSummary(c) {
         parts.push('status changed');
     if (c.linkChanged)
         parts.push('link changed');
-    if (c.numberingChanged)
-        parts.push('numbering changed');
     return parts.length ? parts.join(' · ') : 'No changes to the content';
 }
 /**
@@ -16512,6 +16532,8 @@ const versionSameJson = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b
  * review window does). `plain` gives a row's words. Pure.
  */
 function restorePlan(now, ver, plain) {
+    now = withRowNumbering(now);
+    ver = withRowNumbering(ver);
     const a = versionRowsById(now), b = versionRowsById(ver);
     const nowList = Array.isArray(now?.nodes) ? now.nodes.filter((r) => r && r.id != null) : [];
     const verList = Array.isArray(ver?.nodes) ? ver.nodes.filter((r) => r && r.id != null) : [];
@@ -16551,6 +16573,8 @@ function restorePlan(now, ver, plain) {
                     details.push(v.checked ? 'Ticked' : 'Unticked');
                 if (headingOf(n) !== headingOf(v))
                     details.push(headingOf(v) ? 'Becomes a heading' : 'No longer a heading');
+                if (!!n.numberedItem !== !!v.numberedItem)
+                    details.push(v.numberedItem ? 'Becomes numbered' : 'No longer numbered');
                 const noteChanged = String(n.note ?? '') !== String(v.note ?? '');
                 if (noteChanged)
                     details.push(String(v.note ?? '').replace(/<[^>]*>|&nbsp;|\s/g, '') ? (String(n.note ?? '').replace(/<[^>]*>|&nbsp;|\s/g, '') ? 'Note changes' : 'Note comes back') : 'Note goes');
@@ -16590,9 +16614,6 @@ function restorePlan(now, ver, plain) {
     pair('title', now?.title, ver?.title);
     pair('status', now?.docStatus, ver?.docStatus);
     pair('link', now?.docLinkedUrl, ver?.docLinkedUrl);
-    // Top-level rows numbered or bulleted (owner 2026-12-17).
-    const listing = (d) => (d?.topNumbered === true ? 'Numbered' : 'Bulleted');
-    pair('numbering', listing(now), listing(ver));
     return { rows, diagrams, doc };
 }
 
@@ -16778,7 +16799,6 @@ async function showVersionPreview(docId,rev,older,view){
     if(c.titleChanged)bits.push('the title differs');
     if(c.statusChanged)bits.push('the status differs');
     if(c.linkChanged)bits.push('the link differs');
-    if(c.numberingChanged)bits.push('the top-level numbering differs');
     vsNow.textContent=bits.length?'If you restore it: '+bits.join(', ')+'.':'Same content as the document now.';
   }
   const nameLine=document.createElement('div'); nameLine.className='history-preview-name';
@@ -16830,7 +16850,7 @@ async function showVersionPreview(docId,rev,older,view){
       const more=(text,cls)=>{ const d=document.createElement('div'); d.className=cls||'rows-suggestion-details'; d.textContent=text; what.appendChild(d); return d; };
       return {li,what,line,add,more};
     };
-    const docWord={title:'Title',status:'Status',link:'Link',numbering:'Top-level list'};
+    const docWord={title:'Title',status:'Status',link:'Link'};
     const docValue=(what,v)=>what==='status'?docStatusLabel(v):(String(v||'').trim()||'(none)');
     plan.doc.forEach(d=>{ const it=item('edit',docWord[d.what]); it.add('del',docValue(d.what,d.now)); it.add('span','→','rows-suggestion-arrow'); it.add('ins',docValue(d.what,d.ver)); });
     const diagramsNow=current.diagrams||[], diagramsVer=rev.diagrams||[];
@@ -16973,7 +16993,7 @@ function describeOrphanedLinksAfterRestore(nodeList,diagramList,remarkList){
 async function restoreDocRevision(docId,ts){
   const revisions=await loadDocRevisions(docId);
   const rev=revisions.find(r=>r.ts===ts); if(!rev)return;
-  const freshNodes=rev.nodes.map(normalizeNode); convertLegacyRows(freshNodes,rev.rowFormat);
+  const freshNodes=docRowsNumbered({nodes:rev.nodes.map(n=>({...n})),topNumbered:rev.topNumbered}).nodes.map(normalizeNode); convertLegacyRows(freshNodes,rev.rowFormat);
   let restoreOrphanMsg='';
   if(docId===currentDocId){
     commitEdit();
@@ -17003,7 +17023,6 @@ async function restoreDocRevision(docId,ts){
     setDocTitleField(rev.title||'');
     if('author' in rev&&el('doc-author')){ setDocAuthorField(rev.author||''); if(typeof updateAuthorDisplay==='function')updateAuthorDisplay(); }
     if('docLinkedUrl' in rev)setDocLinkedUrl(rev.docLinkedUrl||'',rev.docLinkedUrlLabel||'',false);
-    topNumbered=rev.topNumbered===true;
     // Older revisions predate docStatus entirely and simply lack the key — leaving the current
     // status untouched in that case, rather than blanking it, since "unknown" isn't the same as
     // "explicitly had no status at that point in time".
@@ -17056,7 +17075,7 @@ async function restoreDocRevision(docId,ts){
     const allTombstones={...prevTombstones,...docRemarkTombstones(docId)};
     const restoredRemarks=Array.isArray(rev.remarks)?reviveDeletedEntries(rev.remarks,allTombstones,newRemarkId).remarks:prevRemarksCurrent;
     const restoredLink='docLinkedUrl' in rev?[rev.docLinkedUrl||'',rev.docLinkedUrlLabel||'']:prevLinkCurrent;
-    const payload={rowFormat:ROW_FORMAT,nodes:freshNodes,nextId:safeNextId(freshNodes),selectedId:freshNodes[0]?.id??null,multiSelectedIds:[],selectionAnchorId:freshNodes[0]?.id??null,collapsed:[],title:rev.title||'',author:rev.author||'',docStatus:restoredDocStatus,docLinkedUrl:restoredLink[0],docLinkedUrlLabel:restoredLink[1],...(rev.topNumbered===true?{topNumbered:true}:{}),qa:restoredQa,diagrams:restoredDiagramsMeta,remarks:restoredRemarks,remarkTombstones:allTombstones};
+    const payload={rowFormat:ROW_FORMAT,nodes:freshNodes,nextId:safeNextId(freshNodes),selectedId:freshNodes[0]?.id??null,multiSelectedIds:[],selectionAnchorId:freshNodes[0]?.id??null,collapsed:[],title:rev.title||'',author:rev.author||'',docStatus:restoredDocStatus,docLinkedUrl:restoredLink[0],docLinkedUrlLabel:restoredLink[1],qa:restoredQa,diagrams:restoredDiagramsMeta,remarks:restoredRemarks,remarkTombstones:allTombstones};
     restoreOrphanMsg=describeOrphanedLinksAfterRestore(freshNodes,restoredDiagrams,restoredRemarks);
     try{ localStorage.setItem(docKey(docId),JSON.stringify(payload)); }catch(e){ showToast('Storage full — restore did not save. Free up space or export a backup.'); renderVersionHistoryList(); return; }
     touchDocIndex(docId,rev.title||'Untitled');
@@ -19515,9 +19534,9 @@ function cleanReceivedCopy(d, c) {
     d.nodes = nodes;
     d.nextId = maxId + 1;
     d.title = typeof d.title === 'string' ? d.title : '';
-    // The document's switch for numbering its top-level rows: on or absent (owner 2026-12-17).
-    if (d.topNumbered !== true)
-        delete d.topNumbered;
+    // Numbering from before 2026-12-17 (on the parent rows and the document) becomes numbered rows.
+    migrateLegacyNumbering(nodes, d.topNumbered === true);
+    delete d.topNumbered;
     const firstRow = nodes[0]?.id ?? null;
     d.diagrams = (Array.isArray(d.diagrams) ? d.diagrams : [])
         .filter((g) => isRec(g) && typeof g.xml === 'string' && !!g.xml.trim())
@@ -21223,7 +21242,7 @@ function cloudDocStateOf(snap){ const d=snap.exists()?snap.data():null; return {
  * history only then. Thread entries are merged separately (threadMerge.ts). Pure.
  */
 /** Fields merged as whole values. */
-const DOC_MERGE_FIELDS = ['title', 'author', 'docStatus', 'docLinkedUrl', 'docLinkedUrlLabel', 'topNumbered', 'qa'];
+const DOC_MERGE_FIELDS = ['title', 'author', 'docStatus', 'docLinkedUrl', 'docLinkedUrlLabel', 'qa'];
 function dmStable(v) {
     return JSON.stringify(v, (_k, x) => x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.keys(x).sort().map((k) => [k, x[k]])) : x) ?? 'undefined';
 }
@@ -21476,6 +21495,7 @@ async function applyIncomingToOpenDocNow(mod,db,ownerUid,id,cloud){
     const was=new Map((before.nodes||[]).map(n=>[String(n.id),versionRowContentKey(n)]));
     const changedIds=(docData.nodes||[]).filter(n=>was.get(String(n.id))!==versionRowContentKey(n)).map(n=>String(n.id));
     const stored=(()=>{ try{ return JSON.parse(localStorage.getItem(docKey(id))||'{}'); }catch(e){ return {}; } })();
+    docRowsNumbered(docData); delete stored.topNumbered;
     localStorage.setItem(docKey(id),JSON.stringify({...stored,...docData}));
     touchDocIndex(id,docData.title||'Untitled',updatedAt);
     setDocBase(id,readDocRev(rev),theirs);
@@ -21492,7 +21512,6 @@ async function applyIncomingToOpenDocNow(mod,db,ownerUid,id,cloud){
     setDocTitleField(docData.title||''); setDocAuthorField(docData.author||'');
     setDocStatus(typeof docData.docStatus==='string'?docData.docStatus:'',false);
     setDocLinkedUrl(typeof docData.docLinkedUrl==='string'?docData.docLinkedUrl:'',typeof docData.docLinkedUrlLabel==='string'?docData.docLinkedUrlLabel:'',false);
-    topNumbered=docData.topNumbered===true;
     // Undo steps from before would undo the other device's changes too, so they go (as Reload latest does).
     undoStack=[]; redoStack=[];
     hydrateDiagramBlobsForDoc(id);
@@ -25722,92 +25741,153 @@ function looksLikeMarkdown(text) {
 /* GENERATED:rowMarks:END */
 /* GENERATED:listNumbers:START — DO NOT EDIT BY HAND. Source of truth: src/utils/listNumbers.ts (tests: tests/unit/listNumbers.test.ts). Regenerate with `npm run generate` after changing the source; CI fails if this block drifts from what the generator produces (see .github/workflows/ci.yml and scripts/generate-index-blocks.mjs). */
 /**
- * Numbered lists (owner 2026-11-26): a row with `numbered: true` shows its direct children as
- * 1, 2, 3 in place of their dots. One level only, digits only: a grandchild list is numbered
- * only if its own parent is switched on, and starts again at 1. Nothing is written into the
- * rows' text, so moving a row renumbers the list.
+ * Numbered lists, one row at a time (owner 2026-12-17: "convert to the per-row model, do it
+ * properly"; as in Google Docs, Word and Notion). A row with `numberedItem: true` is a numbered
+ * item: it shows a number where its dot was. Consecutive numbered rows under the same parent
+ * count 1, 2, 3; any other row there (a bulleted one, a heading that isn't numbered) ends the run,
+ * and the next numbered row starts again at 1. A row's own rows underneath don't break its run,
+ * and a checkbox row neither takes a number nor breaks the run (1, ☐, 2; owner 2026-12-15).
+ * Digits at every depth. Nothing is written into the rows' text, so moving a row renumbers it.
+ *
+ * Before this (2026-11-26 to 2026-12-17) the switch sat on the parent (`numbered: true` numbered a
+ * row's children) and on the document for its top level (`topNumbered`). migrateLegacyNumbering
+ * turns that into the per-row form; every place a document is read calls it.
  *
  * Shared by the editor, the PDF, Markdown export (the app's and the AI connector's), Markdown
  * import, OPML and copy as text; spliced into index.html by scripts/generate-index-blocks.mjs.
  */
 /**
- * Each row's number in its parent's numbered list, or 0 when its parent isn't numbered (or it is a
- * checkbox row). Parents are found from depth in list order, so a list that leaves rows out (rows
- * left out of an export, a zoomed-in branch) numbers what it actually shows.
- *
- * The top-level rows' list belongs to the document (owner 2026-12-17: numbering at depth zero):
- * `topNumbered` is the document's own switch (its `topNumbered` field), and numbers the depth-0
- * rows by the same rules. Pass it only when depth 0 in `list` is the document's top level.
+ * Each row's number, or 0 for a row that isn't numbered (a checkbox row is never numbered). Parents
+ * are found from depth in list order, so a list that leaves rows out (rows left out of an export,
+ * a zoomed-in branch, a copied part) numbers what it actually shows.
  */
-function computeListNumbers(list, topNumbered = false) {
-    const open = [];
-    const root = { numbered: !!topNumbered, count: 0 };
-    return list.map((row) => {
-        const depth = Math.max(0, Math.floor(row.depth || 0));
-        open.length = Math.min(open.length, depth);
-        const parent = depth > 0 ? open[depth - 1] : root;
-        const n = parent && parent.numbered && !row.isCheckbox ? ++parent.count : 0;
-        open[depth] = { numbered: !!row.numbered, count: 0 };
-        return n;
-    });
-}
-const TYPED_NUMBER_RE = /^(\d{1,3})[.)][ \t]+/;
-/** Takes typed numbers off `rows` (1., 2., 3.… in order, two or more) and returns true, else leaves them. */
-function stripTypedNumbers(list, rows) {
-    if (rows.length < 2)
-        return false;
-    const cuts = rows.map((i, k) => {
-        const m = TYPED_NUMBER_RE.exec(list[i].text || '');
-        return m && Number(m[1]) === k + 1 ? m[0].length : -1;
-    });
-    if (cuts.some((c) => c < 0))
-        return false;
-    rows.forEach((i, k) => {
-        const row = list[i];
-        const cut = cuts[k];
-        row.text = row.text.slice(cut);
-        if (Array.isArray(row.marks)) {
-            row.marks = row.marks
-                .map((m) => ({ ...m, s: Math.max(0, m.s - cut), e: m.e - cut }))
-                .filter((m) => m.e > m.s);
-        }
-    });
-    return true;
+function computeListNumbers(list) {
+    return computeListLayout(list).numbers;
 }
 /**
- * Repairs lists whose numbers were typed into the words ("1. Warehouse document is created",
- * "2. …"), as an AI draft or a pasted list often has them: when every child of a row (two or
- * more) starts with 1., 2., 3.… in order, the numbers come off the text (formatting marks shift
- * with it) and the parent becomes a numbered list. Anything less regular is left exactly as
- * typed. Changes `list` in place; returns how many lists it repaired.
- *
- * With `top`, the top-level rows are a list too (the document's, owner 2026-12-17): when every
- * top-level row is typed 1., 2., 3.… in order, the numbers come off and `top.numbered` is set.
+ * The numbers, and for each checkbox row whether it sits inside a run of numbered rows (the editor
+ * then gives its box the number's wider slot, so the words line up).
  */
-function repairTypedNumbers(list, top) {
-    let repaired = 0;
-    for (let p = 0; p < list.length; p++) {
-        const depth = Math.max(0, Math.floor(list[p].depth || 0));
-        const kids = [];
+function computeListLayout(list) {
+    const runs = []; // per depth: the count so far in the current run of siblings
+    const numbers = [];
+    const inRun = [];
+    list.forEach((row) => {
+        const depth = Math.max(0, Math.floor(row.depth || 0));
+        // A shallower row closes the deeper levels: the next row there has a new parent.
+        runs.length = Math.min(runs.length, depth + 1);
+        const count = runs[depth] || 0;
+        if (row.isCheckbox) {
+            numbers.push(0);
+            inRun.push(count > 0);
+            runs[depth] = count;
+        }
+        else if (row.numberedItem) {
+            runs[depth] = count + 1;
+            numbers.push(count + 1);
+            inRun.push(true);
+        }
+        else {
+            runs[depth] = 0;
+            numbers.push(0);
+            inRun.push(false);
+        }
+    });
+    return { numbers, inRun };
+}
+/**
+ * Turns the earlier switches into numbered rows, in place: a row's `numbered` (its children were
+ * numbered) marks each of its direct children (checkbox rows aside) and goes; `topNumbered` (the
+ * document numbered its top-level rows) marks each top-level row. Returns how many rows changed;
+ * a document without the old switches is left exactly as it is.
+ */
+function migrateLegacyNumbering(list, topNumbered = false) {
+    let changed = 0;
+    const mark = (r) => { if (!r.isCheckbox && !r.numberedItem) {
+        r.numberedItem = true;
+        changed++;
+    } };
+    if (topNumbered)
+        list.forEach((r) => { if (Math.floor(r.depth || 0) <= 0)
+            mark(r); });
+    list.forEach((r, p) => {
+        if (r.numbered === undefined)
+            return;
+        const on = r.numbered === true;
+        delete r.numbered;
+        changed++;
+        if (!on)
+            return;
+        const depth = Math.max(0, Math.floor(r.depth || 0));
         for (let i = p + 1; i < list.length; i++) {
             const d = Math.max(0, Math.floor(list[i].depth || 0));
             if (d <= depth)
                 break;
             if (d === depth + 1)
-                kids.push(i);
+                mark(list[i]);
         }
-        if (!stripTypedNumbers(list, kids))
-            continue;
-        list[p].numbered = true;
-        repaired++;
+    });
+    return changed;
+}
+const TYPED_NUMBER_RE = /^(\d{1,3})[.)][ \t]+/;
+/** The typed number at the start of a row's words and its length ("2. " → [2, 3]), or null. */
+function typedNumberOf(text) {
+    const m = TYPED_NUMBER_RE.exec(text || '');
+    return m && m[0].length < text.length ? [Number(m[1]), m[0].length] : null;
+}
+function cutTypedNumber(row, cut) {
+    row.text = row.text.slice(cut);
+    if (Array.isArray(row.marks)) {
+        row.marks = row.marks
+            .map((m) => ({ ...m, s: Math.max(0, m.s - cut), e: m.e - cut }))
+            .filter((m) => m.e > m.s);
     }
-    if (top && !top.numbered) {
-        const tops = list.map((r, i) => (Math.floor(r.depth || 0) <= 0 ? i : -1)).filter((i) => i >= 0);
-        if (stripTypedNumbers(list, tops)) {
-            top.numbered = true;
-            repaired++;
+}
+/**
+ * Repairs numbers typed into the words ("1. Warehouse document is created", "2. …"), as an AI
+ * draft or a pasted list often has them: a run of two or more rows side by side under the same
+ * parent, typed 1., 2., 3.… in order, loses the typed numbers (formatting marks shift with the
+ * words) and becomes numbered rows. Anything less regular is left exactly as typed. Changes `list`
+ * in place; returns how many runs it repaired.
+ */
+function repairTypedNumbers(list) {
+    // Each parent's children, in order (-1: the top level).
+    const kids = new Map();
+    const open = [];
+    list.forEach((r, i) => {
+        const d = Math.max(0, Math.floor(r.depth || 0));
+        open.length = Math.min(open.length, d);
+        const parent = d > 0 ? open[d - 1] ?? -1 : -1;
+        if (!kids.has(parent))
+            kids.set(parent, []);
+        kids.get(parent).push(i);
+        open[d] = i;
+    });
+    let repaired = 0;
+    kids.forEach((rows) => {
+        let k = 0;
+        while (k < rows.length) {
+            const first = typedNumberOf(list[rows[k]].text);
+            if (!first || first[0] !== 1 || list[rows[k]].isCheckbox) {
+                k++;
+                continue;
+            }
+            const run = [[rows[k], first[1]]];
+            let j = k + 1;
+            while (j < rows.length) {
+                const t = typedNumberOf(list[rows[j]].text);
+                if (!t || t[0] !== run.length + 1 || list[rows[j]].isCheckbox)
+                    break;
+                run.push([rows[j], t[1]]);
+                j++;
+            }
+            if (run.length >= 2) {
+                run.forEach(([i, cut]) => { cutTypedNumber(list[i], cut); list[i].numberedItem = true; });
+                repaired++;
+            }
+            k = j;
         }
-    }
+    });
     return repaired;
 }
 
@@ -26823,95 +26903,88 @@ function handleDrop(draggedId,targetId,mode='below'){if(!draggedId)return; if(mo
 // "Leave out of export" (owner, 2026-10-20): a row, and everything under it, is skipped by the PDF and
 // OPML exports. It stays as it is in the editor, apart from one quiet eye-with-a-slash dot.
 const NOEXPORT_DOT_SVG='<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.9 4.2A10 10 0 0 1 12 4c7 0 10 8 10 8a17 17 0 0 1-2.2 3.4"/><path d="M6.6 6.6C3.6 8.6 2 12 2 12s3 8 10 8a9.7 9.7 0 0 0 5.4-1.6"/><path d="M14.1 14.1a3 3 0 1 1-4.2-4.2"/><line x1="2" y1="2" x2="22" y2="22"/></svg>';
-// Numbered list: the row's direct children show 1, 2, 3 in place of their dots (listNumbers.ts).
-function setNodeNumbered(id,on){
-  const i=getIndex(nodes,id); if(i<0||!!nodes[i].numbered===!!on)return;
-  pushUndo(); const n=nodes[i]; if(on)n.numbered=true; else delete n.numbered; n.modifiedAt=Date.now();
-  markDirty(); scheduleAutoSave(); render();
-  showToast((on?'Numbered list':'Bulleted list')+' — Ctrl/Cmd+Z to undo');
+// Numbered list, one row at a time (owner 2026-12-17: "convert to the per-row model, do it
+// properly"; as in Google Docs, Word and Notion). A row with numberedItem shows its number where
+// its dot was; numbered rows side by side under one parent count 1, 2, 3 (listNumbers.ts).
+// The rows a list command acts on: the selected rows when the row is one of several selected (or
+// Select all is on), else the row itself. Checkbox rows keep their box and are left out.
+function listTargetIndexes(id){
+  const many=selectAllMode||(multiSelectedIds.length>1&&(id==null||multiSelectedIds.includes(id)));
+  const ids=many?getSelectedIds():(id!=null?[id]:[]);
+  return ids.map(x=>getIndex(nodes,x)).filter(i=>i>=0&&!isCheckboxNode(nodes[i]));
 }
-// The document's own list (owner 2026-12-17): its top-level rows, numbered by the document's
-// topNumbered switch. Where a list's owner is asked for, LIST_TOP stands for it; -1 is "no list".
-const LIST_TOP=-2;
-const hasListOwner=p=>p===LIST_TOP||p>=0;
-function listNumberedAt(p){ return p===LIST_TOP?topNumbered:p>=0&&!!nodes[p]?.numbered; }
-function setListNumberedAt(p,on){
-  if(p===LIST_TOP)setTopNumbered(on); else if(p>=0)setNodeNumbered(nodes[p].id,on); else return;
-  // Rows typed as "1. Plan", "2. Build" before the list was numbered (owner 2026-12-17: an older
-  // document still showed a dot and "1."): their typed number comes off, in the same Undo step.
-  if(on&&listNumberedAt(p)){ const k=takeTypedNumbersOff(p); if(k){ render(); showToast('Numbered list — took the typed numbers off '+k+' row'+(k===1?'':'s')+'; Ctrl/Cmd+Z to undo'); } }
+const rowsAreNumbered=idxs=>idxs.length>0&&idxs.every(i=>!!nodes[i].numberedItem);
+// The typed number at the start of a row's words, as listNumbers.ts reads it ("2. " → [2, 3]).
+const typedRowNumber=n=>typedNumberOf(String(n?.text||'').replace(/\u00a0/g,' '));
+// Takes the typed number off a numbered row whose typed number is the one it now shows, so it
+// doesn't show twice ("1. 1. Plan"). Any other typed number stays as typed.
+function takeTypedNumberOff(i,numbers){
+  const n=nodes[i], t=typedRowNumber(n); if(!t||t[0]!==numbers[i])return false;
+  const len=(n.text||'').length;
+  const marks=sliceRowMarks(rowMarksOf(n),len,t[1],len);
+  n.text=n.text.slice(t[1]); setRowMarksOn(n,marks); n.modifiedAt=Date.now();
+  return true;
 }
-// A list's rows: the top-level rows, or the rows directly under nodes[p].
-function listRowIndexes(p){
-  const out=[];
-  if(p===LIST_TOP){ nodes.forEach((n,i)=>{ if((n.depth||0)===0)out.push(i); }); return out; }
-  const d=(nodes[p].depth||0)+1, end=getSubtreeEnd(nodes,p);
-  for(let i=p+1;i<end;i++)if((nodes[i].depth||0)===d)out.push(i);
-  return out;
-}
-// Takes "N. " off the start of each row in the list whose N is the number the list now gives it, so
-// it doesn't show twice ("1. 1. Plan"). Rows whose typed number differs are left as typed.
-function takeTypedNumbersOff(p){
-  const numbers=computeListNumbers(nodes,topNumbered); let k=0; const now=Date.now();
-  listRowIndexes(p).forEach(i=>{
-    const n=nodes[i], m=/^(\d{1,3})\.[ \u00a0]+/.exec(n.text||'');
-    if(!m||Number(m[1])!==numbers[i]||m[0].length>=(n.text||'').length)return;
-    const len=n.text.length, cut=m[0].length;
-    const marks=sliceRowMarks(rowMarksOf(n),len,cut,len);
-    n.text=n.text.slice(cut); setRowMarksOn(n,marks); n.modifiedAt=now; k++;
+// After rows are numbered: rows typed before as "1. Plan", "2. Build" lose the typed number, and
+// rows right after them typed as the next numbers ("3. Test", "4. Ship") join the list (owner
+// 2026-12-17: an older document still showed a dot and "1."). Returns how many rows changed.
+function numberTypedRowsAfter(idxs){
+  let k=0; const done=new Set();
+  idxs.forEach(i=>{
+    if(!nodes[i].numberedItem)return;
+    if(takeTypedNumberOff(i,computeListNumbers(nodes)))k++;
+    const d=nodes[i].depth||0;
+    for(let j=getSubtreeEnd(nodes,i);j<nodes.length&&(nodes[j].depth||0)===d;j=getSubtreeEnd(nodes,j)){
+      if(done.has(j))continue;
+      if(isCheckboxNode(nodes[j]))continue;
+      if(nodes[j].numberedItem)continue;
+      const t=typedRowNumber(nodes[j]); if(!t)break;
+      nodes[j].numberedItem=true;
+      if(!takeTypedNumberOff(j,computeListNumbers(nodes))){ delete nodes[j].numberedItem; break; }
+      done.add(j); k++;
+    }
   });
-  if(k){ markDirty(); scheduleAutoSave(); }
   return k;
 }
-function setTopNumbered(on){
-  if(topNumbered===!!on)return;
-  pushUndo(); topNumbered=!!on;
+// Numbers the rows (on) or gives them back their dots (off), in one Undo step.
+function setRowsNumbered(idxs,on){
+  const change=idxs.filter(i=>!!nodes[i].numberedItem!==!!on); if(!change.length)return false;
+  pushUndo(); const now=Date.now();
+  change.forEach(i=>{ const n=nodes[i]; if(on)n.numberedItem=true; else delete n.numberedItem; n.modifiedAt=now; });
+  const k=on?numberTypedRowsAfter(change):0;
   markDirty(); scheduleAutoSave(); render();
-  showToast((on?'Numbered list':'Bulleted list')+' — Ctrl/Cmd+Z to undo');
+  showToast((on?'Numbered list':'Bulleted list')+(k?' — took the typed numbers off '+k+' row'+(k===1?'':'s'):'')+' — Ctrl/Cmd+Z to undo');
+  return true;
 }
-// The list a row is in (owner 2026-12-14): its parent's rows, so a numbered list can be started
-// from any row in it (shortcut, "/numbered", or typing "1. "). A top-level row is in the
-// document's own list (LIST_TOP, owner 2026-12-17).
-function listOwnerIndex(id){
-  const i=getIndex(nodes,id); if(i<0)return -1;
-  const p=getParentIndex(nodes,i); return p>=0?p:LIST_TOP;
-}
-// The row-menu entry (right-click, phone sheet): on a row with rows under it, those rows, as
-// before; on any other row, the list it's in (owner 2026-12-14: reachable from the child rows too).
-function menuListOwnerIndex(id){
-  const i=getIndex(nodes,id); if(i<0)return -1;
-  if(nodeHasChildren(nodes,i))return i;
-  const p=getParentIndex(nodes,i); return p>=0?p:LIST_TOP;
-}
-// on: true/false, or null to switch. Keeps the caret where it was when the row is being edited.
+// The shortcut, the row menu, the phone sheet and "/numbered" / "/bulleted": on (true), off
+// (false), or null to switch (all numbered: off; else on). Keeps the caret where it was when the
+// row is being edited.
 function setRowListNumbered(id,on=null){
-  const p=listOwnerIndex(id); if(!hasListOwner(p))return;
-  const want=on===null?!listNumberedAt(p):!!on; if(listNumberedAt(p)===want)return;
-  const editing=editingId===id; const input=editing?getEditingInput():null;
+  const idxs=listTargetIndexes(id); if(!idxs.length)return;
+  const want=on===null?!rowsAreNumbered(idxs):!!on;
+  const editing=editingId!=null&&editingId===id; const input=editing?getEditingInput():null;
   const c=input?(getEditableCaretOffset(input)??-1):-1;
   if(editing)commitEdit();
-  setListNumberedAt(p,want);
+  setRowsNumbered(idxs,want);
   if(editing)beginEditAt(id,c);
 }
-// Typing "1. " in an empty row (as in Google Docs and Notion) numbers the list it's in. Only in an
-// empty row, and only when that list isn't numbered yet, so "1. Introduction" typed or pasted into
-// a row with words stays as typed. Ctrl/Cmd+Z gives back the "1. " as text.
-// In a list that's already numbered (owner 2026-12-15), typing the row's own number ("2. " in the
-// second row) in an empty row is taken as that number, not words, so it doesn't show twice
-// ("2. 2. Analyse"). Any other number stays as typed.
+// Typing "1. " in an empty row (as in Google Docs and Notion) makes it a numbered row; so does the
+// number it would show ("3. " after rows numbered 1 and 2). Only in an empty row, so "1.
+// Introduction" typed or pasted into a row with words stays as typed. In a row already numbered,
+// typing its own number is taken as that number, not words, so it doesn't show twice. Ctrl/Cmd+Z
+// gives back what was typed as text.
 function listFromTypedNumber(input,id,e){
   if(!e||e.inputType!=='insertText')return false;
-  const m=/^(\d{1,3})\. $/.exec((input.textContent||'').replace(/\u00a0/g,' ')); if(!m)return false;
-  const i=getIndex(nodes,id); if(i<0)return false;
-  const p=listOwnerIndex(id); if(!hasListOwner(p))return false; // a top-level row: the document's list
-  const already=listNumberedAt(p);
-  if(already?Number(m[1])!==computeListNumbers(nodes,topNumbered)[i]:m[1]!=='1')return false;
+  const m=/^(\d{1,3})[.)] $/.exec((input.textContent||'').replace(/\u00a0/g,' ')); if(!m)return false;
+  const i=getIndex(nodes,id); if(i<0||isCheckboxNode(nodes[i]))return false;
+  const already=!!nodes[i].numberedItem;
+  const would=computeListNumbers(nodes.map((n,j)=>j===i?{...n,numberedItem:true}:n))[i];
+  if(Number(m[1])!==would&&(already||m[1]!=='1'))return false;
   commitEdit();
   pushUndo(); nodes[i].text=''; setRowMarksOn(nodes[i],[]); nodes[i].modifiedAt=Date.now();
-  if(!already){ if(p===LIST_TOP)topNumbered=true; else{ nodes[p].numbered=true; nodes[p].modifiedAt=Date.now(); } }
-  if(!already)takeTypedNumbersOff(p); // rows below typed as "2. …" before
+  if(!already){ nodes[i].numberedItem=true; numberTypedRowsAfter([i]); } // rows below typed as "2. …" before
   markDirty(); scheduleAutoSave(); beginEditAt(id,0);
-  showToast(already?'Already numbered — Ctrl/Cmd+Z to keep "'+m[1]+'." as text':'Numbered list — Ctrl/Cmd+Z to keep "1." as text');
+  showToast(already?'Already numbered — Ctrl/Cmd+Z to keep "'+m[0].trim()+'" as text':'Numbered list — Ctrl/Cmd+Z to keep "'+m[0].trim()+'" as text');
   return true;
 }
 function setNodesNoExport(ids,on){
@@ -26997,7 +27070,7 @@ const NODE_QA_ACTION_META={
 const CTX_GROUP_ORDER=['insert','structure','ai','notes','delete']; // order for leftover items in the More panel
 
 function _ctxNoteLabelText(){const idx=getIndex(nodes,contextMenuNodeId??selectedId); if(idx<0)return 'Note…'; const n=nodes[idx]; const hasNote=!!(n.note&&n.note.trim()); return hasNote?'Edit note…':'Add note…'}
-function ctxDynamicLabel(actionId){ if(actionId==='note')return _ctxNoteLabelText(); if(actionId==='no-export'){ const i=getIndex(nodes,contextMenuNodeId??selectedId); return i>=0&&nodes[i].noExport?'Include in export':'Leave out of export'; } if(actionId==='numbered'){ const i=menuListOwnerIndex(contextMenuNodeId??selectedId); return listNumberedAt(i)?'Bulleted list':'Numbered list'; } return CTX_ACTION_META[actionId].label; }
+function ctxDynamicLabel(actionId){ if(actionId==='note')return _ctxNoteLabelText(); if(actionId==='no-export'){ const i=getIndex(nodes,contextMenuNodeId??selectedId); return i>=0&&nodes[i].noExport?'Include in export':'Leave out of export'; } if(actionId==='numbered'){ return rowsAreNumbered(listTargetIndexes(contextMenuNodeId??selectedId))?'Bulleted list':'Numbered list'; } return CTX_ACTION_META[actionId].label; }
 
 // Builds the entire merged top row of the context menu in one pass: the fixed
 // Agreed/Follow-up/Out of scope marker strip (mirrors the node-marker popover's quick-mark
@@ -27057,7 +27130,7 @@ function ctxActionEnabled(){
   const single=roots.length===1?roots[0]:null; const one=selectedId!==null&&!selectAllMode;
   return {child:one, above:one, below:one, duplicate:hasSelection, focus:one&&multiSelectedIds.length<=1, tags:one,
     up:roots.length===1&&single!==0, down:single!==null&&getSubtreeEnd(nodes,single)<nodes.length,
-    delete:hasSelection||selectAllMode, sort:single!==null&&nodeHasChildren(nodes,single), numbered:single!==null&&hasListOwner(menuListOwnerIndex(nodes[single]?.id))};
+    delete:hasSelection||selectAllMode, sort:single!==null&&nodeHasChildren(nodes,single), numbered:listTargetIndexes(contextMenuNodeId??selectedId).length>0};
 }
 function ctxMenuItems(nodeId,moreOpen){
   const on=ctxActionEnabled(); const enabled=a=>on[a]!==false;
@@ -27412,7 +27485,7 @@ function render(){hydrateOpenDocPictures(); updateSuggestionBanner(); const _kep
   // row): its caret comes back after the redraw without scrolling the screen back to it (owner 2026-12-15).
   const _editRowOffscreen=(()=>{ if(editingId==null)return false; const sc=el('editor-pane'); const r=sc?.querySelector(`.node-row[data-id="${editingId}"]`); if(!sc||!r)return false; const b=sc.getBoundingClientRect(),rb=r.getBoundingClientRect(); return rb.bottom<=b.top||rb.top>=b.bottom; })();
   const pane=el('editor-pane-inner'); pane.innerHTML=''; const focusIdx=focusedId!==null?getIndex(nodes,focusedId):-1; const focusActive=focusIdx>=0; const focusBaseDepth=focusActive?nodes[focusIdx].depth:0; const focusEnd=focusActive?getSubtreeEnd(nodes,focusIdx):-1; if(focusActive)pane.appendChild(buildFocusBar(focusIdx)); let focusEmptyEl=null; if(focusActive && focusEnd<=focusIdx+1){const empty=document.createElement('div'); empty.className='empty-state focus-empty-state'; empty.innerHTML='<div style="font-size:.92em;opacity:.7;line-height:1.6;cursor:text">No sub-items yet. Press <kbd style="font-family:inherit;font-size:.85em;padding:1px 6px;border:1px solid var(--border);border-radius:5px;background:color-mix(in srgb,var(--bg) 80%,var(--tb-bg) 20%)">Enter</kbd> or just start typing to add one.</div>'; empty.addEventListener('click',()=>{if(focusedId!==null)insertChildFirst(focusedId,true)}); focusEmptyEl=empty;} if(!focusActive&&!nodes.length){const empty=document.createElement('div'); empty.className='empty-state doc-empty'; const hint='Press <kbd style="font-family:inherit;font-size:.85em;padding:1px 6px;border:1px solid var(--border);border-radius:5px;background:color-mix(in srgb,var(--bg) 80%,var(--tb-bg) 20%)">Enter</kbd> or just type — or paste a tree.'; const greetName=getGreetingName(); const esTitle=greetName?`${esc(getGreetingTimePrefix())}, ${esc(greetName)}`:'Nothing here yet'; const esSubtitle=greetName?`Nothing here yet. ${hint}`:hint; empty.innerHTML=`<div><div class="empty-state-illustration"><svg width="72" height="72" viewBox="0 0 72 72" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><g opacity="0.9" filter="url(#sakura-mark-lift)"><ellipse cx="36" cy="18" rx="9" ry="9" fill="color-mix(in srgb,var(--fg) 38%,transparent)" stroke="color-mix(in srgb,var(--fg) 55%,transparent)" stroke-width="1"/><ellipse cx="18" cy="30" rx="9" ry="9" fill="color-mix(in srgb,var(--fg) 30%,transparent)" stroke="color-mix(in srgb,var(--fg) 45%,transparent)" stroke-width="1"/><ellipse cx="54" cy="30" rx="9" ry="9" fill="color-mix(in srgb,var(--fg) 30%,transparent)" stroke="color-mix(in srgb,var(--fg) 45%,transparent)" stroke-width="1"/><ellipse cx="24" cy="46" rx="9" ry="9" fill="color-mix(in srgb,var(--fg) 22%,transparent)" stroke="color-mix(in srgb,var(--fg) 38%,transparent)" stroke-width="1"/><ellipse cx="48" cy="46" rx="9" ry="9" fill="color-mix(in srgb,var(--fg) 22%,transparent)" stroke="color-mix(in srgb,var(--fg) 38%,transparent)" stroke-width="1"/><circle cx="36" cy="32" r="5.5" fill="color-mix(in srgb,var(--fg) 18%,transparent)" stroke="color-mix(in srgb,var(--fg) 48%,transparent)" stroke-width="1.2"/></g><g fill="url(#sakura-mark-light)"><circle cx="36" cy="18" r="9"/><circle cx="18" cy="30" r="9"/><circle cx="54" cy="30" r="9"/><circle cx="24" cy="46" r="9"/><circle cx="48" cy="46" r="9"/><circle cx="36" cy="32" r="5.5"/></g></svg></div><div style="font-size:1.1em;margin-bottom:6px;color:var(--fg)">${esTitle}</div><div style="font-size:.88em;opacity:.7;line-height:1.6">${esSubtitle}</div><div class="empty-state-actions"><button class="btn primary" id="es-first-row-btn">Add first row</button><button class="btn" id="es-ai-outline-btn">Generate with AI ✦</button></div></div>`; pane.appendChild(empty); const firstRowBtn=document.getElementById('es-first-row-btn'); if(firstRowBtn)firstRowBtn.addEventListener('click',()=>createRootAndEdit());
-const aiOutlineBtn=document.getElementById('es-ai-outline-btn'); if(aiOutlineBtn)aiOutlineBtn.addEventListener('click',()=>generateOutlineWithAi(aiOutlineBtn));} else {const frag=document.createDocumentFragment(); const counters=[]; const listNums=outlineNumbering?null:computeListNumbers(nodes,topNumbered); let skipDepth=null; nodes.forEach((node,idx)=>{ if(focusActive&&(idx<focusIdx||idx>=focusEnd)){ return } if(skipDepth!==null){ if(node.depth>skipDepth){ return } else { skipDepth=null } } const folded=collapsedIds.has(node.id); const hasChildren=nodeHasChildren(nodes,idx); if(folded&&hasChildren) skipDepth=node.depth; let numberStr=''; if(outlineNumbering){ const depth=(node.depth||0)-(focusActive?focusBaseDepth:0); counters.length=depth+1; counters[depth]=(counters[depth]||0)+1; numberStr=counters.slice(0,depth+1).join('.') } else if(!hideTreeLines&&listNums&&listNums[idx]) numberStr=listNums[idx]+'.'; const row=document.createElement('div'); const isSectionNode=nodeIsSection(node,sectionMarkersDepthZero); const isMatch=searchMatches.includes(node.id); const isCurrentMatch=isMatch&&searchMatches[searchIndex]===node.id; row.className='node-row'+(isIdSelected(node.id,selectAllMode,multiSelectedIds,selectedId)?' selected':'')+(node.id===selectedId?' primary-selection':'')+(node.id===flashNodeId?' flash-new':'')+(isSectionNode?' is-section':'')+(hasChildren&&!isSectionNode?' has-kids':'')+(isMatch?' search-match':'')+(isCurrentMatch?' search-current':''); row.dataset.id=String(node.id); /* A checkbox row's box takes the dot's place, as in Docs and Notion (owner 2026-12-15). */ const cbRow=hideTreeLines&&isCheckboxNode(node); if(cbRow){ row.classList.add('cb-row'); /* In a numbered list the box takes the number's wider slot, so the words line up. */ if(listNums&&nodes[getParentIndex(nodes,idx)]?.numbered)row.classList.add('cb-in-num'); } /* The one way to move a row: the handle that shows in the margin on hover (owner 2026-12-15, Notion-style). */ if(!isPhoneLayout()){ const hDepth=(node.depth||0)-(focusActive?focusBaseDepth:0); const handle=document.createElement('span'); handle.className='node-handle'+(cbRow&&hasChildren?' beside-chev':''); handle.dataset.tip='Drag to move'; handle.innerHTML=NODE_HANDLE_SVG; handle.style.left=((hideTreeLines?hDepth*32:0)-22)+'px'; handle.addEventListener('mousedown',e=>{e.stopPropagation(); e.preventDefault(); armNodeDrag(e,row,node,()=>selectRowFromPointer(node.id,e),true,true)}); row.appendChild(handle) } if(hideTreeLines){ const vDepth=focusActive?((node.depth||0)-focusBaseDepth):(node.depth||0); row.style.paddingLeft=(vDepth*32+0*editorScale)+'px'; if(depthGuideLines){ const vFlags=focusActive?buildVertFlags(nodes.slice(focusIdx,focusEnd),idx-focusIdx,-focusBaseDepth):buildVertFlags(nodes,idx,0); vFlags.forEach((hasSib,d)=>{ if(hasSib){ const vg=document.createElement('span'); vg.className='node-vguide'; vg.style.left=(d*32+0*editorScale+9)+'px'; row.appendChild(vg) } }) } } else { const prefix=focusActive?buildPrefix(nodes.slice(focusIdx,focusEnd),idx-focusIdx,treeIndentWidth,-focusBaseDepth):buildPrefix(nodes,idx,treeIndentWidth,0); const pfx=document.createElement('span'); pfx.className='node-prefix'; pfx.innerHTML=(prefix.vert?`<span>${esc(prefix.vert)}</span>`:'')+(prefix.conn?`<span class="node-conn">${esc(prefix.conn)}</span>`:''); row.appendChild(pfx) } if(hasChildren&&hideTreeLines&&!cbRow){ const foldBtn=document.createElement('span'); foldBtn.className='fold-dot'+(folded?' is-folded':''); if(listNums&&listNums[idx]){foldBtn.classList.add('is-num'); foldBtn.dataset.num=listNums[idx]+'.'} foldBtn.addEventListener('mouseenter',()=>{foldBtn.classList.add('is-hover'); foldBtn.textContent=folded?'+':'−'}); foldBtn.addEventListener('mouseleave',()=>{foldBtn.classList.remove('is-hover'); foldBtn.textContent=''}); foldBtn.addEventListener('mousedown',e=>{e.stopPropagation(); e.preventDefault(); armNodeDrag(e,row,node,()=>{if(e.shiftKey||e.ctrlKey||e.metaKey)selectRowFromPointer(node.id,e); else toggleCollapse(node.id)},false)}); row.appendChild(foldBtn) } else if(hasChildren&&cbRow){ /* A checkbox row with rows under it folds with a chevron left of its box, shown on hover (and always while folded). */ const chev=document.createElement('span'); chev.className='fold-chev'+(folded?' is-folded':''); chev.dataset.tip=folded?'Expand subtree':'Collapse subtree'; chev.addEventListener('mousedown',e=>{e.stopPropagation(); e.preventDefault()}); chev.addEventListener('click',e=>{e.stopPropagation(); e.preventDefault(); toggleCollapse(node.id)}); row.appendChild(chev) } else if(hasChildren){ const foldBtn=document.createElement('span'); foldBtn.className='fold-toggle'; foldBtn.textContent=folded?'▸':'▾'; foldBtn.dataset.tip=folded?'Expand subtree':'Collapse subtree'; foldBtn.addEventListener('mouseenter',()=>{foldBtn.classList.add('is-hover'); foldBtn.textContent=folded?'+':'−'}); foldBtn.addEventListener('mouseleave',()=>{foldBtn.classList.remove('is-hover'); foldBtn.textContent=folded?'▸':'▾'}); foldBtn.addEventListener('mousedown',e=>{e.stopPropagation(); e.preventDefault(); toggleCollapse(node.id)}); row.appendChild(foldBtn) } else if(hideTreeLines&&!cbRow){ const dot=document.createElement('span'); dot.className='node-dot'; if(listNums&&listNums[idx]){dot.classList.add('is-num'); dot.dataset.num=listNums[idx]+'.'} dot.addEventListener('mousedown',e=>{e.stopPropagation(); e.preventDefault(); armNodeDrag(e,row,node,()=>selectRowFromPointer(node.id,e),false)}); row.appendChild(dot) } if(numberStr){ const numEl=document.createElement('span'); numEl.className='node-number'; numEl.textContent=numberStr; row.appendChild(numEl) } if(node.id===editingId){
+const aiOutlineBtn=document.getElementById('es-ai-outline-btn'); if(aiOutlineBtn)aiOutlineBtn.addEventListener('click',()=>generateOutlineWithAi(aiOutlineBtn));} else {const frag=document.createDocumentFragment(); const counters=[]; const listLayout=outlineNumbering?null:computeListLayout(nodes); const listNums=listLayout&&listLayout.numbers; let skipDepth=null; nodes.forEach((node,idx)=>{ if(focusActive&&(idx<focusIdx||idx>=focusEnd)){ return } if(skipDepth!==null){ if(node.depth>skipDepth){ return } else { skipDepth=null } } const folded=collapsedIds.has(node.id); const hasChildren=nodeHasChildren(nodes,idx); if(folded&&hasChildren) skipDepth=node.depth; let numberStr=''; if(outlineNumbering){ const depth=(node.depth||0)-(focusActive?focusBaseDepth:0); counters.length=depth+1; counters[depth]=(counters[depth]||0)+1; numberStr=counters.slice(0,depth+1).join('.') } else if(!hideTreeLines&&listNums&&listNums[idx]) numberStr=listNums[idx]+'.'; const row=document.createElement('div'); const isSectionNode=nodeIsSection(node,sectionMarkersDepthZero); const isMatch=searchMatches.includes(node.id); const isCurrentMatch=isMatch&&searchMatches[searchIndex]===node.id; row.className='node-row'+(isIdSelected(node.id,selectAllMode,multiSelectedIds,selectedId)?' selected':'')+(node.id===selectedId?' primary-selection':'')+(node.id===flashNodeId?' flash-new':'')+(isSectionNode?' is-section':'')+(hasChildren&&!isSectionNode?' has-kids':'')+(isMatch?' search-match':'')+(isCurrentMatch?' search-current':''); row.dataset.id=String(node.id); /* A checkbox row's box takes the dot's place, as in Docs and Notion (owner 2026-12-15). */ const cbRow=hideTreeLines&&isCheckboxNode(node); if(cbRow){ row.classList.add('cb-row'); /* In a numbered list the box takes the number's wider slot, so the words line up. */ if(listLayout&&listLayout.inRun[idx])row.classList.add('cb-in-num'); } /* The one way to move a row: the handle that shows in the margin on hover (owner 2026-12-15, Notion-style). */ if(!isPhoneLayout()){ const hDepth=(node.depth||0)-(focusActive?focusBaseDepth:0); const handle=document.createElement('span'); handle.className='node-handle'+(cbRow&&hasChildren?' beside-chev':''); handle.dataset.tip='Drag to move'; handle.innerHTML=NODE_HANDLE_SVG; handle.style.left=((hideTreeLines?hDepth*32:0)-22)+'px'; handle.addEventListener('mousedown',e=>{e.stopPropagation(); e.preventDefault(); armNodeDrag(e,row,node,()=>selectRowFromPointer(node.id,e),true,true)}); row.appendChild(handle) } if(hideTreeLines){ const vDepth=focusActive?((node.depth||0)-focusBaseDepth):(node.depth||0); row.style.paddingLeft=(vDepth*32+0*editorScale)+'px'; if(depthGuideLines){ const vFlags=focusActive?buildVertFlags(nodes.slice(focusIdx,focusEnd),idx-focusIdx,-focusBaseDepth):buildVertFlags(nodes,idx,0); vFlags.forEach((hasSib,d)=>{ if(hasSib){ const vg=document.createElement('span'); vg.className='node-vguide'; vg.style.left=(d*32+0*editorScale+9)+'px'; row.appendChild(vg) } }) } } else { const prefix=focusActive?buildPrefix(nodes.slice(focusIdx,focusEnd),idx-focusIdx,treeIndentWidth,-focusBaseDepth):buildPrefix(nodes,idx,treeIndentWidth,0); const pfx=document.createElement('span'); pfx.className='node-prefix'; pfx.innerHTML=(prefix.vert?`<span>${esc(prefix.vert)}</span>`:'')+(prefix.conn?`<span class="node-conn">${esc(prefix.conn)}</span>`:''); row.appendChild(pfx) } if(hasChildren&&hideTreeLines&&!cbRow){ const foldBtn=document.createElement('span'); foldBtn.className='fold-dot'+(folded?' is-folded':''); if(listNums&&listNums[idx]){foldBtn.classList.add('is-num'); foldBtn.dataset.num=listNums[idx]+'.'} foldBtn.addEventListener('mouseenter',()=>{foldBtn.classList.add('is-hover'); foldBtn.textContent=folded?'+':'−'}); foldBtn.addEventListener('mouseleave',()=>{foldBtn.classList.remove('is-hover'); foldBtn.textContent=''}); foldBtn.addEventListener('mousedown',e=>{e.stopPropagation(); e.preventDefault(); armNodeDrag(e,row,node,()=>{if(e.shiftKey||e.ctrlKey||e.metaKey)selectRowFromPointer(node.id,e); else toggleCollapse(node.id)},false)}); row.appendChild(foldBtn) } else if(hasChildren&&cbRow){ /* A checkbox row with rows under it folds with a chevron left of its box, shown on hover (and always while folded). */ const chev=document.createElement('span'); chev.className='fold-chev'+(folded?' is-folded':''); chev.dataset.tip=folded?'Expand subtree':'Collapse subtree'; chev.addEventListener('mousedown',e=>{e.stopPropagation(); e.preventDefault()}); chev.addEventListener('click',e=>{e.stopPropagation(); e.preventDefault(); toggleCollapse(node.id)}); row.appendChild(chev) } else if(hasChildren){ const foldBtn=document.createElement('span'); foldBtn.className='fold-toggle'; foldBtn.textContent=folded?'▸':'▾'; foldBtn.dataset.tip=folded?'Expand subtree':'Collapse subtree'; foldBtn.addEventListener('mouseenter',()=>{foldBtn.classList.add('is-hover'); foldBtn.textContent=folded?'+':'−'}); foldBtn.addEventListener('mouseleave',()=>{foldBtn.classList.remove('is-hover'); foldBtn.textContent=folded?'▸':'▾'}); foldBtn.addEventListener('mousedown',e=>{e.stopPropagation(); e.preventDefault(); toggleCollapse(node.id)}); row.appendChild(foldBtn) } else if(hideTreeLines&&!cbRow){ const dot=document.createElement('span'); dot.className='node-dot'; if(listNums&&listNums[idx]){dot.classList.add('is-num'); dot.dataset.num=listNums[idx]+'.'} dot.addEventListener('mousedown',e=>{e.stopPropagation(); e.preventDefault(); armNodeDrag(e,row,node,()=>selectRowFromPointer(node.id,e),false)}); row.appendChild(dot) } if(numberStr){ const numEl=document.createElement('span'); numEl.className='node-number'; numEl.textContent=numberStr; row.appendChild(numEl) } if(node.id===editingId){
   const stCls=(node.styles.bold?' style-bold':'')+(node.styles.italic?' style-italic':'')+(node.styles.underline?' style-underline':'')+(node.styles.strike?' style-strike':'')+(node.styles.heading?' style-heading-'+node.styles.heading:'');
   const iColor=node.styles.color?`var(--fc-${node.styles.color})`:'var(--node-fg)';
   // Phone: a checkbox row keeps its box while typed in, so the words don't jump left on every tap
@@ -28390,7 +28463,18 @@ function mergeNextNodeIntoAndFocus(id,liveText){
 // cursor would sit right after a real newline split.
 // Enter on a row whose children show adds to that list (as in Workflowy or Dynalist), not after it.
 // Enter on a to-do row makes the new row a to-do too (a checklist continues, as in Dynalist).
-function continueChecklist(fromId){ const from=nodes[getIndex(nodes,fromId)]; const nn=editingId!=null&&editingId!==fromId?nodes[getIndex(nodes,editingId)]:null; if(!from||!nn||!from.isCheckbox||nn.isCheckbox)return; nn.isCheckbox=true; nn.checked=false; render(); }
+function continueChecklist(fromId){ const from=nodes[getIndex(nodes,fromId)]; const nn=editingId!=null&&editingId!==fromId?nodes[getIndex(nodes,editingId)]:null; if(!from||!nn)return; if(continueNumberedList(from,nn))return; if(!from.isCheckbox||nn.isCheckbox)return; nn.isCheckbox=true; nn.checked=false; render(); }
+// Enter in a numbered row gives a numbered row (owner 2026-12-17), as in Google Docs and Notion. A
+// new row that lands among the row's own rows follows the row after it there.
+function continueNumberedList(from,nn){
+  if(from.isCheckbox||nn.isCheckbox||nn.numberedItem)return false;
+  const i=getIndex(nodes,nn.id); if(i<0)return false;
+  let like=null;
+  if((nn.depth||0)===(from.depth||0))like=from;
+  else { const j=getSubtreeEnd(nodes,i); if(j<nodes.length&&(nodes[j].depth||0)===(nn.depth||0))like=nodes[j]; }
+  if(!like||!like.numberedItem)return false;
+  nn.numberedItem=true; render(); return true;
+}
 function rowListIsOpen(id){ const idx=getIndex(nodes,id); return idx>=0&&nodeHasChildren(nodes,idx)&&!collapsedIds.has(id); }
 function splitNodeAtCursorAndFocus(id,beforeText,afterText){
   const idx=getIndex(nodes,id); if(idx<0)return;
@@ -28477,7 +28561,7 @@ function deleteSelected(){
   cleanupRowLinksTo(deletedIds);
   rebuildParentIds(); const fallbackIdx=Math.min(roots[0],Math.max(0,nodes.length-1)); selectedId=nodes[fallbackIdx]?.id??nodes[nodes.length-1]?.id??null; editingId=null; clearMultiSelection(); selectionAnchorId=selectedId; flashNodeId=null; render(); showDeletedRowsToast(`Deleted ${count} row${count===1?'':'s'}`+(goneWith?` with ${goneWith}`:''));
 }
-function duplicateSelected(){const roots=getSelectionRootIndexes(); if(!roots.length)return; pushUndo(); markDirty(); let firstNewId=null; for(let r=roots.length-1;r>=0;r--){const idx=roots[r]; const end=getSubtreeEnd(nodes,idx); const originals=nodes.slice(idx,end); const clones=originals.map(n=>makeNode(n.text,n.depth,null,n.styles,n.note||'',false,n.tables,n.images,rowMarksOf(n))); nodes.splice(end,0,...clones); originals.forEach((n,k)=>{ const {qas,rms}=nodeDiscussionCopies(n.id); attachDiscussionCopies(clones[k].id,qas,rms); copyNodeDiagrams(n.id,clones[k].id); if(n.marker)Object.assign(clones[k],{marker:n.marker},normalizeRowStatusMeta(n)); if(n.numbered)clones[k].numbered=true; }); firstNewId=clones[0]?.id??firstNewId} rebuildParentIds(); if(firstNewId!==null){setSingleSelection(firstNewId); flashNode(firstNewId)} render()}
+function duplicateSelected(){const roots=getSelectionRootIndexes(); if(!roots.length)return; pushUndo(); markDirty(); let firstNewId=null; for(let r=roots.length-1;r>=0;r--){const idx=roots[r]; const end=getSubtreeEnd(nodes,idx); const originals=nodes.slice(idx,end); const clones=originals.map(n=>makeNode(n.text,n.depth,null,n.styles,n.note||'',false,n.tables,n.images,rowMarksOf(n))); nodes.splice(end,0,...clones); originals.forEach((n,k)=>{ const {qas,rms}=nodeDiscussionCopies(n.id); attachDiscussionCopies(clones[k].id,qas,rms); copyNodeDiagrams(n.id,clones[k].id); if(n.marker)Object.assign(clones[k],{marker:n.marker},normalizeRowStatusMeta(n)); if(n.numberedItem)clones[k].numberedItem=true; }); firstNewId=clones[0]?.id??firstNewId} rebuildParentIds(); if(firstNewId!==null){setSingleSelection(firstNewId); flashNode(firstNewId)} render()}
 // A tree drawn with plain characters (|-- a, `-- b, +-- c, \-- d, as `tree` and older tools print it)
 // becomes the same tree drawn with ├── └── │, which the parser below understands. Only when every
 // line under the first is such a branch, so ordinary text with "|--" in it is left alone.
@@ -28505,7 +28589,8 @@ function pasteParsedNodes(parsed,toastVerb='Pasted',clipExtras=null){if(!Array.i
   if(Array.isArray(clipExtras)&&clipExtras.length){
     clipExtras.forEach(ex=>{
       const targetNode=mapped[ex.i]; if(!targetNode)return;
-      if(ex.nb)targetNode.numbered=true;
+      if(ex.ni)targetNode.numberedItem=true;
+      if(ex.nb)targetNode.numbered=true; // copied before 2026-12-17: its children were numbered
       if(Array.isArray(ex.mk)&&typeof ex.mt==='string')setRowMarksOn(targetNode,adjustRowMarksForText(ex.mk,ex.mt,targetNode.text||''));
       if(Array.isArray(ex.imgs)&&ex.imgs.length){
         const copies=cloneNodeImagesWithNewIds(ex.imgs,Date.now(),newNodeImageId);
@@ -28523,6 +28608,7 @@ function pasteParsedNodes(parsed,toastVerb='Pasted',clipExtras=null){if(!Array.i
         });
       }
     });
+    migrateLegacyNumbering(mapped);
     if(dgAdded||imgAdded)scheduleAutoSave();
   }
   selectedId=mapped[0]?.id??null; selectAllMode=false; clearMultiSelection(); selectionAnchorId=selectedId; editingId=null; flashNodeId=null; render();
@@ -28776,7 +28862,7 @@ function serializeTreeTextCore(scopeNodes, rebaseDepth, outlineNumbering, treeIn
         return '';
     const minDepth = rebaseDepth ? Math.min(...scopeNodes.map((n) => n.depth)) : 0;
     const outlineNums = computeOutlineNumbers(scopeNodes, outlineNumbering);
-    const listNums = outlineNumbering ? null : computeListNumbers(scopeNodes, typeof topNumbered !== 'undefined' && topNumbered === true);
+    const listNums = outlineNumbering ? null : computeListNumbers(scopeNodes);
     const numbers = outlineNums.map((n, i) => n || (listNums && listNums[i] ? listNums[i] + '.' : ''));
     return scopeNodes
         .map((node, idx) => {
@@ -28905,7 +28991,7 @@ function serializeClipboardHtmlCore(scopeNodes, rebaseDepth, outlineNumbering, t
     const minDepth = rebaseDepth ? Math.min(...scopeNodes.map((n) => n.depth)) : 0;
     const colors = getClipboardExportColorsCore();
     const outlineNums = computeOutlineNumbers(scopeNodes, outlineNumbering);
-    const listNums = outlineNumbering ? null : computeListNumbers(scopeNodes, typeof topNumbered !== 'undefined' && topNumbered === true);
+    const listNums = outlineNumbering ? null : computeListNumbers(scopeNodes);
     const numbers = outlineNums.map((n, i) => n || (listNums && listNums[i] ? listNums[i] + '.' : ''));
     const rows = scopeNodes
         .map((node, idx) => {
@@ -29336,11 +29422,11 @@ function buildNodeClipboardPayload(scopeNodes){
     // pasted row's text can differ slightly (a plain-text serializer may change it), so paste moves
     // the marks onto it with adjustRowMarksForText.
     const mk=rowMarksOf(n);
-    // A numbered list (`nb`) rides along too, so a copied list pastes numbered.
-    if(!dgs.length&&!imgs.length&&!qas.length&&!rms.length&&!mk.length&&!n.numbered)return;
+    // A numbered row (`ni`) rides along too, so a copied list pastes numbered.
+    if(!dgs.length&&!imgs.length&&!qas.length&&!rms.length&&!mk.length&&!n.numberedItem)return;
     extras.push({
       i,
-      ...(n.numbered?{nb:1}:{}),
+      ...(n.numberedItem?{ni:1}:{}),
       ...(mk.length?{mk,mt:n.text||''}:{}),
       ...(imgs.length?{imgs:JSON.parse(JSON.stringify(imgs))}:{}),
       ...(qas.length?{qas}:{}),
@@ -29402,7 +29488,7 @@ function nodesToOutlineXmlCore(list, startIdx, parentDepth, includeNotes, stripH
             const checkboxPrefix = node.isCheckbox ? (node.checked ? '[x] ' : '[ ] ') : '';
             const text = escAttrLocal(checkboxPrefix + label);
             const noteText = node.note ? stripHtmlToText(node.note) : '';
-            const noteAttr = (includeNotes && noteText ? ` _note="${escAttrLocal(noteText)}"` : '') + (node.numbered && hasKids ? ' _numbered="true"' : '');
+            const noteAttr = (includeNotes && noteText ? ` _note="${escAttrLocal(noteText)}"` : '') + (node.numberedItem ? ' _listNumber="true"' : '');
             xml += hasKids
                 ? `<outline text="${text}"${noteAttr}>${nodesToOutlineXmlCore(list, i + 1, parentDepth + 1, includeNotes, stripHtmlToText)}</outline>`
                 : `<outline text="${text}"${noteAttr}/>`;
@@ -29418,20 +29504,16 @@ function nodesToOutlineXmlCore(list, startIdx, parentDepth, includeNotes, stripH
  * document, `title` falling back to `'Untitled'` when blank, depths rebased so the shallowest
  * node sits at the OPML root, `<dateCreated>` from `dateCreated` (defaulting to `new Date()`,
  * see this module's own header for why). An empty `scopeNodes` still produces a valid, empty
- * OPML document with the title but no `<dateCreated>` — matching the original exactly.
- * `topNumbered` (the document numbers its top-level rows) writes `<body _numbered="true">`;
- * pass it only for the whole document. */
-function serializeOpmlCore(scopeNodes, title, includeNotes, stripHtmlToText, dateCreated = new Date(), topNumbered = false) {
+ * OPML document with the title but no `<dateCreated>` — matching the original exactly. */
+function serializeOpmlCore(scopeNodes, title, includeNotes, stripHtmlToText, dateCreated = new Date()) {
     const safeTitle = escAttrLocal(title || 'Untitled');
-    // The document numbers its top-level rows (owner 2026-12-17): kept like a row's own switch.
-    const bodyTag = topNumbered ? '<body _numbered="true">' : '<body>';
     if (!scopeNodes.length) {
         return `<?xml version="1.0" encoding="UTF-8"?>\n<opml version="2.0">\n<head><title>${safeTitle}</title></head>\n<body></body>\n</opml>`;
     }
     const minDepth = Math.min(...scopeNodes.map((n) => n.depth));
     const rebased = scopeNodes.map((n) => ({ ...n, depth: n.depth - minDepth }));
     const body = nodesToOutlineXmlCore(rebased, 0, -1, includeNotes, stripHtmlToText);
-    return `<?xml version="1.0" encoding="UTF-8"?>\n<opml version="2.0">\n<head>\n<title>${safeTitle}</title>\n<dateCreated>${dateCreated.toUTCString()}</dateCreated>\n</head>\n${bodyTag}\n${body}\n</body>\n</opml>`;
+    return `<?xml version="1.0" encoding="UTF-8"?>\n<opml version="2.0">\n<head>\n<title>${safeTitle}</title>\n<dateCreated>${dateCreated.toUTCString()}</dateCreated>\n</head>\n<body>\n${body}\n</body>\n</opml>`;
 }
 
 /* GENERATED:serializeOpml:END */
@@ -29867,7 +29949,6 @@ function parseMarkdown(input) {
         src = src.slice(1);
     const lines = src.replace(/\r\n?/g, '\n').split('\n');
     const rows = [];
-    const topNumberedRows = new Set();
     let simplified = false;
     let title = '';
     // Headings nest by level; rows outside lists sit one level under the current heading.
@@ -30036,16 +30117,11 @@ function parseMarkdown(input) {
             }
             // A quote marker inside a list item is just text.
             const depth = sectionDepth() + listStack.length;
-            // A numbered item numbers its parent's list: the item it sits in, else its heading. With
-            // neither (a numbered list at the very top of a file), it is the document's top-level list.
-            const numberedItem = /^\d/.test(li[2]);
-            const parent = listStack.length ? listStack[listStack.length - 1].row : headingStack.length ? headingStack[headingStack.length - 1].row : null;
-            if (numberedItem && parent)
-                parent.numbered = true;
             headingForNote = null;
             const row = newRow(content, depth, { isCheckbox, checked });
-            if (numberedItem && !parent)
-                topNumberedRows.add(row);
+            // A `1.` item is a numbered row (a checkbox item stays a checkbox: Sakura numbers around it).
+            if (/^\d/.test(li[2]) && !isCheckbox)
+                row.numberedItem = true;
             listStack.push({ markerIndent, contentIndent, row });
             blankSeen = false;
             continue;
@@ -30096,12 +30172,9 @@ function parseMarkdown(input) {
         blankSeen = false;
     }
     flushPara();
-    // The top-level list is numbered when every top-level row came from a numbered item (checkbox
-    // items are skipped by the numbering, so they may sit in it too).
-    const topRows = rows.filter((r) => (r.depth || 0) === 0);
-    const top = { numbered: topRows.length > 0 && topRows.every((r) => topNumberedRows.has(r) || (r.isCheckbox && !r.heading)) && topRows.some((r) => topNumberedRows.has(r)) };
-    // Numbers typed into the words ("1. Step", "2. Step") become a real numbered list.
-    repairTypedNumbers(rows, top);
+    // Numbers typed into the words ("1. Step", "2. Step", or "## 1. Plan" headings as Sakura's own
+    // export writes them) become numbered rows.
+    repairTypedNumbers(rows);
     function handleHeading(level, rawText) {
         closeLists();
         const text = rawText.trim();
@@ -30125,7 +30198,7 @@ function parseMarkdown(input) {
         headingStack.push({ level, depth, row: headingForNote });
         blankSeen = false;
     }
-    return { title, rows, simplified, topNumbered: top.numbered };
+    return { title, rows, simplified };
 }
 
 /* GENERATED:markdownImport:END */
@@ -30405,16 +30478,15 @@ function mdGridToTable(grid) {
  * The whole document as Markdown. Rows with a heading style whose ancestors are all headings
  * become `##`… headings (the title is `#`); every other row is a `- ` list item under its nearest
  * heading. Notes, tables and mentions follow their row: indented under a list item, plain under a
- * heading. `opts.topNumbered` is the document's own switch for its top-level rows (`1.` items).
+ * heading. Numbered rows (listNumbers.ts) are `1.` items.
  */
-function mdSerializeDocument(title, rows, opts = {}) {
+function mdSerializeDocument(title, rows) {
     const out = ['# ' + mdInline((title || 'Untitled').trim() || 'Untitled', [], true), ''];
     const headingAt = []; // per depth: is the open row at this depth a heading block?
     // Per depth: the column a list item's words start at, so its children indent under them
     // (2 for "- ", 3 for "1. ", 4 for "10. "); -1 for a heading.
     const contentCol = [];
-    // topNumbered: the document numbers its top-level rows (owner 2026-12-17).
-    const listNums = computeListNumbers(rows, !!opts.topNumbered);
+    const listNums = computeListNumbers(rows);
     let prevWasList = false;
     const blank = () => { if (out[out.length - 1] !== '')
         out.push(''); };
@@ -31348,8 +31420,9 @@ function clipWordCount(text) {
 
 /* GENERATED:clipboardStructure:END */
 function nodesToOutlineXml(list,startIdx,parentDepth){return nodesToOutlineXmlCore(list,startIdx,parentDepth,true,stripHtmlToText)}
-function serializeOpml(scopeNodes=nodes){return serializeOpmlCore(scopeNodes,getMeta().title,true,stripHtmlToText,new Date(),scopeNodes===nodes&&topNumbered)}
-// The document's switch for its top-level list, from an OPML file's <body _numbered="true">.
+function serializeOpml(scopeNodes=nodes){return serializeOpmlCore(scopeNodes,getMeta().title,true,stripHtmlToText,new Date())}
+// A file written between 2026-12-17 and the per-row lists numbered its top level with
+// <body _numbered="true"> (and a row's children with the row's own _numbered).
 function opmlTopNumbered(xmlText){ try{ const d=new DOMParser().parseFromString(xmlText,'application/xml'); const b=d.querySelector('opml > body')||d.querySelector('body'); return !!b&&b.getAttribute('_numbered')==='true'; }catch(e){ return false; } }
 function exportOpml(){const title=(getMeta().title||'tree').replace(/[\\/:*?"<>|]+/g,'_'); downloadBlob(`${title}.opml`,'text/x-opml;charset=utf-8',serializeOpml(withoutNoExportNodes(getScopedNodes(true)))); noExportToast(getScopedNodes(true))}
 
@@ -31384,7 +31457,7 @@ function parseOpmlToTreeNodes(xmlText){
         let isCheckbox=false; let checked=false;
         const cbMatch=text.match(/^\[( |x)\]\s?(.*)$/i);
         if(cbMatch){isCheckbox=true; checked=cbMatch[1].toLowerCase()==='x'; text=cbMatch[2];}
-        out.push({text,depth,note,isCheckbox,checked,styles:emptyStyles(),...(child.getAttribute('_numbered')==='true'?{numbered:true}:{})});
+        out.push({text,depth,note,isCheckbox,checked,styles:emptyStyles(),...(child.getAttribute('_listNumber')==='true'&&!isCheckbox?{numberedItem:true}:{}),...(child.getAttribute('_numbered')==='true'?{numbered:true}:{})});
         walk(child,depth+1);
       }
     });
@@ -31404,9 +31477,9 @@ function importOpmlText(xmlText){
   const mapped=parsed.map(n=>makeNodeFromTyped(n.text||'',n.depth,null,n.styles||emptyStyles(),sakuraSanitizeRichHtml(n.note||''),!!n.isCheckbox,Array.isArray(n.tables)?n.tables.map(t=>tidyTableHtml(sakuraSanitizeRichHtml(t))):n.tables));
   // makeNode() has no `checked` parameter (every new node starts unchecked) — apply the
   // checkbox state parsed out of the OPML text as a second pass instead of losing it.
-  mapped.forEach((node,i)=>{ if(parsed[i].isCheckbox && parsed[i].checked) node.checked=true; if(parsed[i].numbered) node.numbered=true; });
+  mapped.forEach((node,i)=>{ if(parsed[i].isCheckbox && parsed[i].checked) node.checked=true; if(parsed[i].numberedItem) node.numberedItem=true; if(parsed[i].numbered) node.numbered=true; });
+  migrateLegacyNumbering(mapped,opmlTopNumbered(xmlText));
   nodes=mapped;
-  topNumbered=opmlTopNumbered(xmlText);
   rebuildParentIds();
   selectedId=mapped[0]?.id??null; selectAllMode=false; clearMultiSelection(); selectionAnchorId=selectedId; editingId=null; flashNodeId=null;
   render();
@@ -31431,11 +31504,10 @@ function importMarkdownText(text,fileName){
   const mapped=parsed.rows.map(r=>{
     const n=makeNode(r.text,r.depth,null,{...emptyStyles(),heading:r.heading},sakuraSanitizeRichHtml(r.note||''),r.isCheckbox,r.tables.map(t=>tidyTableHtml(sakuraSanitizeRichHtml(t))),undefined,r.marks);
     if(r.isCheckbox&&r.checked){ n.checked=true; n.completedAt=Date.now(); }
-    if(r.numbered)n.numbered=true;
+    if(r.numberedItem)n.numberedItem=true;
     return n;
   });
   nodes=mapped;
-  topNumbered=!!parsed.topNumbered;
   rebuildParentIds();
   selectedId=mapped[0]?.id??null; selectAllMode=false; clearMultiSelection(); selectionAnchorId=selectedId; editingId=null; flashNodeId=null;
   const title=(parsed.title||String(fileName||'').replace(MD_FILE_RE,'')).trim();
@@ -31469,11 +31541,11 @@ function exportMarkdown(){
     for(const r of remarks.filter(r=>r.anchorNodeId===n.id)){ counts.remark++; const t=stripHtmlToText(r.title||r.text||'').trim(); mentions.push('Remark'+(t?': '+t:'')); }
     // Each table with its "show as" line, so the display comes back on import (tableDisplayHint.ts).
     const tbls=(Array.isArray(n.tables)?n.tables:[]).map(t=>{ const tb=htmlRoot(t).querySelector('table'); return tb?{grid:mdTableToGrid(tb),hint:tableDisplayHintLine(a=>tb.getAttribute(a))}:null; }).filter(t=>t&&t.grid.length);
-    return {text:n.text||'',marks:rowMarksOf(n),depth:n.depth||0,heading:n.styles?.heading||0,isCheckbox:!!n.isCheckbox,checked:!!n.checked,numbered:!!n.numbered,noteMd:n.note?mdFromNoteHtml(htmlRoot(n.note)):'',tables:tbls.map(t=>t.grid),tableHints:tbls.map(t=>t.hint),mentions};
+    return {text:n.text||'',marks:rowMarksOf(n),depth:n.depth||0,heading:n.styles?.heading||0,isCheckbox:!!n.isCheckbox,checked:!!n.checked,numberedItem:!!n.numberedItem,noteMd:n.note?mdFromNoteHtml(htmlRoot(n.note)):'',tables:tbls.map(t=>t.grid),tableHints:tbls.map(t=>t.hint),mentions};
   });
   const title=(getMeta().title||'').trim();
   const fileTitle=(title||'Untitled').replace(/[\\/:*?"<>|]+/g,'_');
-  downloadBlob(fileTitle+'.md','text/markdown;charset=utf-8',mdSerializeDocument(title||'Untitled',rows,{topNumbered}));
+  downloadBlob(fileTitle+'.md','text/markdown;charset=utf-8',mdSerializeDocument(title||'Untitled',rows));
   noExportToast(getScopedNodes(true));
   // Say what's only named in the file, e.g. "2 diagrams and 1 picture listed by name only".
   const parts=Object.entries(counts).filter(([,c])=>c).map(([k,c])=>c+' '+k+(c===1?'':'s'));
@@ -31800,6 +31872,9 @@ function onEditorKeyDownInner(e){const id=Number(e.target.id.replace('in-',''));
     // same way it already does for real text.
     // An empty to-do row ends the checklist first: Enter turns it into a plain row (as in Dynalist).
     if(currentNode.isCheckbox){ commitEdit(); pushUndo(); markDirty(); currentNode.isCheckbox=false; currentNode.checked=false; beginEdit(id,true); return }
+    // An empty numbered row ends the numbered list the same way: it gets its dot back (Google Docs,
+    // Notion; owner 2026-12-17). Enter again then works as on any blank row.
+    if(currentNode.numberedItem){ commitEdit(); pushUndo(); markDirty(); delete currentNode.numberedItem; currentNode.modifiedAt=Date.now(); beginEdit(id,true); return }
     const afterSubtree=nodes[getSubtreeEnd(nodes,idx)];
     const endsSubList=!afterSubtree||afterSubtree.depth<currentNode.depth;
     if(endsSubList&&currentNode.depth>0){ commitEdit(); selectedId=id; outdentSelected(); beginEdit(id,true); return }
@@ -31827,7 +31902,7 @@ function onEditorKeyDownInner(e){const id=Number(e.target.id.replace('in-',''));
         // instead (same as the right-click "Insert above" action) and
         // land the cursor on THAT new row, leaving this node's text/styles/children/fold state
         // completely untouched.
-        commitEdit(); insertSiblingBefore(id); return;
+        commitEdit(); insertSiblingBefore(id); { const from=nodes[getIndex(nodes,id)], nn=editingId!=null&&editingId!==id?nodes[getIndex(nodes,editingId)]:null; if(from&&nn)continueNumberedList(from,nn); } return;
       }
       const liveValue=String(input?.textContent||'');
       if(splitAt>=liveValue.length){ commitEdit(); selectedId=id; if(rowListIsOpen(id))insertChildFirst(id,true); else insertSiblingAfter(id,true); continueChecklist(id); return; }
@@ -32051,7 +32126,7 @@ async function runQuickAction(action,ctxNodeId,anchorRect){
   if(action==='date-time'){if(selectedId!==null)insertDateTime(); return}
   if(action==='tags'){if(_ctxNodeId!==null)openTagManager(_ctxNodeId,anchorRect); return}
   if(action==='version-history'){if(_ctxNodeId!==null)openNodeVersionHistory(_ctxNodeId); return}
-  if(action==='numbered'){if(_ctxNodeId===null)return; const _ni=menuListOwnerIndex(_ctxNodeId); if(!hasListOwner(_ni))return; setListNumberedAt(_ni,!listNumberedAt(_ni)); return}
+  if(action==='numbered'){if(_ctxNodeId===null)return; setRowListNumbered(_ctxNodeId,null); return}
   if(action==='no-export'){if(_ctxNodeId===null)return; const _ni=getIndex(nodes,_ctxNodeId); if(_ni<0)return; const ids=multiSelectedIds.length>1&&multiSelectedIds.includes(_ctxNodeId)?multiSelectedIds.slice():[_ctxNodeId]; setNodesNoExport(ids,!nodes[_ni].noExport); return}
   if(action==='toggle-checkbox'){const _ri=getIndex(nodes,_ctxNodeId); if(_ri>=0){if(nodes[_ri].isCheckbox)removeCheckbox(_ctxNodeId); else convertToCheckbox(_ctxNodeId);} return}
   if(action==='toggle-checked'){if(multiSelectedIds.length>1)toggleCheckboxMulti(); else{const _ri2=getIndex(nodes,_ctxNodeId); if(_ri2>=0&&isCheckboxNode(nodes[_ri2]))toggleCheckbox(_ctxNodeId);} return}
@@ -32456,7 +32531,7 @@ const SHORTCUTS = {
   headingClear:   {combo:'mod+alt+0',     label:'Body text (clear heading)',category:'Formatting',       guarded:true,  action:()=>applyHeadingOption(0)},
   // Ctrl/Cmd+Shift+7 as in Google Docs and Word. On layouts where Shift+7 types "/" (Danish,
   // German…) that same press is Open Search (mod+/), and Search wins: rebind this one in Settings.
-  numberedList:   {combo:'mod+shift+7',   label:'Numbered/bulleted list',   category:'Formatting',       guarded:true,  action:()=>{const id=editingId!==null?editingId:selectedId; if(id!==null&&!selectAllMode)setRowListNumbered(id);}},
+  numberedList:   {combo:'mod+shift+7',   label:'Numbered/bulleted list',   category:'Formatting',       guarded:true,  action:()=>{const id=editingId!==null?editingId:selectedId; if(id!==null||selectAllMode)setRowListNumbered(id);}},
   newChild:       {combo:'mod+enter',     label:'Add child',                category:'Editing',          guarded:true,  action:()=>{if(selectedId!==null)insertChildFirst(selectedId,true);}},
   moveUp:         {combo:'alt+arrowup',   label:'Move row up',             category:'Editing',          guarded:true,  action:()=>moveSelected(-1)},
   moveDown:       {combo:'alt+arrowdown', label:'Move row down',           category:'Editing',          guarded:true,  action:()=>moveSelected(1)},
@@ -33600,12 +33675,12 @@ function headingInsertItems(all=true){
     icon:`<svg width="13" height="13" viewBox="0 0 24 24"><text x="12" y="17" text-anchor="middle" font-size="${level===0?17:14}" font-weight="600" font-family="Inter,sans-serif" fill="currentColor">${level===0?'T':'H'+level}</text></svg>`,
     data:{heading:String(level)}, onClick:()=>{ if(selectedId!==null)applyHeadingOption(level); }}));
 }
-// Numbered/bulleted list for the list the row is in (listOwnerIndex). The short list offers the
-// one that would change it; typing ("/num", "/bul") finds both, the current one ticked.
+// Numbered/bulleted list for the row, or the selected rows (listTargetIndexes). The short list
+// offers the one that would change them; typing ("/num", "/bul") finds both, the current one ticked.
 function listInsertItems(all){
-  if(selectedId===null||selectAllMode)return [];
-  const p=listOwnerIndex(selectedId); if(!hasListOwner(p))return [];
-  const on=listNumberedAt(p);
+  if(selectedId===null)return [];
+  const idxs=listTargetIndexes(selectedId); if(!idxs.length)return [];
+  const on=rowsAreNumbered(idxs);
   const svg=inner=>`<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${inner}</svg>`;
   const num={label:'Numbered list', icon:svg(CTX_ACTION_META.numbered.svg), checked:all&&on, data:{list:'numbered'}, onClick:()=>{ if(selectedId!==null)setRowListNumbered(selectedId,true); }};
   const bul={label:'Bulleted list', icon:svg('<line x1="9" y1="6" x2="21" y2="6"/><line x1="9" y1="12" x2="21" y2="12"/><line x1="9" y1="18" x2="21" y2="18"/><circle cx="4" cy="6" r="1" fill="currentColor"/><circle cx="4" cy="12" r="1" fill="currentColor"/><circle cx="4" cy="18" r="1" fill="currentColor"/>'), checked:all&&!on, data:{list:'bulleted'}, onClick:()=>{ if(selectedId!==null)setRowListNumbered(selectedId,false); }};
@@ -35754,9 +35829,9 @@ function swipeAxis(dx, dy, slop = 10) {
     menuNodeId=id;
     menu.querySelector('.prm-title').textContent=nodes[i].text||'Untitled row';
     menu.querySelector('[data-act="checkbox"]').textContent=isCheckboxNode(nodes[i])?'Remove checkbox':'Checkbox';
-    // Numbered list (owner 2026-11-26: it was only in the computer's menu): on a row with rows under
-    // it, those; on a row inside a list, that list (owner 2026-12-14).
-    const nb=menu.querySelector('[data-act="numbered"]'); const li=menuListOwnerIndex(id); nb.hidden=!hasListOwner(li); nb.textContent=listNumberedAt(li)?'Bulleted list':'Numbered list';
+    // Numbered list (owner 2026-11-26: it was only in the computer's menu): this row, numbered or
+    // bulleted (owner 2026-12-17: per row). A checkbox row keeps its box.
+    const nb=menu.querySelector('[data-act="numbered"]'); const li=listTargetIndexes(id); nb.hidden=!li.length; nb.textContent=rowsAreNumbered(li)?'Bulleted list':'Numbered list';
     menu.querySelector('[data-act="note"]').textContent=nodes[i].note&&String(nodes[i].note).trim()?'Edit note':'Add a note';
     menu.querySelector('[data-act="thread"]').textContent=nodeThread(id).length?'Add to thread':'Start a thread';
     menu.querySelectorAll('[data-act^="m-"]').forEach(b=>b.setAttribute('aria-pressed',String((nodes[i].marker||'')===b.dataset.act.slice(2))));
@@ -35797,7 +35872,7 @@ function swipeAxis(dx, dy, slop = 10) {
     else if(act==='thread')runQuickAction('remark',id);
     else if(/^m-(confirmed|followup|parked)$/.test(act)){ setNodeMarker(id,act.slice(2)); render(); }
     else if(act==='checkbox')runQuickAction('toggle-checkbox',id);
-    else if(act==='numbered'){ const j=menuListOwnerIndex(id); if(hasListOwner(j))setListNumberedAt(j,!listNumberedAt(j)); }
+    else if(act==='numbered'){ setRowListNumbered(id,null); }
     else if(act==='delete')runQuickAction('delete',id);
     else if(/^h[123]$/.test(act))applyHeadingOption(Number(act.slice(1)));
   });
@@ -37518,7 +37593,7 @@ function renderPreviewBody(){
   const HEADING_GAP_LOOSE={1:'26px',2:'20px',3:'16px',4:'13px',5:'11px',6:'9px',7:'9px'};
   const HEADING_GAP_TIGHT={1:'12px',2:'10px',3:'8px',4:'6px',5:'5px',6:'4px',7:'4px'};
   // Numbered lists count only the rows that print (rows left out of the export don't take a number).
-  const pvListNums=new Map(); { const kept=withoutNoExportNodes(nodes); computeListNumbers(kept,topNumbered).forEach((n,i)=>{ if(n)pvListNums.set(kept[i].id,n); }); }
+  const pvListNums=new Map(); { const kept=withoutNoExportNodes(nodes); computeListNumbers(kept).forEach((n,i)=>{ if(n)pvListNums.set(kept[i].id,n); }); }
   nodes.forEach((node,idx)=>{
     if(skipDepth!==null){ if(node.depth>skipDepth){return;} else {skipDepth=null;} }
     if(node.noExport){ skipDepth=node.depth; return; }

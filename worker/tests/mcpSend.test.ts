@@ -109,22 +109,20 @@ describe('sending a draft', () => {
   });
 });
 
-describe('numbered lists in a draft', () => {
-  it('a 1. 2. list, or numbers typed into bullets, becomes a numbered list', () => {
+describe('numbered lists in a draft (per row, owner 2026-12-17)', () => {
+  it('a 1. 2. list, or numbers typed into bullets, becomes numbered rows', () => {
     const r = buildDraft({ title: 'T', markdown: '## Steps\n\n1. Create\n2. Confirm\n\n## Flow\n\n- 1. Read\n- 2. Write\n' }, NOW);
     if (typeof r === 'string') throw new Error(r);
     const nodes = r.doc.nodes as Array<Record<string, unknown>>;
-    expect(nodes.map((n) => [n.text, !!n.numbered])).toEqual([
-      ['Steps', true], ['Create', false], ['Confirm', false], ['Flow', true], ['Read', false], ['Write', false],
+    expect(nodes.map((n) => [n.text, !!n.numberedItem])).toEqual([
+      ['Steps', false], ['Create', true], ['Confirm', true], ['Flow', false], ['Read', true], ['Write', true],
     ]);
   });
-  it('a 1. 2. list at the very top numbers the document\'s top level (owner 2026-12-17)', () => {
+  it('a 1. 2. list at the very top gives numbered top-level rows, and no document switch', () => {
     const r = buildDraft({ title: 'T', markdown: '1. Create\n2. Confirm\n' }, NOW);
     if (typeof r === 'string') throw new Error(r);
-    expect(r.doc.topNumbered).toBe(true);
-    const plain = buildDraft({ title: 'T', markdown: '- Create\n- Confirm\n' }, NOW);
-    if (typeof plain === 'string') throw new Error(plain);
-    expect('topNumbered' in plain.doc).toBe(false);
+    expect((r.doc.nodes as Array<Record<string, unknown>>).map((n) => !!n.numberedItem)).toEqual([true, true]);
+    expect('topNumbered' in r.doc).toBe(false);
   });
 });
 

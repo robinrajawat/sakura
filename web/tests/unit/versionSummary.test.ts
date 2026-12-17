@@ -99,11 +99,19 @@ describe('version changes beyond words (owner 2026-11-25)', () => {
   });
 });
 
-describe('top-level numbering in versions (owner 2026-12-17)', () => {
-  it('counts as a change, and restore names it', () => {
-    const c = summarizeVersionChange({ nodes: [] }, { nodes: [], topNumbered: true });
-    expect(formatVersionSummary(c)).toContain('numbering changed');
-    const plan = restorePlan({ nodes: [], topNumbered: true }, { nodes: [] }, (r) => String(r.text ?? ''));
-    expect(plan.doc).toContainEqual({ what: 'numbering', now: 'Numbered', ver: 'Bulleted' });
+describe('numbered rows in versions (per row, owner 2026-12-17)', () => {
+  it('a row numbered or bulleted counts as an edit, and restore names it', () => {
+    const c = summarizeVersionChange({ nodes: [{ id: 1, text: 'a', depth: 0 }] }, { nodes: [{ id: 1, text: 'a', depth: 0, numberedItem: true }] });
+    expect(c.rowsEdited).toBe(1);
+    const plan = restorePlan({ nodes: [{ id: 1, text: 'a', depth: 0, numberedItem: true }] }, { nodes: [{ id: 1, text: 'a', depth: 0 }] }, (r) => String(r.text ?? ''));
+    expect(plan.rows[0].details).toContain('No longer numbered');
+  });
+
+  it('an older version numbered the old way reads as the same numbered rows', () => {
+    const old = { nodes: [{ id: 1, text: 'P', depth: 0, numbered: true }, { id: 2, text: 'a', depth: 1 }, { id: 3, text: 'b', depth: 0 }], topNumbered: true };
+    const now = { nodes: [{ id: 1, text: 'P', depth: 0, numberedItem: true }, { id: 2, text: 'a', depth: 1, numberedItem: true }, { id: 3, text: 'b', depth: 0, numberedItem: true }] };
+    expect(formatVersionSummary(summarizeVersionChange(old, now))).toBe('No changes to the content');
+    expect(restorePlan(now, old, (r) => String(r.text ?? ''))).toEqual({ rows: [], diagrams: [], doc: [] });
+    expect(old.nodes[0].numbered).toBe(true); // the copy itself is left as it is
   });
 });
