@@ -114,13 +114,13 @@ function cutTypedNumber(row: TypedNumberRow, cut: number): void {
 }
 
 /**
- * Repairs numbers typed into the words ("1. Warehouse document is created", "2. …"), as an AI
- * draft or a pasted list often has them: a run of two or more rows side by side under the same
- * parent, typed 1., 2., 3.… in order, loses the typed numbers (formatting marks shift with the
- * words) and becomes numbered rows. Anything less regular is left exactly as typed. Changes `list`
- * in place; returns how many runs it repaired.
+ * Marks runs of numbered rows from the numbers they came with: `typed[i]` is the number row i
+ * had (its "2." in a pasted list or Markdown, 0 for none). Two or more rows side by side under the
+ * same parent, numbered 1, 2, 3… in order, become numbered rows; anything less regular is left as
+ * it is. Checkbox rows can't sit in a run. Calls `onRun` with each run's row indexes; returns how
+ * many runs it found. Changes `list` in place.
  */
-export function repairTypedNumbers(list: TypedNumberRow[]): number {
+export function markNumberedRuns(list: NumberableRow[], typed: number[], onRun?: (rows: number[]) => void): number {
   // Each parent's children, in order (-1: the top level).
   const kids = new Map<number, number[]>();
   const open: number[] = [];
@@ -132,26 +132,35 @@ export function repairTypedNumbers(list: TypedNumberRow[]): number {
     kids.get(parent)!.push(i);
     open[d] = i;
   });
-  let repaired = 0;
+  let runs = 0;
   kids.forEach((rows) => {
     let k = 0;
     while (k < rows.length) {
-      const first = typedNumberOf(list[rows[k]].text);
-      if (!first || first[0] !== 1 || list[rows[k]].isCheckbox) { k++; continue; }
-      const run: Array<[number, number]> = [[rows[k], first[1]]];
+      if (typed[rows[k]] !== 1 || list[rows[k]].isCheckbox) { k++; continue; }
+      const run = [rows[k]];
       let j = k + 1;
-      while (j < rows.length) {
-        const t = typedNumberOf(list[rows[j]].text);
-        if (!t || t[0] !== run.length + 1 || list[rows[j]].isCheckbox) break;
-        run.push([rows[j], t[1]]);
-        j++;
-      }
+      while (j < rows.length && typed[rows[j]] === run.length + 1 && !list[rows[j]].isCheckbox) run.push(rows[j++]);
       if (run.length >= 2) {
-        run.forEach(([i, cut]) => { cutTypedNumber(list[i], cut); list[i].numberedItem = true; });
-        repaired++;
+        run.forEach((i) => { list[i].numberedItem = true; });
+        if (onRun) onRun(run);
+        runs++;
       }
       k = j;
     }
   });
-  return repaired;
+  return runs;
+}
+
+/**
+ * Repairs numbers typed into the words ("1. Warehouse document is created", "2. …"), as an AI
+ * draft or a pasted list often has them: a run of two or more rows side by side under the same
+ * parent, typed 1., 2., 3.… in order, loses the typed numbers (formatting marks shift with the
+ * words) and becomes numbered rows. Anything less regular is left exactly as typed. Changes `list`
+ * in place; returns how many runs it repaired.
+ */
+export function repairTypedNumbers(list: TypedNumberRow[]): number {
+  const found = list.map((r) => typedNumberOf(r.text));
+  return markNumberedRuns(list, found.map((t) => (t ? t[0] : 0)), (run) => {
+    run.forEach((i) => cutTypedNumber(list[i], found[i]![1]));
+  });
 }

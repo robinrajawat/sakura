@@ -11,6 +11,8 @@
  * back to the plain-text reading whenever this would keep fewer words.
  */
 
+import { markNumberedRuns } from './listNumbers';
+
 export interface ClipMark {
   s: number;
   e: number;
@@ -28,6 +30,8 @@ export interface ClipRow {
   checked: boolean;
   /** Table elements' outerHTML, unsanitized: the caller cleans them. */
   tables: string[];
+  /** A numbered row (listNumbers.ts): an <ol> item, or Word's 1., 2., 3. list paragraphs. */
+  numberedItem?: boolean;
 }
 
 interface ClipNode {
@@ -58,6 +62,21 @@ function clipstStyle(n: ClipNode): string {
 function clipstHidden(n: ClipNode): boolean {
   const st = clipstStyle(n);
   return /display\s*:\s*none/.test(st) || /mso-list\s*:\s*ignore/.test(st) || clipstAttr(n, 'aria-hidden') === 'true' && clipstTag(n) !== 'LI';
+}
+/** The number Word printed before a list paragraph ("2." in its mso-list:Ignore span), or 0. */
+function clipstWordNumber(el: ClipNode): number {
+  let found = 0;
+  const look = (n: ClipNode, depth: number) => {
+    if (found || depth > 4 || n.nodeType !== 1) return;
+    if (/mso-list\s*:\s*ignore/.test(clipstStyle(n))) {
+      const m = /^\s*(\d{1,3})[.)]/.exec(n.textContent || '');
+      found = m ? Number(m[1]) : -1;
+      return;
+    }
+    for (const c of Array.from(n.childNodes)) look(c, depth + 1);
+  };
+  look(el, 0);
+  return found > 0 ? found : 0;
 }
 function clipstIsBlock(n: ClipNode): boolean {
   return n.nodeType === 1 && CLIPST_BLOCK_TAGS.has(clipstTag(n));
@@ -172,6 +191,8 @@ function clipstCheckbox(li: ClipNode): { isCheckbox: boolean; checked: boolean }
  */
 export function readClipboardStructure(root: ClipNode): ClipRow[] {
   const rows: ClipRow[] = [];
+  // Numbers a row came with but that only count in a run (Word's list paragraphs).
+  const typed = new Map<ClipRow, number>();
   const headingStack: { level: number; depth: number }[] = [];
   const sectionDepth = () => (headingStack.length ? headingStack[headingStack.length - 1].depth + 1 : 0);
 
@@ -188,6 +209,7 @@ export function readClipboardStructure(root: ClipNode): ClipRow[] {
     }
     if (!text && !(extra.tables && extra.tables.length)) return null;
     const row: ClipRow = { text, marks, depth: Math.max(0, depth), heading: 0, tables: [], ...extra, isCheckbox, checked };
+    if (isCheckbox || !row.numberedItem) delete row.numberedItem;
     rows.push(row);
     return row;
   };
@@ -205,6 +227,8 @@ export function readClipboardStructure(root: ClipNode): ClipRow[] {
 
   const list = (el: ClipNode, level: number) => {
     let lastItem: ClipRow | null = null;
+    // An <ol>'s items are numbered rows (owner 2026-12-17: a pasted numbered list kept its numbers).
+    const ordered = clipstTag(el) === 'OL';
     for (const c of Array.from(el.childNodes)) {
       if (c.nodeType !== 1 || clipstHidden(c)) continue;
       const tag = clipstTag(c);
@@ -222,7 +246,7 @@ export function readClipboardStructure(root: ClipNode): ClipRow[] {
       // <li><p>…</p><p>…</p></li> (Word on the web, Google Docs): the paragraphs are one item.
       const inl = clipstInline(inlineKids, {});
       const box = clipstCheckbox(c);
-      lastItem = pushRow(inl, sectionDepth() + level, box) ?? lastItem;
+      lastItem = pushRow(inl, sectionDepth() + level, { ...box, ...(ordered ? { numberedItem: true } : {}) }) ?? lastItem;
       for (const k of later) {
         const kt = clipstTag(k);
         if (kt === 'UL' || kt === 'OL') list(k, level + 1);
@@ -258,14 +282,18 @@ export function readClipboardStructure(root: ClipNode): ClipRow[] {
     const wl = /mso-list\s*:\s*l\d+\s+level(\d+)/.exec(st);
     if (wl) {
       const inl = clipstInline(Array.from(el.childNodes), {});
+      let num = clipstWordNumber(el);
       // Word's own bullet/number text, when it wasn't marked mso-list:Ignore.
       const lead = /^(?:[·•o§▪▫■□\-–]|\d{1,3}[.)]|[a-zA-Z][.)]|[ivxIVX]{1,5}[.)])\s+/.exec(inl.text);
       if (lead) {
+        const d = /^(\d{1,3})[.)]/.exec(lead[0]);
+        if (d && !num) num = Number(d[1]);
         const cut = lead[0].length;
         inl.text = inl.text.slice(cut);
         inl.marks = inl.marks.map((m) => ({ ...m, s: Math.max(0, m.s - cut), e: m.e - cut })).filter((m) => m.e > m.s);
       }
-      pushRow(inl, sectionDepth() + Math.max(0, +wl[1] - 1));
+      const row = pushRow(inl, sectionDepth() + Math.max(0, +wl[1] - 1));
+      if (row && num) typed.set(row, num);
       return;
     }
     const kids = Array.from(el.childNodes);
@@ -303,6 +331,8 @@ export function readClipboardStructure(root: ClipNode): ClipRow[] {
     }
     block(c);
   }
+  // Word's 1., 2., 3. list paragraphs side by side become numbered rows.
+  if (typed.size) markNumberedRuns(rows, rows.map((r) => typed.get(r) || 0));
   return rows;
 }
 

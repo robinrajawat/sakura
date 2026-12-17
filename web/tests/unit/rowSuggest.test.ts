@@ -109,7 +109,7 @@ describe('parseRowOps rejects what it can\'t apply, with every reason', () => {
       'Change 3: row 6 has rows under it; to delete them too, add "with_children": true.',
       'Change 4: a row can\'t be moved after or under itself or a row under it.',
       'Change 5: say where with exactly one of "after" or "under" (a row id, or the ref of a row this suggestion adds).',
-      'Change 6: say what to change: text, note, status, checkbox, checked or heading.',
+      'Change 6: say what to change: text, note, status, checkbox, checked, heading or numbered.',
       'Change 7: "status" must be agreed, follow-up, out of scope or none.'
     ]);
   });
@@ -208,5 +208,28 @@ describe('new diagrams under rows', () => {
     const res = applyRowOps(doc(), viaNew, [false, true], make);
     expect(res.diagrams).toEqual([]);
     expect(res.skipped).toBe(2);
+  });
+});
+
+describe('numbered rows (owner 2026-12-17)', () => {
+  it('adds numbered steps and numbers or un-numbers an existing row, typed numbers taken off', () => {
+    const rows = doc().map((r) => (r.id === 3 ? { ...r, numberedItem: true } : r));
+    const { ops, errors } = parseRowOps([
+      { op: 'add', under: 5, text: '1. **Plan** it', numbered: true },
+      { op: 'add', under: 5, text: 'Build', numbered: true },
+      { op: 'edit', row: 2, numbered: true },
+      { op: 'edit', row: 3, numbered: false }
+    ], rows);
+    expect(errors).toEqual([]);
+    expect(ops[0]).toMatchObject({ text: 'Plan it', numbered: true });
+    expect(ops[0].marks).toEqual([{ s: 0, e: 4, k: 'b' }]);
+    expect(reviewRowOps(rows, ops).map((r) => r.details)).toEqual([['Numbered'], ['Numbered'], ['Numbered'], ['No longer numbered']]);
+    const out = applyAll(rows, ops).rows as Row[];
+    expect(out.filter((r) => r.numberedItem).map((r) => r.text)).toEqual(['Pricing', 'Plan it', 'Build']);
+  });
+  it('an edit that only says numbered is a change; words typed with a number stay as typed without it', () => {
+    const { ops, errors } = parseRowOps([{ op: 'edit', row: 6, text: '2. Old step' }], doc());
+    expect(errors).toEqual([]);
+    expect(ops[0].text).toBe('2. Old step');
   });
 });
