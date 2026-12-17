@@ -313,7 +313,10 @@ export function mdSerializeDocument(title: string, rows: MdExportRow[], opts: { 
     if (isHeading) {
       contentCol[depth] = -1;
       blank();
-      out.push('#'.repeat(Math.min(6, depth + 2)) + ' ' + mdInline(r.text, r.marks) + idTag);
+      // A heading in a numbered list keeps its number in its words ("## 2. Plan"), as the editor
+      // shows it, so the list items after it don't start at 3 with nothing above (owner 2026-12-17).
+      const num = listNums[ri] ? listNums[ri] + '. ' : '';
+      out.push('#'.repeat(Math.min(6, depth + 2)) + ' ' + num + mdInline(r.text, r.marks) + idTag);
       if (blocks.length) { out.push(''); out.push(...blocks); }
       out.push('');
       prevWasList = false;

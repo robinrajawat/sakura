@@ -1,8 +1,9 @@
 /**
  * Document suggestions from AI assistants (owner 2026-12-16, docs/document-suggestions-plan.md):
  * an assistant suggests changes to rows of one document -- edit a row's words, note, status or
- * checkbox, add rows, delete rows, move rows, replace a table -- and the person reviews each change
- * and applies the ones they keep. Shared by the Worker (reading and checking what the assistant
+ * checkbox, add rows, delete rows, move rows, replace a table, add a diagram under a row -- and the
+ * person reviews each change and applies the ones they keep. (Owner 2026-12-17: an assistant asked
+ * for diagrams in an existing document could only send a whole new draft; "fix it properly".) Shared by the Worker (reading and checking what the assistant
  * sent) and the app (the review list and applying it), so both agree on every rule.
  *
  * An edit is a list of operations on row ids, not a rewritten section: untouched rows keep
@@ -33,7 +34,7 @@ export interface SuggestRow {
 
 /** One change, as stored in a suggestion (the Worker's cleaned form of what the assistant sent). */
 export interface RowOp {
-  op: 'edit' | 'add' | 'delete' | 'move' | 'table';
+  op: 'edit' | 'add' | 'delete' | 'move' | 'table' | 'diagram';
   /** The row changed, deleted, moved or holding the table. */
   row?: string;
   /** Where an added or moved row goes: after this row (and its rows), or as the last row under it. */
@@ -55,6 +56,9 @@ export interface RowOp {
   /** Table: which of the row's tables (its count = add a new one). */
   table?: number;
   tableHtml?: string;
+  /** Diagram: a new draw.io drawing under `row` (a row id, or new:k for a row this suggestion adds). */
+  diagramXml?: string;
+  diagramTitle?: string;
   /** rowSig of `row` (edit, delete, move, table) or of the anchor (add) when the assistant read it. */
   base?: string;
 }
@@ -63,6 +67,19 @@ export const ROW_SUGGEST_MAX_OPS = 200;
 const ROW_TEXT_MAX = 2000;
 const ROW_NOTE_MAX = 20000;
 const ROW_TABLE_MAX = 50000;
+/** draw.io XML per diagram, as for a draft (send_document) and a diagram suggestion. */
+export const ROW_DIAGRAM_MAX = 200_000;
+/** New diagrams per suggestion: each can be large, and the whole suggestion is one record. */
+export const ROW_SUGGEST_MAX_DIAGRAMS = 5;
+const ROW_DIAGRAM_TITLE_MAX = 120;
+/** The checks every drawing gets before it's stored: draw.io XML, no DOCTYPE or entities. */
+export function basicDrawioXml(xml: string): string | null {
+  const x = String(xml || '').trim();
+  if (!x || x.length > ROW_DIAGRAM_MAX) return null;
+  if (!/^(<\?xml[^>]*>\s*)?<(mxfile|mxGraphModel)\b/.test(x)) return null;
+  if (/<!DOCTYPE|<!ENTITY/i.test(x)) return null;
+  return x;
+}
 const ROW_STATUS_WORDS: Record<string, RowStatus> = {
   agreed: 'confirmed', confirmed: 'confirmed', decided: 'confirmed',
   'follow-up': 'followup', followup: 'followup', 'follow up': 'followup', open: 'followup',
@@ -109,9 +126,10 @@ function tableHtmlFromMarkdown(md: string): string {
 /**
  * The assistant's operations checked against the document's rows and cleaned into RowOps. Any
  * problem makes the whole suggestion fail with every reason listed, so the assistant can fix and
- * send again; nothing partial is stored.
+ * send again; nothing partial is stored. `cleanXml` cleans a new diagram's draw.io XML (the Worker
+ * passes its own cleaner), null when it isn't usable.
  */
-export function parseRowOps(input: unknown, rows: SuggestRow[]): { ops: RowOp[]; errors: string[] } {
+export function parseRowOps(input: unknown, rows: SuggestRow[], cleanXml: (xml: string) => string | null = basicDrawioXml): { ops: RowOp[]; errors: string[] } {
   const errors: string[] = [];
   const list = Array.isArray(input) ? input : [];
   if (!list.length) return { ops: [], errors: ['Send at least one change in "changes".'] };
@@ -121,13 +139,14 @@ export function parseRowOps(input: unknown, rows: SuggestRow[]): { ops: RowOp[];
   const byId = (id: string) => work.findIndex((r) => rsStr(r.id) === id);
   const refs = new Map<string, number>();
   let fresh = 0;
+  let diagramCount = 0;
   const ops: RowOp[] = [];
   list.forEach((raw, k) => {
     const n = k + 1;
     const err = (m: string) => errors.push(`Change ${n}: ${m}`);
     const o = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
     const kind = rsStr(o.op).trim().toLowerCase();
-    if (!['edit', 'add', 'delete', 'move', 'table'].includes(kind)) return err('"op" must be edit, add, delete, move or table.');
+    if (!['edit', 'add', 'delete', 'move', 'table', 'diagram'].includes(kind)) return err('"op" must be edit, add, delete, move, table or diagram.');
     const resolve = (v: unknown): string | null => {
       const id = cleanRowId(v);
       if (!id) return null;
@@ -223,6 +242,20 @@ export function parseRowOps(input: unknown, rows: SuggestRow[]): { ops: RowOp[];
       if (!place({ from: t.i, to: end })) return;
       op.base = rowSig(work[t.i]);
       work = moveBlock(work, t.i, end, op.after, op.under);
+    } else if (kind === 'diagram') {
+      // A new diagram under a row: one there now, or one this suggestion adds (its ref).
+      const at = resolve(o.row);
+      if (!at) return err(cleanRowId(o.row) ? `there is no row ${cleanRowId(o.row)} to put the diagram under.` : '"row" (the row the diagram goes under: a row id, or the ref of a row this suggestion adds) is required.');
+      if (++diagramCount > ROW_SUGGEST_MAX_DIAGRAMS) return err(`at most ${ROW_SUGGEST_MAX_DIAGRAMS} new diagrams per suggestion; send the rest in another one after this is applied.`);
+      const raw = rsStr(o.xml);
+      if (raw.trim().length > ROW_DIAGRAM_MAX) return err(`"xml" is over ${ROW_DIAGRAM_MAX / 1000} KB.`);
+      const xml = basicDrawioXml(raw) ? cleanXml(raw) : null;
+      if (!xml) return err('"xml" must be a whole draw.io drawing (<mxfile> or <mxGraphModel>).');
+      op.row = at; op.diagramXml = xml;
+      const title = rsStr(o.title).replace(/\s+/g, ' ').trim().slice(0, ROW_DIAGRAM_TITLE_MAX);
+      if (title) op.diagramTitle = title;
+      const ai = byId(at);
+      if (ai >= 0) op.base = rowSig(work[ai]);
     } else {
       const t = target(); if (!t) return;
       const md = rsStr(o.markdown);
@@ -324,6 +357,11 @@ export function reviewRowOps(rows: SuggestRow[], ops: RowOp[], extras: (ids: str
       if (!anchor) out.missing = true;
       out.newText = anchor;
     }
+    if (op.op === 'diagram') {
+      out.newText = op.diagramTitle || '';
+      // A diagram doesn't change its row: a row edited since is still the right place for it.
+      out.stale = false;
+    }
     if (op.op === 'table') out.details.push((r && Array.isArray(r.tables) && (op.table ?? 0) < r.tables.length) ? 'Table updated' : 'Adds a table');
     return out;
   });
@@ -334,12 +372,14 @@ export function reviewRowOps(rows: SuggestRow[], ops: RowOp[], extras: (ids: str
  * from an add. Rows that are edited are copied, never changed in place. A change whose row is gone,
  * or that depends on an unticked add, is skipped.
  */
-export function applyRowOps<R extends SuggestRow>(rows: R[], ops: RowOp[], ticked: boolean[], make: (op: RowOp, depth: number) => R): { rows: R[]; applied: number; skipped: number; touched: string[] } {
+export function applyRowOps<R extends SuggestRow>(rows: R[], ops: RowOp[], ticked: boolean[], make: (op: RowOp, depth: number) => R): { rows: R[]; applied: number; skipped: number; touched: string[]; diagrams: Array<{ op: RowOp; rowId: string }> } {
   let work = rows.slice();
   const newIds = new Map<string, string>(); // 'new:k' → the made row's id
   let addIndex = 0;
   let applied = 0, skipped = 0;
   const touched: string[] = [];
+  // New diagrams aren't rows: they're returned with the id of the row they go under, for the caller to make.
+  const diagrams: Array<{ op: RowOp; rowId: string }> = [];
   const idOf = (ref?: string) => (ref && ref.startsWith('new:') ? newIds.get(ref) : ref);
   const at = (ref?: string) => { const id = idOf(ref); return id == null ? -1 : work.findIndex((r) => rsStr(r.id) === id); };
   const setFields = (r: R, op: RowOp): R => {
@@ -369,6 +409,11 @@ export function applyRowOps<R extends SuggestRow>(rows: R[], ops: RowOp[], ticke
     }
     const i = at(op.row);
     if (i < 0) { skipped++; return; }
+    if (op.op === 'diagram') {
+      const rowId = rsStr(work[i].id);
+      diagrams.push({ op, rowId }); touched.push(rowId); applied++;
+      return;
+    }
     if (op.op === 'edit') {
       work[i] = setFields(work[i], op);
     } else if (op.op === 'delete') {
@@ -392,7 +437,7 @@ export function applyRowOps<R extends SuggestRow>(rows: R[], ops: RowOp[], ticke
     if (op.op !== 'delete') touched.push(rsStr(op.row));
     applied++;
   });
-  return { rows: work, applied, skipped, touched };
+  return { rows: work, applied, skipped, touched, diagrams };
 }
 
 /** How an outline row reads with its id, for get_document's row_ids: "Pricing {#12}". */

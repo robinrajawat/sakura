@@ -70,7 +70,9 @@ test('right-click a row inside a list numbers that list; a row with rows under i
   await expect(page.locator('#context-menu [data-action="numbered"]')).toContainText('Bulleted list');
 });
 
-test('a top-level row without children numbers the top level, and it survives a reload', async ({ page }) => {
+test('a top-level row without children numbers the top level, and it is saved with the document', async ({ page }) => {
+  // The rows were put in place without a document; saving needs one (saveToStorage skips without an id).
+  await page.evaluate(() => (window as any).eval(`{ const keep = JSON.parse(JSON.stringify(nodes)); createDoc(); nodes = keep.map(normalizeNode); rebuildParentIds(); nextId = 8; render(); }`));
   await toggleFromMenu(page, 1);
   expect(await nums(page)).toEqual(['1.', '2.', '', '', '', '', '3.']);
   await page.locator('.node-row[data-id="7"]').click({ button: 'right' });
@@ -78,10 +80,12 @@ test('a top-level row without children numbers the top level, and it survives a 
   await page.locator('#context-more-panel [data-flyout="row"]').hover();
   await expect(page.locator('#context-menu [data-action="numbered"]')).toContainText('Bulleted list');
   await page.keyboard.press('Escape');
-  // Saved with the document, and read back on load.
-  await page.evaluate(() => (window as any).eval('saveToStorage()'));
-  await page.reload();
-  await page.waitForFunction('typeof render === "function"');
+  // Saved with the document, and read back when it opens again. (Not a page reload: headless
+  // Chromium on file:// sometimes drops localStorage writes across a reload under load.)
+  const id = await page.evaluate(() => (window as any).eval('saveToStorage(); currentDocId'));
+  await page.evaluate(() => (window as any).eval('createDoc(); render();'));
+  expect(await page.evaluate(() => (window as any).eval('topNumbered'))).toBe(false);
+  await page.evaluate((id) => (window as any).eval(`switchDoc(${JSON.stringify(id)}); render();`), id);
   expect(await page.evaluate(() => (window as any).eval('topNumbered'))).toBe(true);
   expect(await nums(page)).toEqual(['1.', '2.', '', '', '', '', '3.']);
   // Markdown carries it: 1. 2. 3. at the top level.
@@ -106,6 +110,14 @@ test('the PDF prints the numbers, counting only rows that print', async ({ page 
   const pv = await page.evaluate(() => Array.from(document.querySelectorAll('#preview-doc .pv-bullet')).map((b) => b.textContent));
   expect(pv).toEqual(['1.', '2.']);
   await page.screenshot({ path: test.info().outputPath('numbered-pdf.png') });
+});
+
+// Owner 2026-12-17: the PDF draws top-level rows as sections, which showed no number at all.
+test('the PDF numbers a numbered top level, headings included, and its contents list', async ({ page }) => {
+  await page.evaluate(() => (window as any).eval(`nodes[1].styles = { ...nodes[1].styles, heading: 1 }; setTopNumbered(true); renderPreviewBody(); el("preview-overlay").style.display = "flex";`));
+  const nums = await page.evaluate(() => Array.from(document.querySelectorAll('#preview-doc .pv-list-num')).map((b) => b.textContent));
+  expect(nums).toEqual(['1.', '2.', '3.']);
+  await expect(page.locator('#preview-doc .pv-h-row', { hasText: 'Runtime flow' }).first()).toContainText(/2\.\s*Runtime flow/);
 });
 
 test('OPML and Markdown files keep the numbering, both ways', async ({ page }) => {

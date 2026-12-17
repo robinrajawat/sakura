@@ -93,3 +93,24 @@ describe('suggest_document_changes', () => {
     expect((await toolSuggestDocumentChanges(f.read, f.write, 'u1', args([{ op: 'edit', row: 2, text: 'x' }], { document_id: 'zz' }), [SUGGEST_SCOPE])).isError).toBe(true);
   });
 });
+
+// Owner 2026-12-17: new diagrams in an existing document, not a whole new draft.
+describe('suggest_document_changes with new diagrams', () => {
+  const XML = '<mxfile><diagram id="p"><mxGraphModel><root><mxCell id="0"/><mxCell id="1" parent="0" value="x" onclick="alert(1)"/></root></mxGraphModel></diagram></mxfile>';
+  it('stores a diagram under a row, cleaned like a draft\'s', async () => {
+    const f = fakes();
+    const r = await toolSuggestDocumentChanges(f.read, f.write, 'u1', args([{ op: 'add', under: 4, text: 'Architecture', ref: 'a' }, { op: 'diagram', row: 'a', title: 'Context', xml: XML }]), [SUGGEST_SCOPE], () => NOW);
+    expect(r.isError).toBe(false);
+    const ops = JSON.parse(String(f.created[0][1].ops));
+    expect(ops[1]).toMatchObject({ op: 'diagram', row: 'new:0', diagramTitle: 'Context' });
+    expect(ops[1].diagramXml).not.toContain('onclick');
+  });
+  it('says to send fewer diagrams when the suggestion is too large', async () => {
+    const f = fakes();
+    const big = '<mxfile>' + 'x'.repeat(150_000) + '</mxfile>';
+    const r = await toolSuggestDocumentChanges(f.read, f.write, 'u1', args([1, 2, 3].map(() => ({ op: 'diagram', row: 4, xml: big }))), [SUGGEST_SCOPE], () => NOW);
+    expect(r.isError).toBe(true);
+    expect(r.text).toContain('send fewer diagrams');
+    expect(f.created).toEqual([]);
+  });
+});

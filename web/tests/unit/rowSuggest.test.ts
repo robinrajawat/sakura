@@ -104,7 +104,7 @@ describe('parseRowOps rejects what it can\'t apply, with every reason', () => {
     ], doc());
     expect(ops).toEqual([]);
     expect(errors).toEqual([
-      'Change 1: "op" must be edit, add, delete, move or table.',
+      'Change 1: "op" must be edit, add, delete, move, table or diagram.',
       'Change 2: there is no row 99 (or an earlier change deletes it).',
       'Change 3: row 6 has rows under it; to delete them too, add "with_children": true.',
       'Change 4: a row can\'t be moved after or under itself or a row under it.',
@@ -154,5 +154,59 @@ describe('review and apply against the document as it is now', () => {
     const { ops } = parseRowOps([{ op: 'edit', row: 2, text: 'X', status: 'agreed' }, { op: 'move', row: 8, after: 1 }], rows);
     applyAll(rows, ops);
     expect(JSON.stringify(rows)).toBe(before);
+  });
+});
+
+// Owner 2026-12-17: an assistant could only add diagrams through a whole new draft.
+describe('new diagrams under rows', () => {
+  const XML = '<mxfile><diagram id="p"><mxGraphModel><root><mxCell id="0"/><mxCell id="1" parent="0"/></root></mxGraphModel></diagram></mxfile>';
+  it('goes under a row there now, or one the same suggestion adds', () => {
+    const { ops, errors } = parseRowOps([
+      { op: 'add', after: 8, text: 'Architecture', ref: 'arch' },
+      { op: 'diagram', row: 'arch', title: '  System   context ', xml: XML },
+      { op: 'diagram', row: '{#8}', xml: XML }
+    ], doc());
+    expect(errors).toEqual([]);
+    expect(ops[1]).toMatchObject({ op: 'diagram', row: 'new:0', diagramTitle: 'System context', diagramXml: XML });
+    expect(ops[2]).toMatchObject({ op: 'diagram', row: '8' });
+    expect(ops[2].diagramTitle).toBeUndefined();
+    const review = reviewRowOps(doc(), ops);
+    expect(review.slice(1).map((r) => [r.kind, r.rowText, r.newText, r.missing])).toEqual([['diagram', 'Architecture', 'System context', false], ['diagram', 'Systems', '', false]]);
+    const res = applyAll(doc(), ops);
+    expect(res.applied).toBe(3);
+    const arch = String(res.rows.find((r) => r.text === 'Architecture')!.id);
+    expect(res.diagrams.map((d) => [d.rowId, d.op.diagramTitle])).toEqual([[arch, 'System context'], ['8', undefined]]);
+    // Rows are unchanged by a diagram.
+    expect(outline(res.rows).slice(-2)).toEqual(['Systems', 'Architecture']);
+  });
+  it('rejects what isn\'t a usable drawing, a missing row, too many, and uses the given cleaner', () => {
+    const bad = parseRowOps([
+      { op: 'diagram', row: 99, xml: XML },
+      { op: 'diagram', row: 2, xml: '<svg/>' },
+      { op: 'diagram', row: 2, xml: '<!DOCTYPE x><mxfile/>' },
+      { op: 'diagram', xml: XML },
+      { op: 'diagram', row: 2, xml: '<mxfile>' + 'x'.repeat(200_001) + '</mxfile>' }
+    ], doc());
+    expect(bad.errors).toEqual([
+      'Change 1: there is no row 99 to put the diagram under.',
+      'Change 2: "xml" must be a whole draw.io drawing (<mxfile> or <mxGraphModel>).',
+      'Change 3: "xml" must be a whole draw.io drawing (<mxfile> or <mxGraphModel>).',
+      'Change 4: "row" (the row the diagram goes under: a row id, or the ref of a row this suggestion adds) is required.',
+      'Change 5: "xml" is over 200 KB.'
+    ]);
+    const six = parseRowOps(Array.from({ length: 6 }, () => ({ op: 'diagram', row: 2, xml: XML })), doc());
+    expect(six.errors).toEqual(['Change 6: at most 5 new diagrams per suggestion; send the rest in another one after this is applied.']);
+    const cleaned = parseRowOps([{ op: 'diagram', row: 2, xml: XML }], doc(), (x) => x.replace('mxfile>', 'mxfile >'));
+    expect(cleaned.ops[0].diagramXml).toContain('<mxfile >');
+    expect(parseRowOps([{ op: 'diagram', row: 2, xml: XML }], doc(), () => null).errors).toHaveLength(1);
+  });
+  it('is never stale (the row\'s words don\'t matter), and is skipped when its new row is unticked', () => {
+    const { ops } = parseRowOps([{ op: 'diagram', row: 2, xml: XML }], doc());
+    const edited = doc().map((r) => (r.id === 2 ? { ...r, text: 'Pricing v2' } : r));
+    expect(reviewRowOps(edited, ops)[0].stale).toBe(false);
+    const viaNew = parseRowOps([{ op: 'add', after: 8, text: 'Arch', ref: 'a' }, { op: 'diagram', row: 'a', xml: XML }], doc()).ops;
+    const res = applyRowOps(doc(), viaNew, [false, true], make);
+    expect(res.diagrams).toEqual([]);
+    expect(res.skipped).toBe(2);
   });
 });

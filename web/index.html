@@ -1635,6 +1635,11 @@ body:has(#diagram-viewer.open) .sb-context-menu,body:has(#node-image-viewer.open
 .history-preview-changes[hidden],.history-preview-whole[hidden]{display:none}
 .history-preview-changes{display:flex;flex-direction:column;gap:8px;padding:4px 6px}
 .history-change .rows-suggestion-what{cursor:default}
+.rows-suggestion-kind[data-kind="diagram"]{color:var(--fc-green);background:color-mix(in srgb,var(--fc-green) 13%,transparent)}
+/* A new diagram in a suggestion (owner 2026-12-17): its picture, drawn by draw.io while the list is open. */
+.rows-suggestion-diagram{margin-top:6px;border:1px solid var(--border);border-radius:8px;background:var(--canvas-bg);padding:6px;max-height:240px;overflow:auto;display:flex;justify-content:center}
+.rows-suggestion-diagram img{max-width:100%;max-height:226px;object-fit:contain}
+.rows-suggestion-diagram .diagram-suggestion-empty{padding:18px 8px}
 .rows-suggestion-kind[data-kind="move"]{color:var(--accent);background:color-mix(in srgb,var(--accent) 12%,transparent)}
 .history-change-diff{overflow-wrap:anywhere}
 .history-change-note{overflow-wrap:anywhere}
@@ -2812,6 +2817,8 @@ body{--pv-row-bcol:43px;--pv-heading-bcol:24px}
 .pv-section-h1{font-size:22px;line-height:1.3;letter-spacing:-.01em}
 .pv-section-h2{font-size:19px;line-height:1.32}
 .pv-section-h3{font-size:16.5px;line-height:1.36}
+/* A numbered top level in the PDF (owner 2026-12-17): the number before a section or heading's words. */
+.pv-list-num{flex:none;font-variant-numeric:tabular-nums}
 /* === Pasted image resizing (inline notes) === */
 .node-note-line img{cursor:pointer}
 .node-note-line img.editor-img-selected{outline:2px solid var(--accent);outline-offset:2px;cursor:default}
@@ -19746,7 +19753,7 @@ function rowsReviewItem(op,rv,k){
   const box=document.createElement('input'); box.type='checkbox'; box.id='rows-sugg-'+k; box.checked=!rv.missing&&!rv.stale; box.disabled=rv.missing;
   box.addEventListener('change',updateRowsSuggestionCount);
   const label=document.createElement('label'); label.htmlFor=box.id; label.className='rows-suggestion-what';
-  const kind={edit:'Edit',add:'Add',delete:'Delete',move:'Move',table:'Table'}[rv.kind]||rv.kind;
+  const kind={edit:'Edit',add:'Add',delete:'Delete',move:'Move',table:'Table',diagram:'Diagram'}[rv.kind]||rv.kind;
   const q=t=>'“'+(String(t||'').trim()||'(empty row)')+'”';
   const line=document.createElement('div'); line.className='rows-suggestion-line';
   const chip=document.createElement('span'); chip.className='rows-suggestion-kind'; chip.dataset.kind=rv.kind; chip.textContent=kind; line.appendChild(chip);
@@ -19761,12 +19768,19 @@ function rowsReviewItem(op,rv,k){
     if(rv.childCount)add('span','and the '+rv.childCount+' row'+(rv.childCount===1?'':'s')+' under it','rows-suggestion-where');
   }else if(rv.kind==='move'){
     add('span',rv.rowText||'(empty row)','rows-suggestion-row'); add('span',(rv.where==='under'?'under ':'after ')+q(rv.newText),'rows-suggestion-where');
+  }else if(rv.kind==='diagram'){
+    add('ins',rv.newText||'Untitled diagram'); add('span','under '+q(rv.rowText),'rows-suggestion-where');
   }else add('span',rv.rowText||'(empty row)','rows-suggestion-row');
   label.appendChild(line);
   const extra=[];
   if(rv.statusTo!==undefined)extra.push((rv.statusFrom&&rv.statusFrom!=='No status'?rv.statusFrom+' → ':'Status: ')+rv.statusTo);
   extra.push(...rv.details);
   if(extra.length){ const d=document.createElement('div'); d.className='rows-suggestion-details'; d.textContent=extra.join(' · '); label.appendChild(d); }
+  if(op.op==='diagram'){
+    const pane=document.createElement('div'); pane.className='rows-suggestion-diagram'; pane.dataset.diagramFor=String(k);
+    fillSuggestionPane(pane,'','Drawing the picture…');
+    label.appendChild(pane);
+  }
   if(op.op==='table'&&op.tableHtml){
     const wrap=document.createElement('div'); wrap.className='rows-suggestion-table';
     wrap.innerHTML=tidyTableHtml(sakuraSanitizeRichHtml(op.tableHtml));
@@ -19792,7 +19806,7 @@ async function openRowsSuggestion(n){
   if(!loadActiveDocsIndex().some(d=>d.id===s.docId)){ showToast('That document is no longer in your documents'); return; }
   if(currentDocId!==s.docId)switchDoc(s.docId);
   commitEdit();
-  const review={n,s,docId:s.docId,ops,boxes:[]};
+  const review={n,s,docId:s.docId,ops,boxes:[],pictures:new Map()};
   _rowsReview=review;
   el('rows-suggestion-title').textContent='Suggested changes to '+(s.docTitle||'this document');
   el('rows-suggestion-sub').textContent='From your AI assistant · '+formatRelativeTime(Number(s.createdAt)||Date.now());
@@ -19808,6 +19822,19 @@ async function openRowsSuggestion(n){
   updateRowsSuggestionCount();
   el('rows-suggestion-overlay').classList.add('open');
   setTimeout(()=>el('rows-suggestion-apply')?.focus(),30);
+  drawRowsSuggestionDiagrams(review);
+}
+// New diagrams in the list are drawn one at a time (each in its own throwaway draw.io frame), and
+// the pictures are kept, so applying doesn't draw them again.
+async function drawRowsSuggestionDiagrams(review){
+  for(const [k,op] of review.ops.entries()){
+    if(op.op!=='diagram'||!op.diagramXml)continue;
+    const pic=await renderDiagramXmlPicture(String(op.diagramXml),15000);
+    if(_rowsReview!==review)return;
+    if(pic)review.pictures.set(k,pic);
+    const pane=el('rows-suggestion-list')?.querySelector(`[data-diagram-for="${k}"]`);
+    if(pane)fillSuggestionPane(pane,pic,'Couldn’t draw the picture (draw.io can’t be reached). You can still apply it and look at it in the editor.');
+  }
 }
 // In the document (owner 2026-12-16: "show some kind of indication in the document itself if something
 // is actually waiting on it in the inbox", "even the diagram changes"): each of your AI assistant's
@@ -19899,6 +19926,15 @@ async function applyRowsSuggestion(){
   });
   const gone=[...before].filter(id=>!byId.has(id));
   nodes=res.rows;
+  // New diagrams (owner 2026-12-17), under their rows and open there, with the picture drawn for review.
+  const addedDiagrams=res.diagrams.map(({op,rowId})=>{
+    const row=byId.get(Number(rowId))||byId.get(rowId); if(!row)return null;
+    const k=ops.indexOf(op), pic=r.pictures.get(k)||'', xml=String(op.diagramXml||'');
+    const d={id:newDiagramId(),title:String(op.diagramTitle||''),xml,previewSvg:pic,pageSvgs:pic?[{name:'',svg:pic}]:[],...(pic?{previewBorder:DIAGRAM_EXPORT_BORDER}:{}),
+      pageCount:splitMxfilePages(xml).length||1,note:'',anchorNodeId:row.id,createdAt:now,modifiedAt:now,_hydrated:true};
+    diagrams.push(d); inlineExpandDiagramNodeIds.add(row.id);
+    return d.id;
+  }).filter(Boolean);
   if(gone.length){ removeLinkedObjectsForNodeIds(gone); removeIdsFromAutoRewriteQueue(gone); cleanupRowLinksTo(gone); }
   rebuildParentIds();
   // Show where the changes landed: unfold the rows above the first one and scroll to it.
@@ -19907,11 +19943,14 @@ async function applyRowsSuggestion(){
   editingId=null;
   markDirty(); scheduleAutoSave(); render();
   if(first){ scrollToNode(first.id,'center'); flashNode(first.id); }
+  if(addedDiagrams.length)regenerateMissingDiagramPreviews(); // a picture draw.io couldn't draw during review
   closeRowsSuggestion();
   deleteNotification(r.n.id); // the suggestion goes with its notice
   const msg='Applied '+res.applied+' change'+(res.applied===1?'':'s')+' to “'+(r.s.docTitle||'the document')+'”'+(res.skipped&&res.applied<ticked.filter(Boolean).length?' (some could no longer be applied)':'');
   showActionToast(msg,'Undo',()=>{
     if(currentDocId!==r.docId||undoStack.length!==undoDepth){ showToast('Something else has changed since; the document as it was is in Version history'); return; }
+    // Diagrams aren't in the undo snapshot: the ones this added go with it.
+    if(addedDiagrams.length){ const drop=new Set(addedDiagrams); diagrams=diagrams.filter(d=>!drop.has(d.id)); }
     undo(); markDirty(); scheduleAutoSave();
   },8000);
 }
@@ -26796,7 +26835,34 @@ function setNodeNumbered(id,on){
 const LIST_TOP=-2;
 const hasListOwner=p=>p===LIST_TOP||p>=0;
 function listNumberedAt(p){ return p===LIST_TOP?topNumbered:p>=0&&!!nodes[p]?.numbered; }
-function setListNumberedAt(p,on){ if(p===LIST_TOP)setTopNumbered(on); else if(p>=0)setNodeNumbered(nodes[p].id,on); }
+function setListNumberedAt(p,on){
+  if(p===LIST_TOP)setTopNumbered(on); else if(p>=0)setNodeNumbered(nodes[p].id,on); else return;
+  // Rows typed as "1. Plan", "2. Build" before the list was numbered (owner 2026-12-17: an older
+  // document still showed a dot and "1."): their typed number comes off, in the same Undo step.
+  if(on&&listNumberedAt(p)){ const k=takeTypedNumbersOff(p); if(k){ render(); showToast('Numbered list — took the typed numbers off '+k+' row'+(k===1?'':'s')+'; Ctrl/Cmd+Z to undo'); } }
+}
+// A list's rows: the top-level rows, or the rows directly under nodes[p].
+function listRowIndexes(p){
+  const out=[];
+  if(p===LIST_TOP){ nodes.forEach((n,i)=>{ if((n.depth||0)===0)out.push(i); }); return out; }
+  const d=(nodes[p].depth||0)+1, end=getSubtreeEnd(nodes,p);
+  for(let i=p+1;i<end;i++)if((nodes[i].depth||0)===d)out.push(i);
+  return out;
+}
+// Takes "N. " off the start of each row in the list whose N is the number the list now gives it, so
+// it doesn't show twice ("1. 1. Plan"). Rows whose typed number differs are left as typed.
+function takeTypedNumbersOff(p){
+  const numbers=computeListNumbers(nodes,topNumbered); let k=0; const now=Date.now();
+  listRowIndexes(p).forEach(i=>{
+    const n=nodes[i], m=/^(\d{1,3})\.[ \u00a0]+/.exec(n.text||'');
+    if(!m||Number(m[1])!==numbers[i]||m[0].length>=(n.text||'').length)return;
+    const len=n.text.length, cut=m[0].length;
+    const marks=sliceRowMarks(rowMarksOf(n),len,cut,len);
+    n.text=n.text.slice(cut); setRowMarksOn(n,marks); n.modifiedAt=now; k++;
+  });
+  if(k){ markDirty(); scheduleAutoSave(); }
+  return k;
+}
 function setTopNumbered(on){
   if(topNumbered===!!on)return;
   pushUndo(); topNumbered=!!on;
@@ -26843,6 +26909,7 @@ function listFromTypedNumber(input,id,e){
   commitEdit();
   pushUndo(); nodes[i].text=''; setRowMarksOn(nodes[i],[]); nodes[i].modifiedAt=Date.now();
   if(!already){ if(p===LIST_TOP)topNumbered=true; else{ nodes[p].numbered=true; nodes[p].modifiedAt=Date.now(); } }
+  if(!already)takeTypedNumbersOff(p); // rows below typed as "2. …" before
   markDirty(); scheduleAutoSave(); beginEditAt(id,0);
   showToast(already?'Already numbered — Ctrl/Cmd+Z to keep "'+m[1]+'." as text':'Numbered list — Ctrl/Cmd+Z to keep "1." as text');
   return true;
@@ -30382,7 +30449,10 @@ function mdSerializeDocument(title, rows, opts = {}) {
         if (isHeading) {
             contentCol[depth] = -1;
             blank();
-            out.push('#'.repeat(Math.min(6, depth + 2)) + ' ' + mdInline(r.text, r.marks) + idTag);
+            // A heading in a numbered list keeps its number in its words ("## 2. Plan"), as the editor
+            // shows it, so the list items after it don't start at 3 with nothing above (owner 2026-12-17).
+            const num = listNums[ri] ? listNums[ri] + '. ' : '';
+            out.push('#'.repeat(Math.min(6, depth + 2)) + ' ' + num + mdInline(r.text, r.marks) + idTag);
             if (blocks.length) {
                 out.push('');
                 out.push(...blocks);
@@ -30420,8 +30490,9 @@ function mdSerializeDocument(title, rows, opts = {}) {
 /**
  * Document suggestions from AI assistants (owner 2026-12-16, docs/document-suggestions-plan.md):
  * an assistant suggests changes to rows of one document -- edit a row's words, note, status or
- * checkbox, add rows, delete rows, move rows, replace a table -- and the person reviews each change
- * and applies the ones they keep. Shared by the Worker (reading and checking what the assistant
+ * checkbox, add rows, delete rows, move rows, replace a table, add a diagram under a row -- and the
+ * person reviews each change and applies the ones they keep. (Owner 2026-12-17: an assistant asked
+ * for diagrams in an existing document could only send a whole new draft; "fix it properly".) Shared by the Worker (reading and checking what the assistant
  * sent) and the app (the review list and applying it), so both agree on every rule.
  *
  * An edit is a list of operations on row ids, not a rewritten section: untouched rows keep
@@ -30436,6 +30507,22 @@ const ROW_SUGGEST_MAX_OPS = 200;
 const ROW_TEXT_MAX = 2000;
 const ROW_NOTE_MAX = 20000;
 const ROW_TABLE_MAX = 50000;
+/** draw.io XML per diagram, as for a draft (send_document) and a diagram suggestion. */
+const ROW_DIAGRAM_MAX = 200000;
+/** New diagrams per suggestion: each can be large, and the whole suggestion is one record. */
+const ROW_SUGGEST_MAX_DIAGRAMS = 5;
+const ROW_DIAGRAM_TITLE_MAX = 120;
+/** The checks every drawing gets before it's stored: draw.io XML, no DOCTYPE or entities. */
+function basicDrawioXml(xml) {
+    const x = String(xml || '').trim();
+    if (!x || x.length > ROW_DIAGRAM_MAX)
+        return null;
+    if (!/^(<\?xml[^>]*>\s*)?<(mxfile|mxGraphModel)\b/.test(x))
+        return null;
+    if (/<!DOCTYPE|<!ENTITY/i.test(x))
+        return null;
+    return x;
+}
 const ROW_STATUS_WORDS = {
     agreed: 'confirmed', confirmed: 'confirmed', decided: 'confirmed',
     'follow-up': 'followup', followup: 'followup', 'follow up': 'followup', open: 'followup',
@@ -30480,9 +30567,10 @@ function tableHtmlFromMarkdown(md) {
 /**
  * The assistant's operations checked against the document's rows and cleaned into RowOps. Any
  * problem makes the whole suggestion fail with every reason listed, so the assistant can fix and
- * send again; nothing partial is stored.
+ * send again; nothing partial is stored. `cleanXml` cleans a new diagram's draw.io XML (the Worker
+ * passes its own cleaner), null when it isn't usable.
  */
-function parseRowOps(input, rows) {
+function parseRowOps(input, rows, cleanXml = basicDrawioXml) {
     const errors = [];
     const list = Array.isArray(input) ? input : [];
     if (!list.length)
@@ -30494,14 +30582,15 @@ function parseRowOps(input, rows) {
     const byId = (id) => work.findIndex((r) => rsStr(r.id) === id);
     const refs = new Map();
     let fresh = 0;
+    let diagramCount = 0;
     const ops = [];
     list.forEach((raw, k) => {
         const n = k + 1;
         const err = (m) => errors.push(`Change ${n}: ${m}`);
         const o = (raw && typeof raw === 'object' ? raw : {});
         const kind = rsStr(o.op).trim().toLowerCase();
-        if (!['edit', 'add', 'delete', 'move', 'table'].includes(kind))
-            return err('"op" must be edit, add, delete, move or table.');
+        if (!['edit', 'add', 'delete', 'move', 'table', 'diagram'].includes(kind))
+            return err('"op" must be edit, add, delete, move, table or diagram.');
         const resolve = (v) => {
             const id = cleanRowId(v);
             if (!id)
@@ -30666,6 +30755,28 @@ function parseRowOps(input, rows) {
             op.base = rowSig(work[t.i]);
             work = moveBlock(work, t.i, end, op.after, op.under);
         }
+        else if (kind === 'diagram') {
+            // A new diagram under a row: one there now, or one this suggestion adds (its ref).
+            const at = resolve(o.row);
+            if (!at)
+                return err(cleanRowId(o.row) ? `there is no row ${cleanRowId(o.row)} to put the diagram under.` : '"row" (the row the diagram goes under: a row id, or the ref of a row this suggestion adds) is required.');
+            if (++diagramCount > ROW_SUGGEST_MAX_DIAGRAMS)
+                return err(`at most ${ROW_SUGGEST_MAX_DIAGRAMS} new diagrams per suggestion; send the rest in another one after this is applied.`);
+            const raw = rsStr(o.xml);
+            if (raw.trim().length > ROW_DIAGRAM_MAX)
+                return err(`"xml" is over ${ROW_DIAGRAM_MAX / 1000} KB.`);
+            const xml = basicDrawioXml(raw) ? cleanXml(raw) : null;
+            if (!xml)
+                return err('"xml" must be a whole draw.io drawing (<mxfile> or <mxGraphModel>).');
+            op.row = at;
+            op.diagramXml = xml;
+            const title = rsStr(o.title).replace(/\s+/g, ' ').trim().slice(0, ROW_DIAGRAM_TITLE_MAX);
+            if (title)
+                op.diagramTitle = title;
+            const ai = byId(at);
+            if (ai >= 0)
+                op.base = rowSig(work[ai]);
+        }
         else {
             const t = target();
             if (!t)
@@ -30761,6 +30872,11 @@ function reviewRowOps(rows, ops, extras = () => '') {
                 out.missing = true;
             out.newText = anchor;
         }
+        if (op.op === 'diagram') {
+            out.newText = op.diagramTitle || '';
+            // A diagram doesn't change its row: a row edited since is still the right place for it.
+            out.stale = false;
+        }
         if (op.op === 'table')
             out.details.push((r && Array.isArray(r.tables) && (op.table ?? 0) < r.tables.length) ? 'Table updated' : 'Adds a table');
         return out;
@@ -30777,6 +30893,8 @@ function applyRowOps(rows, ops, ticked, make) {
     let addIndex = 0;
     let applied = 0, skipped = 0;
     const touched = [];
+    // New diagrams aren't rows: they're returned with the id of the row they go under, for the caller to make.
+    const diagrams = [];
     const idOf = (ref) => (ref && ref.startsWith('new:') ? newIds.get(ref) : ref);
     const at = (ref) => { const id = idOf(ref); return id == null ? -1 : work.findIndex((r) => rsStr(r.id) === id); };
     const setFields = (r, op) => {
@@ -30827,6 +30945,13 @@ function applyRowOps(rows, ops, ticked, make) {
             skipped++;
             return;
         }
+        if (op.op === 'diagram') {
+            const rowId = rsStr(work[i].id);
+            diagrams.push({ op, rowId });
+            touched.push(rowId);
+            applied++;
+            return;
+        }
         if (op.op === 'edit') {
             work[i] = setFields(work[i], op);
         }
@@ -30860,7 +30985,7 @@ function applyRowOps(rows, ops, ticked, make) {
             touched.push(rsStr(op.row));
         applied++;
     });
-    return { rows: work, applied, skipped, touched };
+    return { rows: work, applied, skipped, touched, diagrams };
 }
 /** How an outline row reads with its id, for get_document's row_ids: "Pricing {#12}". */
 function rowIdTag(id) {
@@ -37422,11 +37547,14 @@ function renderPreviewBody(){
       const secText=document.createElement('span'); secText.className='pv-section-text'+(headingLevel?' '+previewStyleClasses(node):'');
       if(headingLevel&&node.styles.color)secText.style.color='var(--fc-'+node.styles.color+')';
       secText.innerHTML=previewNodeInnerHtml(node,pvMainText);
+      // A numbered top level (owner 2026-12-17): the section shows its number, headings included, as the editor does.
+      const secNum=pvListNums.get(node.id), secNumText=secNum?secNum+'. ':'';
+      if(secNum){ const ns=document.createElement('span'); ns.className='pv-list-num'; ns.textContent=secNum+'.'; div.appendChild(ns); } // the section's gap spaces it
       div.appendChild(secText);
       hrow.appendChild(div);
       mainEl=hrow; contentEl=div;
-      if(headingLevel) tocEntries.push({id:node.id,text:pvTocText(pvMainText)||'Untitled',level:headingLevel,kind:'heading',top:true});
-      else tocEntries.push({id:node.id,text:pvTocText(pvMainText)||'Untitled',level:1,kind:'section'});
+      if(headingLevel) tocEntries.push({id:node.id,text:secNumText+(pvTocText(pvMainText)||'Untitled'),level:headingLevel,kind:'heading',top:true});
+      else tocEntries.push({id:node.id,text:secNumText+(pvTocText(pvMainText)||'Untitled'),level:1,kind:'section'});
     } else if(headingLevel>0){
       const hrow=document.createElement('div'); hrow.className='pv-h-row pv-h-row-heading'; hrow.id='pv-anchor-'+node.id;
       hrow.style.paddingLeft=depth===0?'0px':((Math.min(depth,7)-1)*18)+'px';
@@ -37436,9 +37564,11 @@ function renderPreviewBody(){
       const h=document.createElement('div'); h.className='pv-heading-'+headingLevel+' '+previewStyleClasses(node);
       if(node.styles.color)h.style.color='var(--fc-'+node.styles.color+')';
       h.innerHTML=previewNodeInnerHtml(node,pvMainText);
+      const hNum=pvListNums.get(node.id), hNumText=hNum?hNum+'. ':'';
+      if(hNum){ const ns=document.createElement('span'); ns.className='pv-list-num'; ns.textContent=hNumText; h.prepend(ns); }
       hrow.appendChild(h);
       mainEl=hrow; contentEl=h;
-      tocEntries.push({id:node.id,text:pvTocText(node.text||'')||'Untitled',level:headingLevel,kind:'heading',top:depth===0});
+      tocEntries.push({id:node.id,text:hNumText+(pvTocText(node.text||'')||'Untitled'),level:headingLevel,kind:'heading',top:depth===0});
     } else {
       lastHeadingLevel=null;
       const isCb=isCheckboxNode(node);
