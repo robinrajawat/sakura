@@ -37,7 +37,9 @@ declare function buildPrefix(
 declare function computeOutlineNumbers(list: QueryableNode[], outlineNumbering: boolean): string[];
 
 // Numbered lists (listNumbers.ts): used when whole-document outline numbering is off.
-declare function computeListNumbers(list: { depth: number; numbered?: boolean }[]): number[];
+declare function computeListNumbers(list: { depth: number; numbered?: boolean }[], topNumbered?: boolean): number[];
+// The document's switch for its top-level list (index.html's global; owner 2026-12-17).
+declare let topNumbered: boolean | undefined;
 
 declare function escapeHtml(value: unknown): string;
 
@@ -163,7 +165,7 @@ export function serializeClipboardHtmlCore(
   const minDepth = rebaseDepth ? Math.min(...scopeNodes.map((n) => n.depth)) : 0;
   const colors = getClipboardExportColorsCore();
   const outlineNums = computeOutlineNumbers(scopeNodes, outlineNumbering);
-  const listNums = outlineNumbering ? null : computeListNumbers(scopeNodes as { depth: number; numbered?: boolean }[]);
+  const listNums = outlineNumbering ? null : computeListNumbers(scopeNodes as { depth: number; numbered?: boolean }[], typeof topNumbered !== 'undefined' && topNumbered === true);
   const numbers = outlineNums.map((n, i) => n || (listNums && listNums[i] ? listNums[i] + '.' : ''));
   const rows = scopeNodes
     .map((node, idx) => {

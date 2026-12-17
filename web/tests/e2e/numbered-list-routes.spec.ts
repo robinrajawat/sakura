@@ -41,14 +41,19 @@ test('Ctrl/Cmd+Shift+7 in a child row numbers its list, keeps editing, and switc
   expect(await numbered(page)).toBe(false);
 });
 
-test('the shortcut works on a selected row too, and a lone top-level row says to indent', async ({ page }) => {
+test('the shortcut works on a selected row too, and on a top-level row it numbers the top level', async ({ page }) => {
   await open(page);
   await page.evaluate(() => (window as any).eval('setSingleSelection(2); render();'));
   await page.keyboard.press(`${mod}+Shift+7`);
   expect(await numbered(page)).toBe(true);
+  // A top-level row is in the document's own list (owner 2026-12-17).
   await page.evaluate(() => (window as any).eval('setSingleSelection(5); render();'));
   await page.keyboard.press(`${mod}+Shift+7`);
-  await expect(page.locator('#toast')).toContainText('indent this row first');
+  expect(await page.evaluate(() => (window as any).eval('topNumbered'))).toBe(true);
+  expect(await nums(page)).toEqual(['1.', '1.', '2.', '3.', '2.']);
+  await page.keyboard.press(`${mod}+z`);
+  expect(await page.evaluate(() => (window as any).eval('topNumbered'))).toBe(false);
+  expect(await nums(page)).toEqual(['', '1.', '2.', '3.', '']);
 });
 
 test('"/num" in a child row offers Numbered list; "/bul" switches it back', async ({ page }) => {
@@ -92,7 +97,7 @@ test('typing "1. " in an empty child row numbers the list; undo gives the "1. " 
   expect(await page.evaluate(() => (window as any).eval('nodes[3].text'))).toBe('1. ');
 });
 
-test('"1. " stays as typed in a row with words or a top-level row', async ({ page }) => {
+test('"1. " stays as typed in a row with words; in an empty top-level row it numbers the top level', async ({ page }) => {
   await open(page);
   // A row with words: typed at the start.
   await editRow(page, 2);
@@ -101,11 +106,19 @@ test('"1. " stays as typed in a row with words or a top-level row', async ({ pag
   expect(await numbered(page)).toBe(false);
   expect(await page.evaluate(() => (window as any).eval('nodes[1].text'))).toBe('1. Open the file');
   await page.keyboard.press('Escape');
-  // A top-level row: no list to number.
+  // An empty top-level row: the document's own list (owner 2026-12-17: it showed a dot and "1.").
   await page.evaluate(() => (window as any).eval(`nodes.push(normalizeNode({ id: 6, depth: 0, text: '', parentId: null, isCheckbox: false, checked: false, note: '', tags: [], styles: {} })); rebuildParentIds(); nextId = 7; render();`));
   await editRow(page, 6);
   await page.keyboard.type('1. ');
-  expect(await page.evaluate(() => (window as any).eval('nodes[5].text'))).toBe('1. ');
+  expect(await page.evaluate(() => (window as any).eval('nodes[5].text'))).toBe('');
+  expect(await page.evaluate(() => (window as any).eval('topNumbered'))).toBe(true);
+  expect(await nums(page)).toEqual(['1.', '', '', '', '2.', '3.']);
+  // The next number typed in a new top-level row is taken as already numbered.
+  await page.keyboard.type('Third');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('4. ');
+  expect(await page.evaluate(() => (window as any).eval('nodes[6].text'))).toBe('');
+  await expect(page.locator('#toast')).toContainText('Already numbered');
 });
 
 test('Ctrl/Cmd+Z right after "1. " (still in the row) gives the text back', async ({ page }) => {

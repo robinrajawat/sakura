@@ -54,8 +54,12 @@ test('a row inside a list offers it for that list (owner 2026-12-14)', async ({ 
   await expect(item).toHaveText('Bulleted list');
 });
 
-test('a top-level row without children is not offered it', async ({ page }) => {
+test('a top-level row without children numbers the top level (owner 2026-12-17)', async ({ page }) => {
+  const item = page.locator('#phone-row-menu [data-act="numbered"]');
   await longPress(page, 'Plain');
-  await expect(page.locator('#phone-row-menu')).toBeVisible();
-  await expect(page.locator('#phone-row-menu [data-act="numbered"]')).toBeHidden();
+  await expect(item).toHaveText('Numbered list');
+  await item.click();
+  expect(await nums(page)).toEqual(['1.', '', '', '2.']);
+  await longPress(page, 'Plain');
+  await expect(item).toHaveText('Bulleted list');
 });

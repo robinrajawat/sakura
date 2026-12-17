@@ -20,7 +20,7 @@ import { isStorablePicture, pictureKey, pictureRefKey } from './pictureRefs';
 
 export type VersionRow = { id?: unknown; text?: unknown; note?: unknown; tables?: unknown; images?: unknown; isCheckbox?: unknown; checked?: unknown; depth?: unknown; [k: string]: unknown };
 export type VersionDiagram = { id?: unknown; title?: unknown; xml?: unknown; anchorNodeId?: unknown; note?: unknown };
-export type VersionCopy = { nodes?: VersionRow[] | null; remarks?: Array<{ id?: unknown }> | null; diagrams?: VersionDiagram[] | null; title?: unknown; docStatus?: unknown; docLinkedUrl?: unknown };
+export type VersionCopy = { nodes?: VersionRow[] | null; remarks?: Array<{ id?: unknown }> | null; diagrams?: VersionDiagram[] | null; title?: unknown; docStatus?: unknown; docLinkedUrl?: unknown; topNumbered?: unknown };
 
 export type VersionChange = {
   rowsAdded: number;
@@ -35,6 +35,8 @@ export type VersionChange = {
   titleChanged: boolean;
   statusChanged: boolean;
   linkChanged: boolean;
+  /** The top-level rows' numbering was switched on or off (owner 2026-12-17). */
+  numberingChanged: boolean;
 };
 
 const STYLE_KEYS = ['heading', 'bold', 'italic', 'underline', 'strike', 'color', 'highlight'];
@@ -136,7 +138,8 @@ export function summarizeVersionChange(older: VersionCopy | null | undefined, ne
     diagramsAdded, diagramsRemoved, diagramsEdited,
     titleChanged: String(older?.title ?? '') !== String(newer?.title ?? ''),
     statusChanged: String(older?.docStatus ?? '') !== String(newer?.docStatus ?? ''),
-    linkChanged: String(older?.docLinkedUrl ?? '') !== String(newer?.docLinkedUrl ?? '')
+    linkChanged: String(older?.docLinkedUrl ?? '') !== String(newer?.docLinkedUrl ?? ''),
+    numberingChanged: (older?.topNumbered === true) !== (newer?.topNumbered === true)
   };
 }
 
@@ -157,6 +160,7 @@ export function formatVersionSummary(c: VersionChange): string {
   if (c.titleChanged) parts.push('title changed');
   if (c.statusChanged) parts.push('status changed');
   if (c.linkChanged) parts.push('link changed');
+  if (c.numberingChanged) parts.push('numbering changed');
   return parts.length ? parts.join(' · ') : 'No changes to the content';
 }
 
@@ -239,7 +243,7 @@ export type RestoreRowChange = {
   noteChanged: boolean;
 };
 export type RestoreDiagramChange = { kind: 'back' | 'goes' | 'edit'; id: string; title: string; now?: VersionDiagram; ver?: VersionDiagram };
-export type RestoreDocChange = { what: 'title' | 'status' | 'link'; now: string; ver: string };
+export type RestoreDocChange = { what: 'title' | 'status' | 'link' | 'numbering'; now: string; ver: string };
 export type RestorePlan = { rows: RestoreRowChange[]; diagrams: RestoreDiagramChange[]; doc: RestoreDocChange[] };
 
 const VERSION_STATUS_WORD: Record<string, string> = { 'confirmed': 'Agreed', 'followup': 'Follow-up', 'parked': 'Out of scope' };
@@ -306,5 +310,8 @@ export function restorePlan(now: VersionCopy | null | undefined, ver: VersionCop
   pair('title', now?.title, ver?.title);
   pair('status', now?.docStatus, ver?.docStatus);
   pair('link', now?.docLinkedUrl, ver?.docLinkedUrl);
+  // Top-level rows numbered or bulleted (owner 2026-12-17).
+  const listing = (d: VersionCopy | null | undefined) => (d?.topNumbered === true ? 'Numbered' : 'Bulleted');
+  pair('numbering', listing(now), listing(ver));
   return { rows, diagrams, doc };
 }

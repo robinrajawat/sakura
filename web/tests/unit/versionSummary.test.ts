@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { summarizeVersionChange, formatVersionSummary, describeDevice, formatVersionTime, diffWords, versionRowExtras } from '../../src/utils/versionSummary';
+import { restorePlan, summarizeVersionChange, formatVersionSummary, describeDevice, formatVersionTime, diffWords, versionRowExtras } from '../../src/utils/versionSummary';
 
 const row = (id: number, text: string, extra: object = {}) => ({ id, text, depth: 0, note: '', tables: [], images: [], ...extra });
 
@@ -96,5 +96,14 @@ describe('version changes beyond words (owner 2026-11-25)', () => {
   it('names what a row holds besides its words', () => {
     expect(versionRowExtras({ id: 1, note: '<p>x</p>', tables: ['a', 'b'], images: [{}] }, [{ id: 'd', anchorNodeId: 1 }])).toBe('note · 2 tables · picture · diagram');
     expect(versionRowExtras({ id: 1, note: '<p>&nbsp;</p>' })).toBe('');
+  });
+});
+
+describe('top-level numbering in versions (owner 2026-12-17)', () => {
+  it('counts as a change, and restore names it', () => {
+    const c = summarizeVersionChange({ nodes: [] }, { nodes: [], topNumbered: true });
+    expect(formatVersionSummary(c)).toContain('numbering changed');
+    const plan = restorePlan({ nodes: [], topNumbered: true }, { nodes: [] }, (r) => String(r.text ?? ''));
+    expect(plan.doc).toContainEqual({ what: 'numbering', now: 'Numbered', ver: 'Bulleted' });
   });
 });

@@ -70,11 +70,24 @@ test('right-click a row inside a list numbers that list; a row with rows under i
   await expect(page.locator('#context-menu [data-action="numbered"]')).toContainText('Bulleted list');
 });
 
-test('a top-level row without children cannot be numbered', async ({ page }) => {
-  await page.locator('.node-row[data-id="1"]').click({ button: 'right' });
+test('a top-level row without children numbers the top level, and it survives a reload', async ({ page }) => {
+  await toggleFromMenu(page, 1);
+  expect(await nums(page)).toEqual(['1.', '2.', '', '', '', '', '3.']);
+  await page.locator('.node-row[data-id="7"]').click({ button: 'right' });
   await page.locator('#context-more-toggle').click();
   await page.locator('#context-more-panel [data-flyout="row"]').hover();
-  await expect(page.locator('#context-menu [data-action="numbered"]')).toHaveClass(/disabled|sb-context-disabled/);
+  await expect(page.locator('#context-menu [data-action="numbered"]')).toContainText('Bulleted list');
+  await page.keyboard.press('Escape');
+  // Saved with the document, and read back on load.
+  await page.evaluate(() => (window as any).eval('saveToStorage()'));
+  await page.reload();
+  await page.waitForFunction('typeof render === "function"');
+  expect(await page.evaluate(() => (window as any).eval('topNumbered'))).toBe(true);
+  expect(await nums(page)).toEqual(['1.', '2.', '', '', '', '', '3.']);
+  // Markdown carries it: 1. 2. 3. at the top level.
+  const md = await page.evaluate(() => (window as any).eval('mdSerializeDocument("", nodes.map(n => ({ text: n.text, depth: n.depth, numbered: !!n.numbered })), { topNumbered })'));
+  expect(md).toMatch(/^1\. Summary$/m);
+  expect(md).toMatch(/^3\. Typical use cases$/m);
 });
 
 test('it survives a save and reload, and the whole-document Outline numbering takes over when on', async ({ page }) => {

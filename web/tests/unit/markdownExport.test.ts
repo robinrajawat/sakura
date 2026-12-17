@@ -153,3 +153,16 @@ describe('numbered lists', () => {
     expect(back.rows[1].note).toContain('A note.');
   });
 });
+
+describe('top-level numbering (owner 2026-12-17)', () => {
+  it('writes 1. 2. at the top level and reads back as topNumbered', () => {
+    const rows: MdExportRow[] = [{ text: 'One', depth: 0 }, { text: 'Sub', depth: 1 }, { text: 'Two', depth: 0 }];
+    const md = mdSerializeDocument('', rows, { topNumbered: true });
+    expect(md).toMatch(/^1\. One$/m);
+    expect(md).toMatch(/^2\. Two$/m);
+    const back = parseMarkdown(md);
+    expect(back.topNumbered).toBe(true);
+    expect(back.rows.map((r) => [r.text, r.depth])).toEqual([['One', 0], ['Sub', 1], ['Two', 0]]);
+    expect(mdSerializeDocument('', rows)).not.toMatch(/^1\. One$/m);
+  });
+});

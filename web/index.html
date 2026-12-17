@@ -4704,7 +4704,7 @@ html.calm-layout #sb-auto-rewrite-chip.is-quiet:hover,html.calm-layout #sb-auto-
 <li>Checkbox: the Insert list or right-click (on a phone, the checkbox on the keyboard bar, or press and hold the row). The box takes the place of the row's dot; in a numbered list the numbering skips it. A parent shows how many of its children are done, and checks itself when all are; the arrow left of its box folds it</li>
 <li>Type <span class="help-kbd">@</span> to link another row by name. The link follows a rename; if the row is deleted, the link becomes plain words</li>
 <li>Tags: right-click a row → Tags (on a computer). Click or tap a #tag on a row to show only rows with that tag</li>
-<li>Numbered list: in any row of a list, type <kbd>1.</kbd> and a space in an empty row, type <kbd>/numbered</kbd>, or press <kbd>Ctrl/Cmd+Shift+7</kbd> (again, or <kbd>/bulleted</kbd>, for dots). Or right-click a row of the list → More → Row › Numbered list (on a phone, long-press it); on a row with rows under it, that numbers those rows. The rows show 1, 2, 3; move one and the numbers follow</li>
+<li>Numbered list: in any row of a list, type <kbd>1.</kbd> and a space in an empty row, type <kbd>/numbered</kbd>, or press <kbd>Ctrl/Cmd+Shift+7</kbd> (again, or <kbd>/bulleted</kbd>, for dots). Or right-click a row of the list → More → Row › Numbered list (on a phone, long-press it); on a row with rows under it, that numbers those rows. A top-level row numbers the document's top-level rows. The rows show 1, 2, 3; move one and the numbers follow</li>
 </ul>
 </div>
           <div class="help-section" data-cat="writing">
@@ -5882,6 +5882,8 @@ const CTX_QUICK_ROW=['ai-rewrite','note','remark','diagram','table','image','tag
 // dragging quick-row icons, right-click → Move/Remove, or More's pin buttons; saved in prefs as
 // ctxQuickRow. Declared up here because savePrefs/loadPrefs run during boot.
 let ctxQuickRowCustom=null;
+// topNumbered: the document numbers its top-level rows (owner 2026-12-17; listNumbers.ts).
+let topNumbered=false;
 let nodes=[]; let selectedId=null; let editingId=null; let nextId=1; let undoStack=[]; let redoStack=[]; let qaItems=[]; let diagrams=[]; let remarks=[]; let todosTextUndoStack=[]; let todosTextRedoStack=[]; let currentTheme='light'; let editorScale=1; let treeIndentWidth=3; let outlineNumbering=false; let selectAllMode=false; let inputCaret=null; let multiSelectedIds=[]; let selectionAnchorId=null; let flashNodeId=null; let flashTimer=null; let dirty=false; let suppressBeforeUnloadOnce=false; let titleAutoSyncEnabled=true; let lastAutoTitle=''; let currentDocId=null; let docStatus=''; let docLinkedUrl=''; let docLinkedUrlLabel=''; let lastSavedAt=null; let collapsedIds=new Set(); let focusedId=null; let searchOpen=false; let searchQuery=''; let searchMatches=[]; let searchIndex=-1; let dragState={draggedId:null,targetId:null,mode:null}; let contextMenuNodeId=null; let spellcheckEnabled=true; const compactRows=false; /* fixed: roomy Dynalist-style rows, no user toggle */ let inlineExpandNoteNodeIds=new Set(); let inlineExpandRemarksNodeIds=new Set(); let inlineExpandQaNodeIds=new Set(); let inlineExpandDiagramNodeIds=new Set();
 // Unlike the inlineExpand*NodeIds sets above (which track which items have been opened from
 // their closed-by-default state), a table/chart/Cards object has always rendered inline
@@ -14390,7 +14392,7 @@ function makeNode(text='',depth=0,parentId=null,styles,note='',isCheckbox=false,
 function setRowTextFromTyped(node,text){node.text=String(text??''); const c=convertLegacyRowMarkup(node.text,rowMarksOf(node)); if(c.changed){node.text=c.text; setRowMarksOn(node,c.marks)}}
 function makeNodeFromTyped(text,depth,parentId,styles,note,isCheckbox,tables){const c=convertLegacyRowMarkup(text); return makeNode(c.text,depth,parentId,styles,note,isCheckbox,tables,undefined,c.marks)}
 function makeBlankNode(depth=0,parentId=null){return makeNode('',depth,parentId)}
-function snapshot(withFolds){return JSON.stringify({rowFormat:ROW_FORMAT,nodes,nextId,selectedId,multiSelectedIds,selectionAnchorId,currentTheme,focusedId,remarks,qaItems,...(withFolds?{folds:foldState()}:{})})}
+function snapshot(withFolds){return JSON.stringify({rowFormat:ROW_FORMAT,nodes,topNumbered,nextId,selectedId,multiSelectedIds,selectionAnchorId,currentTheme,focusedId,remarks,qaItems,...(withFolds?{folds:foldState()}:{})})}
 // Folds aren't part of normal undo; Expand all / Collapse all push a snapshot that carries them so
 // Ctrl/Cmd+Z puts every fold back (owner, 2026-10-20). Undo/redo of such a step keeps carrying them.
 function foldState(){return {collapsed:[...collapsedIds],notes:[...inlineExpandNoteNodeIds],qa:[...inlineExpandQaNodeIds],closedQa:[...showClosedQaNodeIds],remarks:[...inlineExpandRemarksNodeIds],allRemarks:[...showAllRemarksNodeIds],diagrams:[...inlineExpandDiagramNodeIds],tables:[...collapsedTableNodeIds],images:[...collapsedImageNodeIds]}}
@@ -14405,7 +14407,7 @@ const snapshotHasFolds=s=>s.includes('"folds":{');
 // be issued that exact id again and silently inherit whatever orphaned entry was still anchored
 // to it -- reattaching old content to unrelated new content. Never reusing an id, even across
 // undo/redo, closes that without touching the intentional orphan/re-anchor behavior at all.
-function restoreFromSnapshot(s){const d=JSON.parse(s);nodes=(d.nodes||[]).map(normalizeNode); convertLegacyRows(nodes,d.rowFormat);nextId=Math.max(nextId,d.nextId||1);selectedId=d.selectedId??(nodes[0]?.id??null);multiSelectedIds=Array.isArray(d.multiSelectedIds)?d.multiSelectedIds.filter(id=>nodes.some(n=>n.id===id)):[];selectionAnchorId=d.selectionAnchorId??(selectedId??null);focusedId=(d.focusedId!=null&&nodes.some(n=>n.id===d.focusedId))?d.focusedId:null;editingId=null;selectAllMode=false;flashNodeId=null;if(Array.isArray(d.remarks))remarks=d.remarks;if(Array.isArray(d.qaItems))qaItems=d.qaItems;if(d.folds)applyFoldState(d.folds)}
+function restoreFromSnapshot(s){const d=JSON.parse(s);nodes=(d.nodes||[]).map(normalizeNode);topNumbered=d.topNumbered===true; convertLegacyRows(nodes,d.rowFormat);nextId=Math.max(nextId,d.nextId||1);selectedId=d.selectedId??(nodes[0]?.id??null);multiSelectedIds=Array.isArray(d.multiSelectedIds)?d.multiSelectedIds.filter(id=>nodes.some(n=>n.id===id)):[];selectionAnchorId=d.selectionAnchorId??(selectedId??null);focusedId=(d.focusedId!=null&&nodes.some(n=>n.id===d.focusedId))?d.focusedId:null;editingId=null;selectAllMode=false;flashNodeId=null;if(Array.isArray(d.remarks))remarks=d.remarks;if(Array.isArray(d.qaItems))qaItems=d.qaItems;if(d.folds)applyFoldState(d.folds)}
 // Where the cursor was in the row being edited when a step was recorded (set while a row editor key
 // is handled), so Undo/Redo from the editor puts you back there instead of leaving edit mode.
 let _undoEditPos=null;
@@ -14663,11 +14665,11 @@ function trimDiagramsForRevision(arr){
 function docRevisionContentKey(o){
   if(!o)return null;
   let n=o.nodes||[]; try{ n=canonicalDocPictures(n); }catch(e){} // a picture or its reference: the same content
-  return JSON.stringify({n,d:trimDiagramsForRevision(o.diagrams).map(({createdAt,modifiedAt,...d})=>d),q:o.qa||[],r:o.remarks||[],t:o.title||'',a:o.author||'',s:typeof o.docStatus==='string'?o.docStatus:'',l:o.docLinkedUrl||''});
+  return JSON.stringify({n,d:trimDiagramsForRevision(o.diagrams).map(({createdAt,modifiedAt,...d})=>d),q:o.qa||[],r:o.remarks||[],t:o.title||'',a:o.author||'',s:typeof o.docStatus==='string'?o.docStatus:'',l:o.docLinkedUrl||'',...(o.topNumbered===true?{tn:1}:{})});
 }
 // The open document, in the shape a revision is recorded from.
 function currentDocRevisionContent(){
-  return {rowFormat:ROW_FORMAT,nodes,diagrams,qa:qaItems,remarks,title:el('header-title')?.value||'',author:el('doc-author')?.value||'',docStatus,docLinkedUrl,docLinkedUrlLabel};
+  return {rowFormat:ROW_FORMAT,nodes,diagrams,qa:qaItems,remarks,title:el('header-title')?.value||'',author:el('doc-author')?.value||'',docStatus,docLinkedUrl,docLinkedUrlLabel,...(topNumbered?{topNumbered:true}:{})};
 }
 // A document as stored, with each diagram's xml filled in from the overflow store (the stored
 // copy only carries diagram metadata — see saveToStorage), ready to record as a revision.
@@ -15521,7 +15523,7 @@ function saveToStorage(){
       if(_hydrated&&!d.blobSynced) return {...meta,xml:xml||'',previewSvg:previewSvg||'',pageSvgs:Array.isArray(pageSvgs)?pageSvgs:[]};
       return meta;
     });
-    const payload={rowFormat:ROW_FORMAT,nodes:picturesForDevice(nodes),nextId,selectedId,multiSelectedIds,selectionAnchorId,collapsed:[...collapsedIds],collapsedTables:[...collapsedTableNodeIds],collapsedImages:[...collapsedImageNodeIds],focusedId,title:el('header-title')?.value||'',author:el('doc-author')?.value||'',docStatus,docLinkedUrl,docLinkedUrlLabel,qa:qaItems,diagrams:diagramMeta,remarks,remarkTombstones:docRemarkTombstones(currentDocId)};
+    const payload={rowFormat:ROW_FORMAT,nodes:picturesForDevice(nodes),nextId,selectedId,multiSelectedIds,selectionAnchorId,collapsed:[...collapsedIds],collapsedTables:[...collapsedTableNodeIds],collapsedImages:[...collapsedImageNodeIds],focusedId,title:el('header-title')?.value||'',author:el('doc-author')?.value||'',docStatus,docLinkedUrl,docLinkedUrlLabel,...(topNumbered?{topNumbered:true}:{}),qa:qaItems,diagrams:diagramMeta,remarks,remarkTombstones:docRemarkTombstones(currentDocId)};
     // This is the write that actually persists the in-memory document. If it throws (most
     // commonly QuotaExceededError once localStorage is full), everything downstream of it —
     // including the IndexedDB mirror and File System Access backup, which both re-read from
@@ -15599,6 +15601,7 @@ function loadDocFromStorage(id){
     setDocAuthorField(d.author||'');
     setDocStatus(typeof d.docStatus==='string'?d.docStatus:'',false);
     setDocLinkedUrl(typeof d.docLinkedUrl==='string'?d.docLinkedUrl:'',typeof d.docLinkedUrlLabel==='string'?d.docLinkedUrlLabel:'',false);
+    topNumbered=d.topNumbered===true;
     qaItems=Array.isArray(d.qa)?d.qa:[];
     diagrams=Array.isArray(d.diagrams)?d.diagrams:[];
     diagrams.forEach(dg=>{ if(dg&&dg.xml)dg._hydrated=true; });
@@ -15809,7 +15812,7 @@ function captureActiveTabSnapshot(){
   if(activeTabDocId==null)return;
   const tab=findOpenTab(activeTabDocId); if(!tab)return;
   tab.nodes=nodes; tab.nextId=nextId; tab.selectedId=selectedId; tab.multiSelectedIds=multiSelectedIds; tab.selectionAnchorId=selectionAnchorId; tab.collapsedIds=collapsedIds; tab.collapsedTableNodeIds=collapsedTableNodeIds; tab.collapsedImageNodeIds=collapsedImageNodeIds; tab.focusedId=focusedId; tab.undoStack=undoStack; tab.redoStack=redoStack; tab.dirty=dirty;
-  tab.title=el('header-title')?.value||''; tab.author=el('doc-author')?.value||''; tab.docStatus=docStatus; tab.docLinkedUrl=docLinkedUrl; tab.docLinkedUrlLabel=docLinkedUrlLabel; tab.qa=qaItems.slice(); tab.diagrams=diagrams.slice(); tab.remarks=Array.isArray(remarks)?remarks.slice():[];
+  tab.title=el('header-title')?.value||''; tab.author=el('doc-author')?.value||''; tab.docStatus=docStatus; tab.docLinkedUrl=docLinkedUrl; tab.docLinkedUrlLabel=docLinkedUrlLabel; tab.topNumbered=topNumbered; tab.qa=qaItems.slice(); tab.diagrams=diagrams.slice(); tab.remarks=Array.isArray(remarks)?remarks.slice():[];
   tab.searchQuery=searchQuery; tab.searchMatches=searchMatches; tab.searchIndex=searchIndex;
   const pane=el('editor-pane'); tab.scrollTop=pane?pane.scrollTop:0;
 }
@@ -15822,6 +15825,7 @@ function applyTabSnapshot(tab){
   setDocTitleField(tab.title||''); setDocAuthorField(tab.author||'');
   setDocStatus(typeof tab.docStatus==='string'?tab.docStatus:'',false);
   setDocLinkedUrl(typeof tab.docLinkedUrl==='string'?tab.docLinkedUrl:'',typeof tab.docLinkedUrlLabel==='string'?tab.docLinkedUrlLabel:'',false);
+  topNumbered=tab.topNumbered===true;
   qaItems=Array.isArray(tab.qa)?tab.qa:[];
   diagrams=Array.isArray(tab.diagrams)?tab.diagrams:[];
   remarks=Array.isArray(tab.remarks)?tab.remarks:[];
@@ -15843,7 +15847,7 @@ function loadTabFromStorageObj(id){
     const d=JSON.parse(raw); if(!Array.isArray(d.nodes))return null;
     const nds=d.nodes.map(normalizeNode); if(convertLegacyRows(nds,d.rowFormat))keepLegacyRowsVersion(id,d,nds);
     setDocRemarkTombstones(id,d.remarkTombstones);
-    return {docId:id, title:d.title||'', author:d.author||'', docStatus:typeof d.docStatus==='string'?d.docStatus:'', docLinkedUrl:typeof d.docLinkedUrl==='string'?d.docLinkedUrl:'', docLinkedUrlLabel:typeof d.docLinkedUrlLabel==='string'?d.docLinkedUrlLabel:'', qa:Array.isArray(d.qa)?d.qa:[], diagrams:Array.isArray(d.diagrams)?d.diagrams:[], remarks:Array.isArray(d.remarks)?d.remarks:[], nodes:nds, nextId:d.nextId||1, selectedId:d.selectedId??(nds[0]?.id??null), multiSelectedIds:Array.isArray(d.multiSelectedIds)?d.multiSelectedIds.filter(idv=>nds.some(n=>n.id===idv)):[], selectionAnchorId:d.selectionAnchorId??null, collapsedIds:new Set(Array.isArray(d.collapsed)?d.collapsed:[]),collapsedTableNodeIds:new Set(Array.isArray(d.collapsedTables)?d.collapsedTables:[]),collapsedImageNodeIds:new Set(Array.isArray(d.collapsedImages)?d.collapsedImages:[]), focusedId:(Number.isFinite(d.focusedId)&&nds.some(n=>n.id===d.focusedId))?d.focusedId:null, undoStack:[], redoStack:[], dirty:false, scrollTop:0, searchQuery:'', searchMatches:[], searchIndex:-1};
+    return {docId:id, title:d.title||'', author:d.author||'', docStatus:typeof d.docStatus==='string'?d.docStatus:'', docLinkedUrl:typeof d.docLinkedUrl==='string'?d.docLinkedUrl:'', docLinkedUrlLabel:typeof d.docLinkedUrlLabel==='string'?d.docLinkedUrlLabel:'', topNumbered:d.topNumbered===true, qa:Array.isArray(d.qa)?d.qa:[], diagrams:Array.isArray(d.diagrams)?d.diagrams:[], remarks:Array.isArray(d.remarks)?d.remarks:[], nodes:nds, nextId:d.nextId||1, selectedId:d.selectedId??(nds[0]?.id??null), multiSelectedIds:Array.isArray(d.multiSelectedIds)?d.multiSelectedIds.filter(idv=>nds.some(n=>n.id===idv)):[], selectionAnchorId:d.selectionAnchorId??null, collapsedIds:new Set(Array.isArray(d.collapsed)?d.collapsed:[]),collapsedTableNodeIds:new Set(Array.isArray(d.collapsedTables)?d.collapsedTables:[]),collapsedImageNodeIds:new Set(Array.isArray(d.collapsedImages)?d.collapsedImages:[]), focusedId:(Number.isFinite(d.focusedId)&&nds.some(n=>n.id===d.focusedId))?d.focusedId:null, undoStack:[], redoStack:[], dirty:false, scrollTop:0, searchQuery:'', searchMatches:[], searchIndex:-1};
   }catch(e){ console.warn('[sakura] loadTabFromStorageObj(',id,') failed — falling back to null:',e); return null }
 }
 
@@ -16075,7 +16079,7 @@ function ensureDocumentForEditing(){
   const payload={rowFormat:ROW_FORMAT,nodes:[],nextId:1,selectedId:null,multiSelectedIds:[],selectionAnchorId:null,collapsed:[],title:'',author:resolvedAuthor};
   try{localStorage.setItem(docKey(id),JSON.stringify(payload))}catch(e){}
   touchDocIndex(id,'Untitled');
-  const tab={docId:id,title:'',author:resolvedAuthor,docStatus:'',docLinkedUrl:'',docLinkedUrlLabel:'',nodes:[],nextId:1,selectedId:null,multiSelectedIds:[],selectionAnchorId:null,collapsedIds:new Set(),undoStack:[],redoStack:[],dirty:false,scrollTop:0,searchQuery:'',searchMatches:[],searchIndex:-1};
+  const tab={docId:id,title:'',author:resolvedAuthor,docStatus:'',docLinkedUrl:'',docLinkedUrlLabel:'',topNumbered:false,nodes:[],nextId:1,selectedId:null,multiSelectedIds:[],selectionAnchorId:null,collapsedIds:new Set(),undoStack:[],redoStack:[],dirty:false,scrollTop:0,searchQuery:'',searchMatches:[],searchIndex:-1};
   openTabs.push(tab);
   currentDocId=id; activeTabDocId=id; saveCurrentDocId(id);
   // Sync the actual input the rest of the app reads from (template stamping, save, status
@@ -16096,6 +16100,7 @@ function clearToNoDocumentState(){
   setDocTitleField(''); setDocAuthorField(defaultAuthorName||'');
   setDocStatus('',false);
   setDocLinkedUrl('','',false);
+  topNumbered=false;
   currentDocId=null; activeTabDocId=null; try{localStorage.removeItem(CURRENT_DOC_KEY)}catch(e){}
   render(); updateDirtyIndicator(); updateAuthorDisplay();
   if(typeof updateDocShareChipVisibility==='function')updateDocShareChipVisibility();
@@ -16374,7 +16379,8 @@ function summarizeVersionChange(older, newer) {
         diagramsAdded, diagramsRemoved, diagramsEdited,
         titleChanged: String(older?.title ?? '') !== String(newer?.title ?? ''),
         statusChanged: String(older?.docStatus ?? '') !== String(newer?.docStatus ?? ''),
-        linkChanged: String(older?.docLinkedUrl ?? '') !== String(newer?.docLinkedUrl ?? '')
+        linkChanged: String(older?.docLinkedUrl ?? '') !== String(newer?.docLinkedUrl ?? ''),
+        numberingChanged: (older?.topNumbered === true) !== (newer?.topNumbered === true)
     };
 }
 const versionPlural = (n, one, many) => n + ' ' + (n === 1 ? one : many);
@@ -16405,6 +16411,8 @@ function formatVersionSummary(c) {
         parts.push('status changed');
     if (c.linkChanged)
         parts.push('link changed');
+    if (c.numberingChanged)
+        parts.push('numbering changed');
     return parts.length ? parts.join(' · ') : 'No changes to the content';
 }
 /**
@@ -16575,6 +16583,9 @@ function restorePlan(now, ver, plain) {
     pair('title', now?.title, ver?.title);
     pair('status', now?.docStatus, ver?.docStatus);
     pair('link', now?.docLinkedUrl, ver?.docLinkedUrl);
+    // Top-level rows numbered or bulleted (owner 2026-12-17).
+    const listing = (d) => (d?.topNumbered === true ? 'Numbered' : 'Bulleted');
+    pair('numbering', listing(now), listing(ver));
     return { rows, diagrams, doc };
 }
 
@@ -16760,6 +16771,7 @@ async function showVersionPreview(docId,rev,older,view){
     if(c.titleChanged)bits.push('the title differs');
     if(c.statusChanged)bits.push('the status differs');
     if(c.linkChanged)bits.push('the link differs');
+    if(c.numberingChanged)bits.push('the top-level numbering differs');
     vsNow.textContent=bits.length?'If you restore it: '+bits.join(', ')+'.':'Same content as the document now.';
   }
   const nameLine=document.createElement('div'); nameLine.className='history-preview-name';
@@ -16811,7 +16823,7 @@ async function showVersionPreview(docId,rev,older,view){
       const more=(text,cls)=>{ const d=document.createElement('div'); d.className=cls||'rows-suggestion-details'; d.textContent=text; what.appendChild(d); return d; };
       return {li,what,line,add,more};
     };
-    const docWord={title:'Title',status:'Status',link:'Link'};
+    const docWord={title:'Title',status:'Status',link:'Link',numbering:'Top-level list'};
     const docValue=(what,v)=>what==='status'?docStatusLabel(v):(String(v||'').trim()||'(none)');
     plan.doc.forEach(d=>{ const it=item('edit',docWord[d.what]); it.add('del',docValue(d.what,d.now)); it.add('span','→','rows-suggestion-arrow'); it.add('ins',docValue(d.what,d.ver)); });
     const diagramsNow=current.diagrams||[], diagramsVer=rev.diagrams||[];
@@ -16984,6 +16996,7 @@ async function restoreDocRevision(docId,ts){
     setDocTitleField(rev.title||'');
     if('author' in rev&&el('doc-author')){ setDocAuthorField(rev.author||''); if(typeof updateAuthorDisplay==='function')updateAuthorDisplay(); }
     if('docLinkedUrl' in rev)setDocLinkedUrl(rev.docLinkedUrl||'',rev.docLinkedUrlLabel||'',false);
+    topNumbered=rev.topNumbered===true;
     // Older revisions predate docStatus entirely and simply lack the key — leaving the current
     // status untouched in that case, rather than blanking it, since "unknown" isn't the same as
     // "explicitly had no status at that point in time".
@@ -17036,7 +17049,7 @@ async function restoreDocRevision(docId,ts){
     const allTombstones={...prevTombstones,...docRemarkTombstones(docId)};
     const restoredRemarks=Array.isArray(rev.remarks)?reviveDeletedEntries(rev.remarks,allTombstones,newRemarkId).remarks:prevRemarksCurrent;
     const restoredLink='docLinkedUrl' in rev?[rev.docLinkedUrl||'',rev.docLinkedUrlLabel||'']:prevLinkCurrent;
-    const payload={rowFormat:ROW_FORMAT,nodes:freshNodes,nextId:safeNextId(freshNodes),selectedId:freshNodes[0]?.id??null,multiSelectedIds:[],selectionAnchorId:freshNodes[0]?.id??null,collapsed:[],title:rev.title||'',author:rev.author||'',docStatus:restoredDocStatus,docLinkedUrl:restoredLink[0],docLinkedUrlLabel:restoredLink[1],qa:restoredQa,diagrams:restoredDiagramsMeta,remarks:restoredRemarks,remarkTombstones:allTombstones};
+    const payload={rowFormat:ROW_FORMAT,nodes:freshNodes,nextId:safeNextId(freshNodes),selectedId:freshNodes[0]?.id??null,multiSelectedIds:[],selectionAnchorId:freshNodes[0]?.id??null,collapsed:[],title:rev.title||'',author:rev.author||'',docStatus:restoredDocStatus,docLinkedUrl:restoredLink[0],docLinkedUrlLabel:restoredLink[1],...(rev.topNumbered===true?{topNumbered:true}:{}),qa:restoredQa,diagrams:restoredDiagramsMeta,remarks:restoredRemarks,remarkTombstones:allTombstones};
     restoreOrphanMsg=describeOrphanedLinksAfterRestore(freshNodes,restoredDiagrams,restoredRemarks);
     try{ localStorage.setItem(docKey(docId),JSON.stringify(payload)); }catch(e){ showToast('Storage full — restore did not save. Free up space or export a backup.'); renderVersionHistoryList(); return; }
     touchDocIndex(docId,rev.title||'Untitled');
@@ -19495,6 +19508,9 @@ function cleanReceivedCopy(d, c) {
     d.nodes = nodes;
     d.nextId = maxId + 1;
     d.title = typeof d.title === 'string' ? d.title : '';
+    // The document's switch for numbering its top-level rows: on or absent (owner 2026-12-17).
+    if (d.topNumbered !== true)
+        delete d.topNumbered;
     const firstRow = nodes[0]?.id ?? null;
     d.diagrams = (Array.isArray(d.diagrams) ? d.diagrams : [])
         .filter((g) => isRec(g) && typeof g.xml === 'string' && !!g.xml.trim())
@@ -21168,7 +21184,7 @@ function cloudDocStateOf(snap){ const d=snap.exists()?snap.data():null; return {
  * history only then. Thread entries are merged separately (threadMerge.ts). Pure.
  */
 /** Fields merged as whole values. */
-const DOC_MERGE_FIELDS = ['title', 'author', 'docStatus', 'docLinkedUrl', 'docLinkedUrlLabel', 'qa'];
+const DOC_MERGE_FIELDS = ['title', 'author', 'docStatus', 'docLinkedUrl', 'docLinkedUrlLabel', 'topNumbered', 'qa'];
 function dmStable(v) {
     return JSON.stringify(v, (_k, x) => x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.keys(x).sort().map((k) => [k, x[k]])) : x) ?? 'undefined';
 }
@@ -21437,6 +21453,7 @@ async function applyIncomingToOpenDocNow(mod,db,ownerUid,id,cloud){
     setDocTitleField(docData.title||''); setDocAuthorField(docData.author||'');
     setDocStatus(typeof docData.docStatus==='string'?docData.docStatus:'',false);
     setDocLinkedUrl(typeof docData.docLinkedUrl==='string'?docData.docLinkedUrl:'',typeof docData.docLinkedUrlLabel==='string'?docData.docLinkedUrlLabel:'',false);
+    topNumbered=docData.topNumbered===true;
     // Undo steps from before would undo the other device's changes too, so they go (as Reload latest does).
     undoStack=[]; redoStack=[];
     hydrateDiagramBlobsForDoc(id);
@@ -21936,7 +21953,7 @@ function flowchart() {
 function swimlanes(title, lanes, steps, links, vertical, pageName) {
     const d = new Drawing();
     const laneSize = vertical ? 200 : 120; // a lane's depth across the flow
-    const slot = vertical ? 100 : 180; // room per step along the flow
+    const slot = vertical ? 120 : 180; // room per step along the flow
     const slots = Math.max(...steps.map((s) => s.at)) + 1;
     const along = 40 + slots * slot;
     const head = 30;
@@ -21954,7 +21971,8 @@ function swimlanes(title, lanes, steps, links, vertical, pageName) {
         const y = vertical ? head + 20 + s.at * slot + (h - sh) / 2 : (laneSize - sh) / 2;
         return d.v(s.label, style, x, y, sw, sh, laneIds[s.lane]);
     });
-    links.forEach(([a, b, label]) => d.e(ids[a], ids[b], label || ''));
+    // A link's fourth item is where it leaves its step, so a decision's two branches start apart.
+    links.forEach(([a, b, label, exit]) => d.e(ids[a], ids[b], label || '', EDGE + (exit || '')));
     return d.xml(pageName);
 }
 function swimlaneHorizontal() {
@@ -21965,7 +21983,8 @@ function swimlaneHorizontal() {
         { lane: 2, at: 3, label: 'Send invoice' },
         { lane: 0, at: 4, label: 'Pay invoice' },
         { lane: 2, at: 5, label: 'Payment received', kind: 'end' },
-    ], [[0, 1], [1, 2], [2, 3, 'Yes'], [3, 4], [4, 5]], false, 'Swimlane');
+        { lane: 1, at: 3, label: 'Hold the order', kind: 'end' },
+    ], [[0, 1], [1, 2], [2, 3, 'Yes', 'exitX=0.5;exitY=1;'], [3, 4], [4, 5], [2, 6, 'No', 'exitX=1;exitY=0.5;']], false, 'Swimlane');
 }
 function swimlaneVertical() {
     return swimlanes('Leave request', ['Employee', 'Manager', 'HR'], [
@@ -21973,7 +21992,8 @@ function swimlaneVertical() {
         { lane: 1, at: 1, label: 'Approve?', kind: 'decision' },
         { lane: 2, at: 2, label: 'Record leave' },
         { lane: 0, at: 3, label: 'Told it is approved', kind: 'end' },
-    ], [[0, 1], [1, 2, 'Yes'], [2, 3]], true, 'Swimlane');
+        { lane: 0, at: 2, label: 'Told it is declined', kind: 'end' },
+    ], [[0, 1], [1, 2, 'Yes', 'exitX=1;exitY=0.5;'], [2, 3], [1, 4, 'No', 'exitX=0;exitY=0.5;']], true, 'Swimlane');
 }
 // C4 (c4model.com), drawn with draw.io's C4 library's own shapes and colours.
 const C4_PERSON = 'html=1;fontSize=11;dashed=0;whiteSpace=wrap;fillColor=#083F75;strokeColor=#06315C;fontColor=#ffffff;shape=mxgraph.c4.person2;align=center;metaEdit=1;points=[[0.5,0,0],[1,0.5,0],[1,0.75,0],[0.75,1,0],[0.5,1,0],[0.25,1,0],[0,0.75,0],[0,0.5,0]];resizable=0;';
@@ -22007,7 +22027,7 @@ function c4Container() {
     d.e(user, web, rel('Uses', 'HTTPS'), C4_REL);
     d.e(web, api, rel('Calls', 'JSON/HTTPS'), C4_REL);
     d.e(api, db, rel('Reads and writes', 'SQL'), C4_REL);
-    d.e(api, pay, rel('Takes payment', 'REST'), C4_REL + 'exitX=0.5;exitY=1;entryX=1;entryY=0.5;');
+    d.e(api, pay, rel('Takes payment', 'REST'), C4_REL + 'exitX=0;exitY=0.75;entryX=1;entryY=0.5;');
     return d.xml('Containers');
 }
 function umlSequence() {
@@ -22102,7 +22122,7 @@ function aws() {
 const azureIcon = (path) => `image;aspect=fixed;html=1;points=[];align=center;fontSize=12;image=img/lib/azure2/${path};`;
 function azure() {
     const d = new Drawing();
-    const users = d.v('Users', 'sketch=0;outlineConnect=0;fontColor=#232F3E;gradientColor=none;fillColor=#232F3D;strokeColor=none;dashed=0;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fontSize=12;fontStyle=0;aspect=fixed;pointerEvents=1;shape=mxgraph.aws4.users;', 20, 150, 60, 60);
+    const users = d.v('Users', azureIcon('identity/Users.svg'), 20, 150, 64, 64);
     const sub = d.v('Subscription · Resource group rg-shop-prod', 'rounded=1;arcSize=4;whiteSpace=wrap;html=1;fillColor=#F2F7FD;strokeColor=#0078D4;dashed=1;verticalAlign=top;align=left;spacingLeft=10;spacingTop=6;container=1;collapsible=0;' + FONT, 130, 20, 680, 340);
     const fd = d.v('Front Door', azureIcon('networking/Front_Doors.svg'), 40, 125, 64, 64, sub);
     const app = d.v('App Service', azureIcon('app_services/App_Services.svg'), 230, 125, 64, 64, sub);
@@ -22128,18 +22148,18 @@ const sapIcon = (name) => `shape=mxgraph.sap.icon;labelPosition=center;verticalL
 const SAP_EDGE = 'edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=blockThin;endFill=1;strokeColor=#0070F2;strokeWidth=1.5;fontSize=11;fontColor=#1D2D3E;';
 function sapLandscape() {
     const d = new Drawing();
-    const onprem = d.v('S/4HANA (on-premise or private cloud)', SAP_GREY_AREA, 20, 20, 760, 190);
+    const onprem = d.v('S/4HANA (on-premise or private cloud)', SAP_GREY_AREA, 20, 20, 760, 170);
     const tiers = [['DEV', 'Development', 'Client 100 · customizing<br>Client 110 · unit test'], ['QAS', 'Quality', 'Client 200 · integration<br>and user acceptance test'], ['PRD', 'Production', 'Client 300 · live']];
     const ids = tiers.map(([sid, name, clients], i) => d.v(`<b>${sid}</b> · ${name}<br><font style="font-size: 11px" color="#5B738B">${clients}</font>`, SAP_GREY_BOX, 30 + i * 250, 60, 200, 90, onprem));
     d.e(ids[0], ids[1], 'Transport', SAP_EDGE);
     d.e(ids[1], ids[2], 'Transport', SAP_EDGE);
-    d.v('Transports via TMS / gCTS; sandbox and training systems as needed.', NOTE, 30, 160, 600, 24, onprem);
     const btp = d.v('SAP BTP global account', SAP_AREA, 20, 250, 760, 210);
     const subs = ['Subaccount DEV', 'Subaccount TEST', 'Subaccount PROD'].map((name, i) => d.v(`<b>${name}</b><br><font style="font-size: 11px" color="#5B738B">Cloud Foundry · Integration Suite</font>`, SAP_BOX, 30 + i * 250, 60, 200, 70, btp));
     d.e(subs[0], subs[1], 'Cloud Transport Mgmt', SAP_EDGE);
     d.e(subs[1], subs[2], 'Cloud Transport Mgmt', SAP_EDGE);
     d.v('', sapIcon('SAP_BTP,_Cloud_Foundry_runtime'), 690, 150, 40, 40, btp);
     ids.forEach((id, i) => d.e(id, subs[i], '', DASHED_EDGE + 'strokeColor=#475E75;endArrow=none;'));
+    d.v('Transports via TMS / gCTS; sandbox and training systems as needed.', NOTE, 20, 470, 760, 24);
     return d.xml('SAP system landscape');
 }
 function sapIntegration() {
@@ -22187,7 +22207,8 @@ function cutover() {
         { lane: 0, at: 3, label: 'Validate key data' },
         { lane: 0, at: 4, label: 'Go / no-go', kind: 'decision' },
         { lane: 1, at: 5, label: 'Open for users', kind: 'end' },
-    ], [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5, 'Go']], false, 'Cutover plan');
+        { lane: 1, at: 4, label: 'Roll back', kind: 'end' },
+    ], [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5, 'Go', 'exitX=1;exitY=0.5;'], [4, 6, 'No-go', 'exitX=0.5;exitY=1;']], false, 'Cutover plan');
 }
 const BUILDERS = {
     'flowchart': flowchart, 'swimlane-h': swimlaneHorizontal, 'swimlane-v': swimlaneVertical,
@@ -25671,30 +25692,60 @@ function looksLikeMarkdown(text) {
  * import, OPML and copy as text; spliced into index.html by scripts/generate-index-blocks.mjs.
  */
 /**
- * Each row's number in its parent's numbered list, or 0 when its parent isn't numbered (or it has
- * no parent row, or it is a checkbox row). Parents are found from depth in list order, so a list that leaves rows out
- * (rows left out of an export, a zoomed-in branch) numbers what it actually shows.
+ * Each row's number in its parent's numbered list, or 0 when its parent isn't numbered (or it is a
+ * checkbox row). Parents are found from depth in list order, so a list that leaves rows out (rows
+ * left out of an export, a zoomed-in branch) numbers what it actually shows.
+ *
+ * The top-level rows' list belongs to the document (owner 2026-12-17: numbering at depth zero):
+ * `topNumbered` is the document's own switch (its `topNumbered` field), and numbers the depth-0
+ * rows by the same rules. Pass it only when depth 0 in `list` is the document's top level.
  */
-function computeListNumbers(list) {
+function computeListNumbers(list, topNumbered = false) {
     const open = [];
+    const root = { numbered: !!topNumbered, count: 0 };
     return list.map((row) => {
         const depth = Math.max(0, Math.floor(row.depth || 0));
         open.length = Math.min(open.length, depth);
-        const parent = depth > 0 ? open[depth - 1] : undefined;
+        const parent = depth > 0 ? open[depth - 1] : root;
         const n = parent && parent.numbered && !row.isCheckbox ? ++parent.count : 0;
         open[depth] = { numbered: !!row.numbered, count: 0 };
         return n;
     });
 }
 const TYPED_NUMBER_RE = /^(\d{1,3})[.)][ \t]+/;
+/** Takes typed numbers off `rows` (1., 2., 3.… in order, two or more) and returns true, else leaves them. */
+function stripTypedNumbers(list, rows) {
+    if (rows.length < 2)
+        return false;
+    const cuts = rows.map((i, k) => {
+        const m = TYPED_NUMBER_RE.exec(list[i].text || '');
+        return m && Number(m[1]) === k + 1 ? m[0].length : -1;
+    });
+    if (cuts.some((c) => c < 0))
+        return false;
+    rows.forEach((i, k) => {
+        const row = list[i];
+        const cut = cuts[k];
+        row.text = row.text.slice(cut);
+        if (Array.isArray(row.marks)) {
+            row.marks = row.marks
+                .map((m) => ({ ...m, s: Math.max(0, m.s - cut), e: m.e - cut }))
+                .filter((m) => m.e > m.s);
+        }
+    });
+    return true;
+}
 /**
  * Repairs lists whose numbers were typed into the words ("1. Warehouse document is created",
  * "2. …"), as an AI draft or a pasted list often has them: when every child of a row (two or
  * more) starts with 1., 2., 3.… in order, the numbers come off the text (formatting marks shift
  * with it) and the parent becomes a numbered list. Anything less regular is left exactly as
  * typed. Changes `list` in place; returns how many lists it repaired.
+ *
+ * With `top`, the top-level rows are a list too (the document's, owner 2026-12-17): when every
+ * top-level row is typed 1., 2., 3.… in order, the numbers come off and `top.numbered` is set.
  */
-function repairTypedNumbers(list) {
+function repairTypedNumbers(list, top) {
     let repaired = 0;
     for (let p = 0; p < list.length; p++) {
         const depth = Math.max(0, Math.floor(list[p].depth || 0));
@@ -25706,26 +25757,17 @@ function repairTypedNumbers(list) {
             if (d === depth + 1)
                 kids.push(i);
         }
-        if (kids.length < 2)
+        if (!stripTypedNumbers(list, kids))
             continue;
-        const cuts = kids.map((i, k) => {
-            const m = TYPED_NUMBER_RE.exec(list[i].text || '');
-            return m && Number(m[1]) === k + 1 ? m[0].length : -1;
-        });
-        if (cuts.some((c) => c < 0))
-            continue;
-        kids.forEach((i, k) => {
-            const row = list[i];
-            const cut = cuts[k];
-            row.text = row.text.slice(cut);
-            if (Array.isArray(row.marks)) {
-                row.marks = row.marks
-                    .map((m) => ({ ...m, s: Math.max(0, m.s - cut), e: m.e - cut }))
-                    .filter((m) => m.e > m.s);
-            }
-        });
         list[p].numbered = true;
         repaired++;
+    }
+    if (top && !top.numbered) {
+        const tops = list.map((r, i) => (Math.floor(r.depth || 0) <= 0 ? i : -1)).filter((i) => i >= 0);
+        if (stripTypedNumbers(list, tops)) {
+            top.numbered = true;
+            repaired++;
+        }
     }
     return repaired;
 }
@@ -26749,28 +26791,40 @@ function setNodeNumbered(id,on){
   markDirty(); scheduleAutoSave(); render();
   showToast((on?'Numbered list':'Bulleted list')+' — Ctrl/Cmd+Z to undo');
 }
+// The document's own list (owner 2026-12-17): its top-level rows, numbered by the document's
+// topNumbered switch. Where a list's owner is asked for, LIST_TOP stands for it; -1 is "no list".
+const LIST_TOP=-2;
+const hasListOwner=p=>p===LIST_TOP||p>=0;
+function listNumberedAt(p){ return p===LIST_TOP?topNumbered:p>=0&&!!nodes[p]?.numbered; }
+function setListNumberedAt(p,on){ if(p===LIST_TOP)setTopNumbered(on); else if(p>=0)setNodeNumbered(nodes[p].id,on); }
+function setTopNumbered(on){
+  if(topNumbered===!!on)return;
+  pushUndo(); topNumbered=!!on;
+  markDirty(); scheduleAutoSave(); render();
+  showToast((on?'Numbered list':'Bulleted list')+' — Ctrl/Cmd+Z to undo');
+}
 // The list a row is in (owner 2026-12-14): its parent's rows, so a numbered list can be started
-// from any row in it (shortcut, "/numbered", or typing "1. "). A top-level row has no parent row,
-// so there it's the row's own children, as in the right-click menu.
+// from any row in it (shortcut, "/numbered", or typing "1. "). A top-level row is in the
+// document's own list (LIST_TOP, owner 2026-12-17).
 function listOwnerIndex(id){
   const i=getIndex(nodes,id); if(i<0)return -1;
-  const p=getParentIndex(nodes,i); return p>=0?p:(nodeHasChildren(nodes,i)?i:-1);
+  const p=getParentIndex(nodes,i); return p>=0?p:LIST_TOP;
 }
 // The row-menu entry (right-click, phone sheet): on a row with rows under it, those rows, as
 // before; on any other row, the list it's in (owner 2026-12-14: reachable from the child rows too).
 function menuListOwnerIndex(id){
   const i=getIndex(nodes,id); if(i<0)return -1;
-  return nodeHasChildren(nodes,i)?i:getParentIndex(nodes,i);
+  if(nodeHasChildren(nodes,i))return i;
+  const p=getParentIndex(nodes,i); return p>=0?p:LIST_TOP;
 }
 // on: true/false, or null to switch. Keeps the caret where it was when the row is being edited.
 function setRowListNumbered(id,on=null){
-  const p=listOwnerIndex(id);
-  if(p<0){ showToast('A numbered list numbers the rows under a row — indent this row first (Tab)'); return; }
-  const want=on===null?!nodes[p].numbered:!!on; if(!!nodes[p].numbered===want)return;
+  const p=listOwnerIndex(id); if(!hasListOwner(p))return;
+  const want=on===null?!listNumberedAt(p):!!on; if(listNumberedAt(p)===want)return;
   const editing=editingId===id; const input=editing?getEditingInput():null;
   const c=input?(getEditableCaretOffset(input)??-1):-1;
   if(editing)commitEdit();
-  setNodeNumbered(nodes[p].id,want);
+  setListNumberedAt(p,want);
   if(editing)beginEditAt(id,c);
 }
 // Typing "1. " in an empty row (as in Google Docs and Notion) numbers the list it's in. Only in an
@@ -26783,12 +26837,12 @@ function listFromTypedNumber(input,id,e){
   if(!e||e.inputType!=='insertText')return false;
   const m=/^(\d{1,3})\. $/.exec((input.textContent||'').replace(/\u00a0/g,' ')); if(!m)return false;
   const i=getIndex(nodes,id); if(i<0)return false;
-  const p=getParentIndex(nodes,i); if(p<0)return false;
-  const already=!!nodes[p].numbered;
-  if(already?Number(m[1])!==computeListNumbers(nodes)[i]:m[1]!=='1')return false;
+  const p=listOwnerIndex(id); if(!hasListOwner(p))return false; // a top-level row: the document's list
+  const already=listNumberedAt(p);
+  if(already?Number(m[1])!==computeListNumbers(nodes,topNumbered)[i]:m[1]!=='1')return false;
   commitEdit();
   pushUndo(); nodes[i].text=''; setRowMarksOn(nodes[i],[]); nodes[i].modifiedAt=Date.now();
-  if(!already){ nodes[p].numbered=true; nodes[p].modifiedAt=Date.now(); }
+  if(!already){ if(p===LIST_TOP)topNumbered=true; else{ nodes[p].numbered=true; nodes[p].modifiedAt=Date.now(); } }
   markDirty(); scheduleAutoSave(); beginEditAt(id,0);
   showToast(already?'Already numbered — Ctrl/Cmd+Z to keep "'+m[1]+'." as text':'Numbered list — Ctrl/Cmd+Z to keep "1." as text');
   return true;
@@ -26876,7 +26930,7 @@ const NODE_QA_ACTION_META={
 const CTX_GROUP_ORDER=['insert','structure','ai','notes','delete']; // order for leftover items in the More panel
 
 function _ctxNoteLabelText(){const idx=getIndex(nodes,contextMenuNodeId??selectedId); if(idx<0)return 'Note…'; const n=nodes[idx]; const hasNote=!!(n.note&&n.note.trim()); return hasNote?'Edit note…':'Add note…'}
-function ctxDynamicLabel(actionId){ if(actionId==='note')return _ctxNoteLabelText(); if(actionId==='no-export'){ const i=getIndex(nodes,contextMenuNodeId??selectedId); return i>=0&&nodes[i].noExport?'Include in export':'Leave out of export'; } if(actionId==='numbered'){ const i=menuListOwnerIndex(contextMenuNodeId??selectedId); return i>=0&&nodes[i].numbered?'Bulleted list':'Numbered list'; } return CTX_ACTION_META[actionId].label; }
+function ctxDynamicLabel(actionId){ if(actionId==='note')return _ctxNoteLabelText(); if(actionId==='no-export'){ const i=getIndex(nodes,contextMenuNodeId??selectedId); return i>=0&&nodes[i].noExport?'Include in export':'Leave out of export'; } if(actionId==='numbered'){ const i=menuListOwnerIndex(contextMenuNodeId??selectedId); return listNumberedAt(i)?'Bulleted list':'Numbered list'; } return CTX_ACTION_META[actionId].label; }
 
 // Builds the entire merged top row of the context menu in one pass: the fixed
 // Agreed/Follow-up/Out of scope marker strip (mirrors the node-marker popover's quick-mark
@@ -26936,7 +26990,7 @@ function ctxActionEnabled(){
   const single=roots.length===1?roots[0]:null; const one=selectedId!==null&&!selectAllMode;
   return {child:one, above:one, below:one, duplicate:hasSelection, focus:one&&multiSelectedIds.length<=1, tags:one,
     up:roots.length===1&&single!==0, down:single!==null&&getSubtreeEnd(nodes,single)<nodes.length,
-    delete:hasSelection||selectAllMode, sort:single!==null&&nodeHasChildren(nodes,single), numbered:single!==null&&menuListOwnerIndex(nodes[single]?.id)>=0};
+    delete:hasSelection||selectAllMode, sort:single!==null&&nodeHasChildren(nodes,single), numbered:single!==null&&hasListOwner(menuListOwnerIndex(nodes[single]?.id))};
 }
 function ctxMenuItems(nodeId,moreOpen){
   const on=ctxActionEnabled(); const enabled=a=>on[a]!==false;
@@ -27291,7 +27345,7 @@ function render(){hydrateOpenDocPictures(); updateSuggestionBanner(); const _kep
   // row): its caret comes back after the redraw without scrolling the screen back to it (owner 2026-12-15).
   const _editRowOffscreen=(()=>{ if(editingId==null)return false; const sc=el('editor-pane'); const r=sc?.querySelector(`.node-row[data-id="${editingId}"]`); if(!sc||!r)return false; const b=sc.getBoundingClientRect(),rb=r.getBoundingClientRect(); return rb.bottom<=b.top||rb.top>=b.bottom; })();
   const pane=el('editor-pane-inner'); pane.innerHTML=''; const focusIdx=focusedId!==null?getIndex(nodes,focusedId):-1; const focusActive=focusIdx>=0; const focusBaseDepth=focusActive?nodes[focusIdx].depth:0; const focusEnd=focusActive?getSubtreeEnd(nodes,focusIdx):-1; if(focusActive)pane.appendChild(buildFocusBar(focusIdx)); let focusEmptyEl=null; if(focusActive && focusEnd<=focusIdx+1){const empty=document.createElement('div'); empty.className='empty-state focus-empty-state'; empty.innerHTML='<div style="font-size:.92em;opacity:.7;line-height:1.6;cursor:text">No sub-items yet. Press <kbd style="font-family:inherit;font-size:.85em;padding:1px 6px;border:1px solid var(--border);border-radius:5px;background:color-mix(in srgb,var(--bg) 80%,var(--tb-bg) 20%)">Enter</kbd> or just start typing to add one.</div>'; empty.addEventListener('click',()=>{if(focusedId!==null)insertChildFirst(focusedId,true)}); focusEmptyEl=empty;} if(!focusActive&&!nodes.length){const empty=document.createElement('div'); empty.className='empty-state doc-empty'; const hint='Press <kbd style="font-family:inherit;font-size:.85em;padding:1px 6px;border:1px solid var(--border);border-radius:5px;background:color-mix(in srgb,var(--bg) 80%,var(--tb-bg) 20%)">Enter</kbd> or just type — or paste a tree.'; const greetName=getGreetingName(); const esTitle=greetName?`${esc(getGreetingTimePrefix())}, ${esc(greetName)}`:'Nothing here yet'; const esSubtitle=greetName?`Nothing here yet. ${hint}`:hint; empty.innerHTML=`<div><div class="empty-state-illustration"><svg width="72" height="72" viewBox="0 0 72 72" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><g opacity="0.9" filter="url(#sakura-mark-lift)"><ellipse cx="36" cy="18" rx="9" ry="9" fill="color-mix(in srgb,var(--fg) 38%,transparent)" stroke="color-mix(in srgb,var(--fg) 55%,transparent)" stroke-width="1"/><ellipse cx="18" cy="30" rx="9" ry="9" fill="color-mix(in srgb,var(--fg) 30%,transparent)" stroke="color-mix(in srgb,var(--fg) 45%,transparent)" stroke-width="1"/><ellipse cx="54" cy="30" rx="9" ry="9" fill="color-mix(in srgb,var(--fg) 30%,transparent)" stroke="color-mix(in srgb,var(--fg) 45%,transparent)" stroke-width="1"/><ellipse cx="24" cy="46" rx="9" ry="9" fill="color-mix(in srgb,var(--fg) 22%,transparent)" stroke="color-mix(in srgb,var(--fg) 38%,transparent)" stroke-width="1"/><ellipse cx="48" cy="46" rx="9" ry="9" fill="color-mix(in srgb,var(--fg) 22%,transparent)" stroke="color-mix(in srgb,var(--fg) 38%,transparent)" stroke-width="1"/><circle cx="36" cy="32" r="5.5" fill="color-mix(in srgb,var(--fg) 18%,transparent)" stroke="color-mix(in srgb,var(--fg) 48%,transparent)" stroke-width="1.2"/></g><g fill="url(#sakura-mark-light)"><circle cx="36" cy="18" r="9"/><circle cx="18" cy="30" r="9"/><circle cx="54" cy="30" r="9"/><circle cx="24" cy="46" r="9"/><circle cx="48" cy="46" r="9"/><circle cx="36" cy="32" r="5.5"/></g></svg></div><div style="font-size:1.1em;margin-bottom:6px;color:var(--fg)">${esTitle}</div><div style="font-size:.88em;opacity:.7;line-height:1.6">${esSubtitle}</div><div class="empty-state-actions"><button class="btn primary" id="es-first-row-btn">Add first row</button><button class="btn" id="es-ai-outline-btn">Generate with AI ✦</button></div></div>`; pane.appendChild(empty); const firstRowBtn=document.getElementById('es-first-row-btn'); if(firstRowBtn)firstRowBtn.addEventListener('click',()=>createRootAndEdit());
-const aiOutlineBtn=document.getElementById('es-ai-outline-btn'); if(aiOutlineBtn)aiOutlineBtn.addEventListener('click',()=>generateOutlineWithAi(aiOutlineBtn));} else {const frag=document.createDocumentFragment(); const counters=[]; const listNums=outlineNumbering?null:computeListNumbers(nodes); let skipDepth=null; nodes.forEach((node,idx)=>{ if(focusActive&&(idx<focusIdx||idx>=focusEnd)){ return } if(skipDepth!==null){ if(node.depth>skipDepth){ return } else { skipDepth=null } } const folded=collapsedIds.has(node.id); const hasChildren=nodeHasChildren(nodes,idx); if(folded&&hasChildren) skipDepth=node.depth; let numberStr=''; if(outlineNumbering){ const depth=(node.depth||0)-(focusActive?focusBaseDepth:0); counters.length=depth+1; counters[depth]=(counters[depth]||0)+1; numberStr=counters.slice(0,depth+1).join('.') } else if(!hideTreeLines&&listNums&&listNums[idx]) numberStr=listNums[idx]+'.'; const row=document.createElement('div'); const isSectionNode=nodeIsSection(node,sectionMarkersDepthZero); const isMatch=searchMatches.includes(node.id); const isCurrentMatch=isMatch&&searchMatches[searchIndex]===node.id; row.className='node-row'+(isIdSelected(node.id,selectAllMode,multiSelectedIds,selectedId)?' selected':'')+(node.id===selectedId?' primary-selection':'')+(node.id===flashNodeId?' flash-new':'')+(isSectionNode?' is-section':'')+(hasChildren&&!isSectionNode?' has-kids':'')+(isMatch?' search-match':'')+(isCurrentMatch?' search-current':''); row.dataset.id=String(node.id); /* A checkbox row's box takes the dot's place, as in Docs and Notion (owner 2026-12-15). */ const cbRow=hideTreeLines&&isCheckboxNode(node); if(cbRow){ row.classList.add('cb-row'); /* In a numbered list the box takes the number's wider slot, so the words line up. */ if(listNums&&nodes[getParentIndex(nodes,idx)]?.numbered)row.classList.add('cb-in-num'); } /* The one way to move a row: the handle that shows in the margin on hover (owner 2026-12-15, Notion-style). */ if(!isPhoneLayout()){ const hDepth=(node.depth||0)-(focusActive?focusBaseDepth:0); const handle=document.createElement('span'); handle.className='node-handle'+(cbRow&&hasChildren?' beside-chev':''); handle.dataset.tip='Drag to move'; handle.innerHTML=NODE_HANDLE_SVG; handle.style.left=((hideTreeLines?hDepth*32:0)-22)+'px'; handle.addEventListener('mousedown',e=>{e.stopPropagation(); e.preventDefault(); armNodeDrag(e,row,node,()=>selectRowFromPointer(node.id,e),true,true)}); row.appendChild(handle) } if(hideTreeLines){ const vDepth=focusActive?((node.depth||0)-focusBaseDepth):(node.depth||0); row.style.paddingLeft=(vDepth*32+0*editorScale)+'px'; if(depthGuideLines){ const vFlags=focusActive?buildVertFlags(nodes.slice(focusIdx,focusEnd),idx-focusIdx,-focusBaseDepth):buildVertFlags(nodes,idx,0); vFlags.forEach((hasSib,d)=>{ if(hasSib){ const vg=document.createElement('span'); vg.className='node-vguide'; vg.style.left=(d*32+0*editorScale+9)+'px'; row.appendChild(vg) } }) } } else { const prefix=focusActive?buildPrefix(nodes.slice(focusIdx,focusEnd),idx-focusIdx,treeIndentWidth,-focusBaseDepth):buildPrefix(nodes,idx,treeIndentWidth,0); const pfx=document.createElement('span'); pfx.className='node-prefix'; pfx.innerHTML=(prefix.vert?`<span>${esc(prefix.vert)}</span>`:'')+(prefix.conn?`<span class="node-conn">${esc(prefix.conn)}</span>`:''); row.appendChild(pfx) } if(hasChildren&&hideTreeLines&&!cbRow){ const foldBtn=document.createElement('span'); foldBtn.className='fold-dot'+(folded?' is-folded':''); if(listNums&&listNums[idx]){foldBtn.classList.add('is-num'); foldBtn.dataset.num=listNums[idx]+'.'} foldBtn.addEventListener('mouseenter',()=>{foldBtn.classList.add('is-hover'); foldBtn.textContent=folded?'+':'−'}); foldBtn.addEventListener('mouseleave',()=>{foldBtn.classList.remove('is-hover'); foldBtn.textContent=''}); foldBtn.addEventListener('mousedown',e=>{e.stopPropagation(); e.preventDefault(); armNodeDrag(e,row,node,()=>{if(e.shiftKey||e.ctrlKey||e.metaKey)selectRowFromPointer(node.id,e); else toggleCollapse(node.id)},false)}); row.appendChild(foldBtn) } else if(hasChildren&&cbRow){ /* A checkbox row with rows under it folds with a chevron left of its box, shown on hover (and always while folded). */ const chev=document.createElement('span'); chev.className='fold-chev'+(folded?' is-folded':''); chev.dataset.tip=folded?'Expand subtree':'Collapse subtree'; chev.addEventListener('mousedown',e=>{e.stopPropagation(); e.preventDefault()}); chev.addEventListener('click',e=>{e.stopPropagation(); e.preventDefault(); toggleCollapse(node.id)}); row.appendChild(chev) } else if(hasChildren){ const foldBtn=document.createElement('span'); foldBtn.className='fold-toggle'; foldBtn.textContent=folded?'▸':'▾'; foldBtn.dataset.tip=folded?'Expand subtree':'Collapse subtree'; foldBtn.addEventListener('mouseenter',()=>{foldBtn.classList.add('is-hover'); foldBtn.textContent=folded?'+':'−'}); foldBtn.addEventListener('mouseleave',()=>{foldBtn.classList.remove('is-hover'); foldBtn.textContent=folded?'▸':'▾'}); foldBtn.addEventListener('mousedown',e=>{e.stopPropagation(); e.preventDefault(); toggleCollapse(node.id)}); row.appendChild(foldBtn) } else if(hideTreeLines&&!cbRow){ const dot=document.createElement('span'); dot.className='node-dot'; if(listNums&&listNums[idx]){dot.classList.add('is-num'); dot.dataset.num=listNums[idx]+'.'} dot.addEventListener('mousedown',e=>{e.stopPropagation(); e.preventDefault(); armNodeDrag(e,row,node,()=>selectRowFromPointer(node.id,e),false)}); row.appendChild(dot) } if(numberStr){ const numEl=document.createElement('span'); numEl.className='node-number'; numEl.textContent=numberStr; row.appendChild(numEl) } if(node.id===editingId){
+const aiOutlineBtn=document.getElementById('es-ai-outline-btn'); if(aiOutlineBtn)aiOutlineBtn.addEventListener('click',()=>generateOutlineWithAi(aiOutlineBtn));} else {const frag=document.createDocumentFragment(); const counters=[]; const listNums=outlineNumbering?null:computeListNumbers(nodes,topNumbered); let skipDepth=null; nodes.forEach((node,idx)=>{ if(focusActive&&(idx<focusIdx||idx>=focusEnd)){ return } if(skipDepth!==null){ if(node.depth>skipDepth){ return } else { skipDepth=null } } const folded=collapsedIds.has(node.id); const hasChildren=nodeHasChildren(nodes,idx); if(folded&&hasChildren) skipDepth=node.depth; let numberStr=''; if(outlineNumbering){ const depth=(node.depth||0)-(focusActive?focusBaseDepth:0); counters.length=depth+1; counters[depth]=(counters[depth]||0)+1; numberStr=counters.slice(0,depth+1).join('.') } else if(!hideTreeLines&&listNums&&listNums[idx]) numberStr=listNums[idx]+'.'; const row=document.createElement('div'); const isSectionNode=nodeIsSection(node,sectionMarkersDepthZero); const isMatch=searchMatches.includes(node.id); const isCurrentMatch=isMatch&&searchMatches[searchIndex]===node.id; row.className='node-row'+(isIdSelected(node.id,selectAllMode,multiSelectedIds,selectedId)?' selected':'')+(node.id===selectedId?' primary-selection':'')+(node.id===flashNodeId?' flash-new':'')+(isSectionNode?' is-section':'')+(hasChildren&&!isSectionNode?' has-kids':'')+(isMatch?' search-match':'')+(isCurrentMatch?' search-current':''); row.dataset.id=String(node.id); /* A checkbox row's box takes the dot's place, as in Docs and Notion (owner 2026-12-15). */ const cbRow=hideTreeLines&&isCheckboxNode(node); if(cbRow){ row.classList.add('cb-row'); /* In a numbered list the box takes the number's wider slot, so the words line up. */ if(listNums&&nodes[getParentIndex(nodes,idx)]?.numbered)row.classList.add('cb-in-num'); } /* The one way to move a row: the handle that shows in the margin on hover (owner 2026-12-15, Notion-style). */ if(!isPhoneLayout()){ const hDepth=(node.depth||0)-(focusActive?focusBaseDepth:0); const handle=document.createElement('span'); handle.className='node-handle'+(cbRow&&hasChildren?' beside-chev':''); handle.dataset.tip='Drag to move'; handle.innerHTML=NODE_HANDLE_SVG; handle.style.left=((hideTreeLines?hDepth*32:0)-22)+'px'; handle.addEventListener('mousedown',e=>{e.stopPropagation(); e.preventDefault(); armNodeDrag(e,row,node,()=>selectRowFromPointer(node.id,e),true,true)}); row.appendChild(handle) } if(hideTreeLines){ const vDepth=focusActive?((node.depth||0)-focusBaseDepth):(node.depth||0); row.style.paddingLeft=(vDepth*32+0*editorScale)+'px'; if(depthGuideLines){ const vFlags=focusActive?buildVertFlags(nodes.slice(focusIdx,focusEnd),idx-focusIdx,-focusBaseDepth):buildVertFlags(nodes,idx,0); vFlags.forEach((hasSib,d)=>{ if(hasSib){ const vg=document.createElement('span'); vg.className='node-vguide'; vg.style.left=(d*32+0*editorScale+9)+'px'; row.appendChild(vg) } }) } } else { const prefix=focusActive?buildPrefix(nodes.slice(focusIdx,focusEnd),idx-focusIdx,treeIndentWidth,-focusBaseDepth):buildPrefix(nodes,idx,treeIndentWidth,0); const pfx=document.createElement('span'); pfx.className='node-prefix'; pfx.innerHTML=(prefix.vert?`<span>${esc(prefix.vert)}</span>`:'')+(prefix.conn?`<span class="node-conn">${esc(prefix.conn)}</span>`:''); row.appendChild(pfx) } if(hasChildren&&hideTreeLines&&!cbRow){ const foldBtn=document.createElement('span'); foldBtn.className='fold-dot'+(folded?' is-folded':''); if(listNums&&listNums[idx]){foldBtn.classList.add('is-num'); foldBtn.dataset.num=listNums[idx]+'.'} foldBtn.addEventListener('mouseenter',()=>{foldBtn.classList.add('is-hover'); foldBtn.textContent=folded?'+':'−'}); foldBtn.addEventListener('mouseleave',()=>{foldBtn.classList.remove('is-hover'); foldBtn.textContent=''}); foldBtn.addEventListener('mousedown',e=>{e.stopPropagation(); e.preventDefault(); armNodeDrag(e,row,node,()=>{if(e.shiftKey||e.ctrlKey||e.metaKey)selectRowFromPointer(node.id,e); else toggleCollapse(node.id)},false)}); row.appendChild(foldBtn) } else if(hasChildren&&cbRow){ /* A checkbox row with rows under it folds with a chevron left of its box, shown on hover (and always while folded). */ const chev=document.createElement('span'); chev.className='fold-chev'+(folded?' is-folded':''); chev.dataset.tip=folded?'Expand subtree':'Collapse subtree'; chev.addEventListener('mousedown',e=>{e.stopPropagation(); e.preventDefault()}); chev.addEventListener('click',e=>{e.stopPropagation(); e.preventDefault(); toggleCollapse(node.id)}); row.appendChild(chev) } else if(hasChildren){ const foldBtn=document.createElement('span'); foldBtn.className='fold-toggle'; foldBtn.textContent=folded?'▸':'▾'; foldBtn.dataset.tip=folded?'Expand subtree':'Collapse subtree'; foldBtn.addEventListener('mouseenter',()=>{foldBtn.classList.add('is-hover'); foldBtn.textContent=folded?'+':'−'}); foldBtn.addEventListener('mouseleave',()=>{foldBtn.classList.remove('is-hover'); foldBtn.textContent=folded?'▸':'▾'}); foldBtn.addEventListener('mousedown',e=>{e.stopPropagation(); e.preventDefault(); toggleCollapse(node.id)}); row.appendChild(foldBtn) } else if(hideTreeLines&&!cbRow){ const dot=document.createElement('span'); dot.className='node-dot'; if(listNums&&listNums[idx]){dot.classList.add('is-num'); dot.dataset.num=listNums[idx]+'.'} dot.addEventListener('mousedown',e=>{e.stopPropagation(); e.preventDefault(); armNodeDrag(e,row,node,()=>selectRowFromPointer(node.id,e),false)}); row.appendChild(dot) } if(numberStr){ const numEl=document.createElement('span'); numEl.className='node-number'; numEl.textContent=numberStr; row.appendChild(numEl) } if(node.id===editingId){
   const stCls=(node.styles.bold?' style-bold':'')+(node.styles.italic?' style-italic':'')+(node.styles.underline?' style-underline':'')+(node.styles.strike?' style-strike':'')+(node.styles.heading?' style-heading-'+node.styles.heading:'');
   const iColor=node.styles.color?`var(--fc-${node.styles.color})`:'var(--node-fg)';
   // Phone: a checkbox row keeps its box while typed in, so the words don't jump left on every tap
@@ -28655,7 +28709,7 @@ function serializeTreeTextCore(scopeNodes, rebaseDepth, outlineNumbering, treeIn
         return '';
     const minDepth = rebaseDepth ? Math.min(...scopeNodes.map((n) => n.depth)) : 0;
     const outlineNums = computeOutlineNumbers(scopeNodes, outlineNumbering);
-    const listNums = outlineNumbering ? null : computeListNumbers(scopeNodes);
+    const listNums = outlineNumbering ? null : computeListNumbers(scopeNodes, typeof topNumbered !== 'undefined' && topNumbered === true);
     const numbers = outlineNums.map((n, i) => n || (listNums && listNums[i] ? listNums[i] + '.' : ''));
     return scopeNodes
         .map((node, idx) => {
@@ -28784,7 +28838,7 @@ function serializeClipboardHtmlCore(scopeNodes, rebaseDepth, outlineNumbering, t
     const minDepth = rebaseDepth ? Math.min(...scopeNodes.map((n) => n.depth)) : 0;
     const colors = getClipboardExportColorsCore();
     const outlineNums = computeOutlineNumbers(scopeNodes, outlineNumbering);
-    const listNums = outlineNumbering ? null : computeListNumbers(scopeNodes);
+    const listNums = outlineNumbering ? null : computeListNumbers(scopeNodes, typeof topNumbered !== 'undefined' && topNumbered === true);
     const numbers = outlineNums.map((n, i) => n || (listNums && listNums[i] ? listNums[i] + '.' : ''));
     const rows = scopeNodes
         .map((node, idx) => {
@@ -29297,16 +29351,20 @@ function nodesToOutlineXmlCore(list, startIdx, parentDepth, includeNotes, stripH
  * document, `title` falling back to `'Untitled'` when blank, depths rebased so the shallowest
  * node sits at the OPML root, `<dateCreated>` from `dateCreated` (defaulting to `new Date()`,
  * see this module's own header for why). An empty `scopeNodes` still produces a valid, empty
- * OPML document with the title but no `<dateCreated>` — matching the original exactly. */
-function serializeOpmlCore(scopeNodes, title, includeNotes, stripHtmlToText, dateCreated = new Date()) {
+ * OPML document with the title but no `<dateCreated>` — matching the original exactly.
+ * `topNumbered` (the document numbers its top-level rows) writes `<body _numbered="true">`;
+ * pass it only for the whole document. */
+function serializeOpmlCore(scopeNodes, title, includeNotes, stripHtmlToText, dateCreated = new Date(), topNumbered = false) {
     const safeTitle = escAttrLocal(title || 'Untitled');
+    // The document numbers its top-level rows (owner 2026-12-17): kept like a row's own switch.
+    const bodyTag = topNumbered ? '<body _numbered="true">' : '<body>';
     if (!scopeNodes.length) {
         return `<?xml version="1.0" encoding="UTF-8"?>\n<opml version="2.0">\n<head><title>${safeTitle}</title></head>\n<body></body>\n</opml>`;
     }
     const minDepth = Math.min(...scopeNodes.map((n) => n.depth));
     const rebased = scopeNodes.map((n) => ({ ...n, depth: n.depth - minDepth }));
     const body = nodesToOutlineXmlCore(rebased, 0, -1, includeNotes, stripHtmlToText);
-    return `<?xml version="1.0" encoding="UTF-8"?>\n<opml version="2.0">\n<head>\n<title>${safeTitle}</title>\n<dateCreated>${dateCreated.toUTCString()}</dateCreated>\n</head>\n<body>\n${body}\n</body>\n</opml>`;
+    return `<?xml version="1.0" encoding="UTF-8"?>\n<opml version="2.0">\n<head>\n<title>${safeTitle}</title>\n<dateCreated>${dateCreated.toUTCString()}</dateCreated>\n</head>\n${bodyTag}\n${body}\n</body>\n</opml>`;
 }
 
 /* GENERATED:serializeOpml:END */
@@ -29742,6 +29800,7 @@ function parseMarkdown(input) {
         src = src.slice(1);
     const lines = src.replace(/\r\n?/g, '\n').split('\n');
     const rows = [];
+    const topNumberedRows = new Set();
     let simplified = false;
     let title = '';
     // Headings nest by level; rows outside lists sit one level under the current heading.
@@ -29910,15 +29969,16 @@ function parseMarkdown(input) {
             }
             // A quote marker inside a list item is just text.
             const depth = sectionDepth() + listStack.length;
-            // A numbered item numbers its parent's list: the item it sits in, else its heading. A
-            // numbered list at the very top of a file has no parent row and comes in as bullets.
-            if (/^\d/.test(li[2])) {
-                const parent = listStack.length ? listStack[listStack.length - 1].row : headingStack.length ? headingStack[headingStack.length - 1].row : null;
-                if (parent)
-                    parent.numbered = true;
-            }
+            // A numbered item numbers its parent's list: the item it sits in, else its heading. With
+            // neither (a numbered list at the very top of a file), it is the document's top-level list.
+            const numberedItem = /^\d/.test(li[2]);
+            const parent = listStack.length ? listStack[listStack.length - 1].row : headingStack.length ? headingStack[headingStack.length - 1].row : null;
+            if (numberedItem && parent)
+                parent.numbered = true;
             headingForNote = null;
             const row = newRow(content, depth, { isCheckbox, checked });
+            if (numberedItem && !parent)
+                topNumberedRows.add(row);
             listStack.push({ markerIndent, contentIndent, row });
             blankSeen = false;
             continue;
@@ -29969,8 +30029,12 @@ function parseMarkdown(input) {
         blankSeen = false;
     }
     flushPara();
+    // The top-level list is numbered when every top-level row came from a numbered item (checkbox
+    // items are skipped by the numbering, so they may sit in it too).
+    const topRows = rows.filter((r) => (r.depth || 0) === 0);
+    const top = { numbered: topRows.length > 0 && topRows.every((r) => topNumberedRows.has(r) || (r.isCheckbox && !r.heading)) && topRows.some((r) => topNumberedRows.has(r)) };
     // Numbers typed into the words ("1. Step", "2. Step") become a real numbered list.
-    repairTypedNumbers(rows);
+    repairTypedNumbers(rows, top);
     function handleHeading(level, rawText) {
         closeLists();
         const text = rawText.trim();
@@ -29994,7 +30058,7 @@ function parseMarkdown(input) {
         headingStack.push({ level, depth, row: headingForNote });
         blankSeen = false;
     }
-    return { title, rows, simplified };
+    return { title, rows, simplified, topNumbered: top.numbered };
 }
 
 /* GENERATED:markdownImport:END */
@@ -30274,15 +30338,16 @@ function mdGridToTable(grid) {
  * The whole document as Markdown. Rows with a heading style whose ancestors are all headings
  * become `##`… headings (the title is `#`); every other row is a `- ` list item under its nearest
  * heading. Notes, tables and mentions follow their row: indented under a list item, plain under a
- * heading.
+ * heading. `opts.topNumbered` is the document's own switch for its top-level rows (`1.` items).
  */
-function mdSerializeDocument(title, rows) {
+function mdSerializeDocument(title, rows, opts = {}) {
     const out = ['# ' + mdInline((title || 'Untitled').trim() || 'Untitled', [], true), ''];
     const headingAt = []; // per depth: is the open row at this depth a heading block?
     // Per depth: the column a list item's words start at, so its children indent under them
     // (2 for "- ", 3 for "1. ", 4 for "10. "); -1 for a heading.
     const contentCol = [];
-    const listNums = computeListNumbers(rows);
+    // topNumbered: the document numbers its top-level rows (owner 2026-12-17).
+    const listNums = computeListNumbers(rows, !!opts.topNumbered);
     let prevWasList = false;
     const blank = () => { if (out[out.length - 1] !== '')
         out.push(''); };
@@ -31158,7 +31223,9 @@ function clipWordCount(text) {
 
 /* GENERATED:clipboardStructure:END */
 function nodesToOutlineXml(list,startIdx,parentDepth){return nodesToOutlineXmlCore(list,startIdx,parentDepth,true,stripHtmlToText)}
-function serializeOpml(scopeNodes=nodes){return serializeOpmlCore(scopeNodes,getMeta().title,true,stripHtmlToText)}
+function serializeOpml(scopeNodes=nodes){return serializeOpmlCore(scopeNodes,getMeta().title,true,stripHtmlToText,new Date(),scopeNodes===nodes&&topNumbered)}
+// The document's switch for its top-level list, from an OPML file's <body _numbered="true">.
+function opmlTopNumbered(xmlText){ try{ const d=new DOMParser().parseFromString(xmlText,'application/xml'); const b=d.querySelector('opml > body')||d.querySelector('body'); return !!b&&b.getAttribute('_numbered')==='true'; }catch(e){ return false; } }
 function exportOpml(){const title=(getMeta().title||'tree').replace(/[\\/:*?"<>|]+/g,'_'); downloadBlob(`${title}.opml`,'text/x-opml;charset=utf-8',serializeOpml(withoutNoExportNodes(getScopedNodes(true)))); noExportToast(getScopedNodes(true))}
 
 // Creates a real Diagram entry from already-validated XML \u2014 linked to the selected node if
@@ -31214,6 +31281,7 @@ function importOpmlText(xmlText){
   // checkbox state parsed out of the OPML text as a second pass instead of losing it.
   mapped.forEach((node,i)=>{ if(parsed[i].isCheckbox && parsed[i].checked) node.checked=true; if(parsed[i].numbered) node.numbered=true; });
   nodes=mapped;
+  topNumbered=opmlTopNumbered(xmlText);
   rebuildParentIds();
   selectedId=mapped[0]?.id??null; selectAllMode=false; clearMultiSelection(); selectionAnchorId=selectedId; editingId=null; flashNodeId=null;
   render();
@@ -31242,6 +31310,7 @@ function importMarkdownText(text,fileName){
     return n;
   });
   nodes=mapped;
+  topNumbered=!!parsed.topNumbered;
   rebuildParentIds();
   selectedId=mapped[0]?.id??null; selectAllMode=false; clearMultiSelection(); selectionAnchorId=selectedId; editingId=null; flashNodeId=null;
   const title=(parsed.title||String(fileName||'').replace(MD_FILE_RE,'')).trim();
@@ -31279,7 +31348,7 @@ function exportMarkdown(){
   });
   const title=(getMeta().title||'').trim();
   const fileTitle=(title||'Untitled').replace(/[\\/:*?"<>|]+/g,'_');
-  downloadBlob(fileTitle+'.md','text/markdown;charset=utf-8',mdSerializeDocument(title||'Untitled',rows));
+  downloadBlob(fileTitle+'.md','text/markdown;charset=utf-8',mdSerializeDocument(title||'Untitled',rows,{topNumbered}));
   noExportToast(getScopedNodes(true));
   // Say what's only named in the file, e.g. "2 diagrams and 1 picture listed by name only".
   const parts=Object.entries(counts).filter(([,c])=>c).map(([k,c])=>c+' '+k+(c===1?'':'s'));
@@ -31857,7 +31926,7 @@ async function runQuickAction(action,ctxNodeId,anchorRect){
   if(action==='date-time'){if(selectedId!==null)insertDateTime(); return}
   if(action==='tags'){if(_ctxNodeId!==null)openTagManager(_ctxNodeId,anchorRect); return}
   if(action==='version-history'){if(_ctxNodeId!==null)openNodeVersionHistory(_ctxNodeId); return}
-  if(action==='numbered'){if(_ctxNodeId===null)return; const _ni=menuListOwnerIndex(_ctxNodeId); if(_ni<0)return; setNodeNumbered(nodes[_ni].id,!nodes[_ni].numbered); return}
+  if(action==='numbered'){if(_ctxNodeId===null)return; const _ni=menuListOwnerIndex(_ctxNodeId); if(!hasListOwner(_ni))return; setListNumberedAt(_ni,!listNumberedAt(_ni)); return}
   if(action==='no-export'){if(_ctxNodeId===null)return; const _ni=getIndex(nodes,_ctxNodeId); if(_ni<0)return; const ids=multiSelectedIds.length>1&&multiSelectedIds.includes(_ctxNodeId)?multiSelectedIds.slice():[_ctxNodeId]; setNodesNoExport(ids,!nodes[_ni].noExport); return}
   if(action==='toggle-checkbox'){const _ri=getIndex(nodes,_ctxNodeId); if(_ri>=0){if(nodes[_ri].isCheckbox)removeCheckbox(_ctxNodeId); else convertToCheckbox(_ctxNodeId);} return}
   if(action==='toggle-checked'){if(multiSelectedIds.length>1)toggleCheckboxMulti(); else{const _ri2=getIndex(nodes,_ctxNodeId); if(_ri2>=0&&isCheckboxNode(nodes[_ri2]))toggleCheckbox(_ctxNodeId);} return}
@@ -33410,8 +33479,8 @@ function headingInsertItems(all=true){
 // one that would change it; typing ("/num", "/bul") finds both, the current one ticked.
 function listInsertItems(all){
   if(selectedId===null||selectAllMode)return [];
-  const p=listOwnerIndex(selectedId); if(p<0)return [];
-  const on=!!nodes[p].numbered;
+  const p=listOwnerIndex(selectedId); if(!hasListOwner(p))return [];
+  const on=listNumberedAt(p);
   const svg=inner=>`<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${inner}</svg>`;
   const num={label:'Numbered list', icon:svg(CTX_ACTION_META.numbered.svg), checked:all&&on, data:{list:'numbered'}, onClick:()=>{ if(selectedId!==null)setRowListNumbered(selectedId,true); }};
   const bul={label:'Bulleted list', icon:svg('<line x1="9" y1="6" x2="21" y2="6"/><line x1="9" y1="12" x2="21" y2="12"/><line x1="9" y1="18" x2="21" y2="18"/><circle cx="4" cy="6" r="1" fill="currentColor"/><circle cx="4" cy="12" r="1" fill="currentColor"/><circle cx="4" cy="18" r="1" fill="currentColor"/>'), checked:all&&!on, data:{list:'bulleted'}, onClick:()=>{ if(selectedId!==null)setRowListNumbered(selectedId,false); }};
@@ -35562,7 +35631,7 @@ function swipeAxis(dx, dy, slop = 10) {
     menu.querySelector('[data-act="checkbox"]').textContent=isCheckboxNode(nodes[i])?'Remove checkbox':'Checkbox';
     // Numbered list (owner 2026-11-26: it was only in the computer's menu): on a row with rows under
     // it, those; on a row inside a list, that list (owner 2026-12-14).
-    const nb=menu.querySelector('[data-act="numbered"]'); const li=menuListOwnerIndex(id); nb.hidden=li<0; nb.textContent=li>=0&&nodes[li].numbered?'Bulleted list':'Numbered list';
+    const nb=menu.querySelector('[data-act="numbered"]'); const li=menuListOwnerIndex(id); nb.hidden=!hasListOwner(li); nb.textContent=listNumberedAt(li)?'Bulleted list':'Numbered list';
     menu.querySelector('[data-act="note"]').textContent=nodes[i].note&&String(nodes[i].note).trim()?'Edit note':'Add a note';
     menu.querySelector('[data-act="thread"]').textContent=nodeThread(id).length?'Add to thread':'Start a thread';
     menu.querySelectorAll('[data-act^="m-"]').forEach(b=>b.setAttribute('aria-pressed',String((nodes[i].marker||'')===b.dataset.act.slice(2))));
@@ -35603,7 +35672,7 @@ function swipeAxis(dx, dy, slop = 10) {
     else if(act==='thread')runQuickAction('remark',id);
     else if(/^m-(confirmed|followup|parked)$/.test(act)){ setNodeMarker(id,act.slice(2)); render(); }
     else if(act==='checkbox')runQuickAction('toggle-checkbox',id);
-    else if(act==='numbered'){ const j=menuListOwnerIndex(id); if(j>=0)setNodeNumbered(nodes[j].id,!nodes[j].numbered); }
+    else if(act==='numbered'){ const j=menuListOwnerIndex(id); if(hasListOwner(j))setListNumberedAt(j,!listNumberedAt(j)); }
     else if(act==='delete')runQuickAction('delete',id);
     else if(/^h[123]$/.test(act))applyHeadingOption(Number(act.slice(1)));
   });
@@ -37324,7 +37393,7 @@ function renderPreviewBody(){
   const HEADING_GAP_LOOSE={1:'26px',2:'20px',3:'16px',4:'13px',5:'11px',6:'9px',7:'9px'};
   const HEADING_GAP_TIGHT={1:'12px',2:'10px',3:'8px',4:'6px',5:'5px',6:'4px',7:'4px'};
   // Numbered lists count only the rows that print (rows left out of the export don't take a number).
-  const pvListNums=new Map(); { const kept=withoutNoExportNodes(nodes); computeListNumbers(kept).forEach((n,i)=>{ if(n)pvListNums.set(kept[i].id,n); }); }
+  const pvListNums=new Map(); { const kept=withoutNoExportNodes(nodes); computeListNumbers(kept,topNumbered).forEach((n,i)=>{ if(n)pvListNums.set(kept[i].id,n); }); }
   nodes.forEach((node,idx)=>{
     if(skipDepth!==null){ if(node.depth>skipDepth){return;} else {skipDepth=null;} }
     if(node.noExport){ skipDepth=node.depth; return; }

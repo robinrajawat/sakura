@@ -147,3 +147,11 @@ describe('serializeOpmlCore', () => {
     );
   });
 });
+
+describe('top-level numbering in OPML (owner 2026-12-17)', () => {
+  it('marks the body when the document numbers its top level', () => {
+    const fixedDate = new Date('2026-01-15T12:00:00.000Z');
+    expect(serializeOpmlCore([node(0, 'One')], 'D', true, stripHtmlToText, fixedDate, true)).toContain('<body _numbered="true">');
+    expect(serializeOpmlCore([node(0, 'One')], 'D', true, stripHtmlToText, fixedDate)).toContain('<body>');
+  });
+});

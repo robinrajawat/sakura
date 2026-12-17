@@ -118,6 +118,14 @@ describe('numbered lists in a draft', () => {
       ['Steps', true], ['Create', false], ['Confirm', false], ['Flow', true], ['Read', false], ['Write', false],
     ]);
   });
+  it('a 1. 2. list at the very top numbers the document\'s top level (owner 2026-12-17)', () => {
+    const r = buildDraft({ title: 'T', markdown: '1. Create\n2. Confirm\n' }, NOW);
+    if (typeof r === 'string') throw new Error(r);
+    expect(r.doc.topNumbered).toBe(true);
+    const plain = buildDraft({ title: 'T', markdown: '- Create\n- Confirm\n' }, NOW);
+    if (typeof plain === 'string') throw new Error(plain);
+    expect('topNumbered' in plain.doc).toBe(false);
+  });
 });
 
 

@@ -112,10 +112,10 @@ function flowchart(): string {
 // A pool of lanes. Horizontal: lanes stacked top to bottom, each named on its left (BPMN's own
 // layout); vertical: lanes side by side, named at the top. Steps are placed inside their lane.
 interface LaneStep { lane: number; at: number; label: string; kind?: 'start' | 'end' | 'decision' }
-function swimlanes(title: string, lanes: string[], steps: LaneStep[], links: Array<[number, number, string?]>, vertical: boolean, pageName: string): string {
+function swimlanes(title: string, lanes: string[], steps: LaneStep[], links: Array<[number, number, string?, string?]>, vertical: boolean, pageName: string): string {
   const d = new Drawing();
   const laneSize = vertical ? 200 : 120; // a lane's depth across the flow
-  const slot = vertical ? 100 : 180; // room per step along the flow
+  const slot = vertical ? 120 : 180; // room per step along the flow
   const slots = Math.max(...steps.map((s) => s.at)) + 1;
   const along = 40 + slots * slot;
   const head = 30;
@@ -135,7 +135,8 @@ function swimlanes(title: string, lanes: string[], steps: LaneStep[], links: Arr
     const y = vertical ? head + 20 + s.at * slot + (h - sh) / 2 : (laneSize - sh) / 2;
     return d.v(s.label, style, x, y, sw, sh, laneIds[s.lane]);
   });
-  links.forEach(([a, b, label]) => d.e(ids[a], ids[b], label || ''));
+  // A link's fourth item is where it leaves its step, so a decision's two branches start apart.
+  links.forEach(([a, b, label, exit]) => d.e(ids[a], ids[b], label || '', EDGE + (exit || '')));
   return d.xml(pageName);
 }
 
@@ -147,7 +148,8 @@ function swimlaneHorizontal(): string {
     { lane: 2, at: 3, label: 'Send invoice' },
     { lane: 0, at: 4, label: 'Pay invoice' },
     { lane: 2, at: 5, label: 'Payment received', kind: 'end' },
-  ], [[0, 1], [1, 2], [2, 3, 'Yes'], [3, 4], [4, 5]], false, 'Swimlane');
+    { lane: 1, at: 3, label: 'Hold the order', kind: 'end' },
+  ], [[0, 1], [1, 2], [2, 3, 'Yes', 'exitX=0.5;exitY=1;'], [3, 4], [4, 5], [2, 6, 'No', 'exitX=1;exitY=0.5;']], false, 'Swimlane');
 }
 
 function swimlaneVertical(): string {
@@ -156,7 +158,8 @@ function swimlaneVertical(): string {
     { lane: 1, at: 1, label: 'Approve?', kind: 'decision' },
     { lane: 2, at: 2, label: 'Record leave' },
     { lane: 0, at: 3, label: 'Told it is approved', kind: 'end' },
-  ], [[0, 1], [1, 2, 'Yes'], [2, 3]], true, 'Swimlane');
+    { lane: 0, at: 2, label: 'Told it is declined', kind: 'end' },
+  ], [[0, 1], [1, 2, 'Yes', 'exitX=1;exitY=0.5;'], [2, 3], [1, 4, 'No', 'exitX=0;exitY=0.5;']], true, 'Swimlane');
 }
 
 // C4 (c4model.com), drawn with draw.io's C4 library's own shapes and colours.
@@ -195,7 +198,7 @@ function c4Container(): string {
   d.e(user, web, rel('Uses', 'HTTPS'), C4_REL);
   d.e(web, api, rel('Calls', 'JSON/HTTPS'), C4_REL);
   d.e(api, db, rel('Reads and writes', 'SQL'), C4_REL);
-  d.e(api, pay, rel('Takes payment', 'REST'), C4_REL + 'exitX=0.5;exitY=1;entryX=1;entryY=0.5;');
+  d.e(api, pay, rel('Takes payment', 'REST'), C4_REL + 'exitX=0;exitY=0.75;entryX=1;entryY=0.5;');
   return d.xml('Containers');
 }
 
@@ -292,7 +295,7 @@ const azureIcon = (path: string) => `image;aspect=fixed;html=1;points=[];align=c
 
 function azure(): string {
   const d = new Drawing();
-  const users = d.v('Users', 'sketch=0;outlineConnect=0;fontColor=#232F3E;gradientColor=none;fillColor=#232F3D;strokeColor=none;dashed=0;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fontSize=12;fontStyle=0;aspect=fixed;pointerEvents=1;shape=mxgraph.aws4.users;', 20, 150, 60, 60);
+  const users = d.v('Users', azureIcon('identity/Users.svg'), 20, 150, 64, 64);
   const sub = d.v('Subscription · Resource group rg-shop-prod', 'rounded=1;arcSize=4;whiteSpace=wrap;html=1;fillColor=#F2F7FD;strokeColor=#0078D4;dashed=1;verticalAlign=top;align=left;spacingLeft=10;spacingTop=6;container=1;collapsible=0;' + FONT, 130, 20, 680, 340);
   const fd = d.v('Front Door', azureIcon('networking/Front_Doors.svg'), 40, 125, 64, 64, sub);
   const app = d.v('App Service', azureIcon('app_services/App_Services.svg'), 230, 125, 64, 64, sub);
@@ -316,16 +319,16 @@ const SAP_EDGE = 'edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=blockT
 
 function sapLandscape(): string {
   const d = new Drawing();
-  const onprem = d.v('S/4HANA (on-premise or private cloud)', SAP_GREY_AREA, 20, 20, 760, 190);
+  const onprem = d.v('S/4HANA (on-premise or private cloud)', SAP_GREY_AREA, 20, 20, 760, 170);
   const tiers = [['DEV', 'Development', 'Client 100 · customizing<br>Client 110 · unit test'], ['QAS', 'Quality', 'Client 200 · integration<br>and user acceptance test'], ['PRD', 'Production', 'Client 300 · live']];
   const ids = tiers.map(([sid, name, clients], i) => d.v(`<b>${sid}</b> · ${name}<br><font style="font-size: 11px" color="#5B738B">${clients}</font>`, SAP_GREY_BOX, 30 + i * 250, 60, 200, 90, onprem));
   d.e(ids[0], ids[1], 'Transport', SAP_EDGE); d.e(ids[1], ids[2], 'Transport', SAP_EDGE);
-  d.v('Transports via TMS / gCTS; sandbox and training systems as needed.', NOTE, 30, 160, 600, 24, onprem);
   const btp = d.v('SAP BTP global account', SAP_AREA, 20, 250, 760, 210);
   const subs = ['Subaccount DEV', 'Subaccount TEST', 'Subaccount PROD'].map((name, i) => d.v(`<b>${name}</b><br><font style="font-size: 11px" color="#5B738B">Cloud Foundry · Integration Suite</font>`, SAP_BOX, 30 + i * 250, 60, 200, 70, btp));
   d.e(subs[0], subs[1], 'Cloud Transport Mgmt', SAP_EDGE); d.e(subs[1], subs[2], 'Cloud Transport Mgmt', SAP_EDGE);
   d.v('', sapIcon('SAP_BTP,_Cloud_Foundry_runtime'), 690, 150, 40, 40, btp);
   ids.forEach((id, i) => d.e(id, subs[i], '', DASHED_EDGE + 'strokeColor=#475E75;endArrow=none;'));
+  d.v('Transports via TMS / gCTS; sandbox and training systems as needed.', NOTE, 20, 470, 760, 24);
   return d.xml('SAP system landscape');
 }
 
@@ -375,7 +378,8 @@ function cutover(): string {
     { lane: 0, at: 3, label: 'Validate key data' },
     { lane: 0, at: 4, label: 'Go / no-go', kind: 'decision' },
     { lane: 1, at: 5, label: 'Open for users', kind: 'end' },
-  ], [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5, 'Go']], false, 'Cutover plan');
+    { lane: 1, at: 4, label: 'Roll back', kind: 'end' },
+  ], [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5, 'Go', 'exitX=1;exitY=0.5;'], [4, 6, 'No-go', 'exitX=0.5;exitY=1;']], false, 'Cutover plan');
 }
 
 const BUILDERS: Record<string, () => string> = {
