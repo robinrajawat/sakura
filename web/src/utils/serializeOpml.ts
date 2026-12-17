@@ -94,20 +94,25 @@ export function nodesToOutlineXmlCore(
  * document, `title` falling back to `'Untitled'` when blank, depths rebased so the shallowest
  * node sits at the OPML root, `<dateCreated>` from `dateCreated` (defaulting to `new Date()`,
  * see this module's own header for why). An empty `scopeNodes` still produces a valid, empty
- * OPML document with the title but no `<dateCreated>` — matching the original exactly. */
+ * OPML document with the title but no `<dateCreated>` — matching the original exactly.
+ * `topNumbered` (the document numbers its top-level rows) writes `<body _numbered="true">`;
+ * pass it only for the whole document. */
 export function serializeOpmlCore(
   scopeNodes: OpmlNode[],
   title: string,
   includeNotes: boolean,
   stripHtmlToText: (html: string) => string,
-  dateCreated: Date = new Date()
+  dateCreated: Date = new Date(),
+  topNumbered = false
 ): string {
   const safeTitle = escAttrLocal(title || 'Untitled');
+  // The document numbers its top-level rows (owner 2026-12-17): kept like a row's own switch.
+  const bodyTag = topNumbered ? '<body _numbered="true">' : '<body>';
   if (!scopeNodes.length) {
     return `<?xml version="1.0" encoding="UTF-8"?>\n<opml version="2.0">\n<head><title>${safeTitle}</title></head>\n<body></body>\n</opml>`;
   }
   const minDepth = Math.min(...scopeNodes.map((n) => n.depth));
   const rebased = scopeNodes.map((n) => ({ ...n, depth: n.depth - minDepth }));
   const body = nodesToOutlineXmlCore(rebased, 0, -1, includeNotes, stripHtmlToText);
-  return `<?xml version="1.0" encoding="UTF-8"?>\n<opml version="2.0">\n<head>\n<title>${safeTitle}</title>\n<dateCreated>${dateCreated.toUTCString()}</dateCreated>\n</head>\n<body>\n${body}\n</body>\n</opml>`;
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<opml version="2.0">\n<head>\n<title>${safeTitle}</title>\n<dateCreated>${dateCreated.toUTCString()}</dateCreated>\n</head>\n${bodyTag}\n${body}\n</body>\n</opml>`;
 }

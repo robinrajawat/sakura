@@ -115,7 +115,7 @@ export function documentToMarkdown(doc: Rec, opts: { rowIds?: boolean } = {}): s
         ...(opts.rowIds && n.id != null ? { id: String(n.id) } : {})
       };
     });
-  let md = mdSerializeDocument(str(doc.title).trim() || 'Untitled', rows);
+  let md = mdSerializeDocument(str(doc.title).trim() || 'Untitled', rows, { topNumbered: doc.topNumbered === true });
   const meta = [str(doc.author) && 'Author: ' + str(doc.author), STATUS_DOC[str(doc.docStatus)] && 'Status: ' + STATUS_DOC[str(doc.docStatus)], iso(doc.updatedAt) && 'Last changed: ' + iso(doc.updatedAt)].filter(Boolean);
   if (meta.length) md = md.replace(/\n/, '\n\n' + meta.join(' · ') + '\n');
   return md;

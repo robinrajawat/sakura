@@ -94,3 +94,30 @@ describe('checkbox rows in a numbered list (owner 2026-12-15)', () => {
     ])).toEqual([0, 1, 0, 2]);
   });
 });
+
+describe('the document\'s top-level list (owner 2026-12-17)', () => {
+  it('numbers depth-0 rows when topNumbered is on, skipping checkboxes', () => {
+    const list = [{ depth: 0 }, { depth: 1 }, { depth: 0, isCheckbox: true }, { depth: 0, numbered: true }, { depth: 1 }];
+    expect(computeListNumbers(list, true)).toEqual([1, 0, 0, 2, 1]);
+    expect(computeListNumbers(list)).toEqual([0, 0, 0, 0, 1]);
+  });
+
+  it('repairTypedNumbers strips 1. 2. typed into top-level rows and switches the top level on', () => {
+    const list: TypedNumberRow[] = [{ depth: 0, text: '1. One' }, { depth: 1, text: 'a' }, { depth: 0, text: '2. Two' }];
+    const top = { numbered: false };
+    repairTypedNumbers(list, top);
+    expect(list.map((r) => r.text)).toEqual(['One', 'a', 'Two']);
+    expect(top.numbered).toBe(true);
+  });
+
+  it('leaves the top level alone when the numbers are out of order or there is no top switch', () => {
+    const list: TypedNumberRow[] = [{ depth: 0, text: '1. One' }, { depth: 0, text: '3. Two' }];
+    const top = { numbered: false };
+    repairTypedNumbers(list, top);
+    expect(top.numbered).toBe(false);
+    expect(list[0].text).toBe('1. One');
+    const plain: TypedNumberRow[] = [{ depth: 0, text: '1. One' }, { depth: 0, text: '2. Two' }];
+    repairTypedNumbers(plain);
+    expect(plain[0].text).toBe('1. One');
+  });
+});

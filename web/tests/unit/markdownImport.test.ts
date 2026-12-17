@@ -146,7 +146,7 @@ describe('blocks', () => {
     expect(parseMarkdown('﻿# T\r\n\r\n- a  \r\n- b\r\n')).toMatchObject({ title: 'T', rows: [{ text: 'a' }, { text: 'b' }] });
   });
   it('empty or whitespace-only input yields nothing', () => {
-    expect(parseMarkdown('')).toEqual({ title: '', rows: [], simplified: false });
+    expect(parseMarkdown('')).toEqual({ title: '', rows: [], simplified: false, topNumbered: false });
     expect(parseMarkdown('\n  \n\t\n').rows).toEqual([]);
     expect(parseMarkdown('# Only a title').rows).toEqual([]);
   });
@@ -206,9 +206,21 @@ describe('numbered lists', () => {
     ]);
   });
 
-  it('a numbered list at the very top has no parent row and comes in as bullets', () => {
-    const r = parseMarkdown('1. One\n2. Two\n').rows;
-    expect(r.map((x) => [x.text, !!x.numbered])).toEqual([['One', false], ['Two', false]]);
+  it('a numbered list at the very top numbers the document\'s top level (owner 2026-12-17)', () => {
+    const p = parseMarkdown('1. One\n2. Two\n   - a\n');
+    expect(p.rows.map((x) => [x.text, x.depth, !!x.numbered])).toEqual([['One', 0, false], ['Two', 0, false], ['a', 1, false]]);
+    expect(p.topNumbered).toBe(true);
+  });
+
+  it('the top level stays bulleted when any top-level row is not a numbered item', () => {
+    expect(parseMarkdown('1. One\n\n## Heading\n').topNumbered).toBe(false);
+    expect(parseMarkdown('- One\n- Two\n').topNumbered).toBe(false);
+  });
+
+  it('repairs numbers typed into top-level bullet items', () => {
+    const p = parseMarkdown('- 1. First\n- 2. Second\n- 3. Third\n');
+    expect(p.rows.map((x) => x.text)).toEqual(['First', 'Second', 'Third']);
+    expect(p.topNumbered).toBe(true);
   });
 
   it('repairs numbers typed into bullet items', () => {

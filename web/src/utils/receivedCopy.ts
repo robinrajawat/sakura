@@ -57,6 +57,8 @@ export function cleanReceivedCopy(d: Rec, c: CopyCleaners): Rec {
   d.nodes = nodes;
   d.nextId = maxId + 1;
   d.title = typeof d.title === 'string' ? d.title : '';
+  // The document's switch for numbering its top-level rows: on or absent (owner 2026-12-17).
+  if (d.topNumbered !== true) delete d.topNumbered;
   const firstRow = nodes[0]?.id ?? null;
   d.diagrams = (Array.isArray(d.diagrams) ? d.diagrams : [])
     .filter((g): g is Rec => isRec(g) && typeof g.xml === 'string' && !!g.xml.trim())

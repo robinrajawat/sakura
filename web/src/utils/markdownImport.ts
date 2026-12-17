@@ -43,6 +43,12 @@ export interface MdImportResult {
   rows: MdRow[];
   /** Something was reduced to plain text (raw HTML, math, footnotes); the caller says so. */
   simplified: boolean;
+  /**
+   * The document's top-level rows are a numbered list (owner 2026-12-17): every top-level row
+   * came from a numbered item (`1.` at the start of the file, no heading above it), or was typed
+   * 1., 2., 3.… in order. The caller sets the document's `topNumbered`.
+   */
+  topNumbered: boolean;
 }
 
 export const MARKDOWN_IMPORT_MAX_BYTES = 5 * 1024 * 1024;
@@ -340,6 +346,7 @@ export function parseMarkdown(input: string): MdImportResult {
   const lines = src.replace(/\r\n?/g, '\n').split('\n');
 
   const rows: MdRow[] = [];
+  const topNumberedRows = new Set<MdRow>();
   let simplified = false;
   let title = '';
 
@@ -503,14 +510,14 @@ export function parseMarkdown(input: string): MdImportResult {
       if (task) { isCheckbox = true; checked = task[1] !== ' '; content = task[2]; }
       // A quote marker inside a list item is just text.
       const depth = sectionDepth() + listStack.length;
-      // A numbered item numbers its parent's list: the item it sits in, else its heading. A
-      // numbered list at the very top of a file has no parent row and comes in as bullets.
-      if (/^\d/.test(li[2])) {
-        const parent = listStack.length ? listStack[listStack.length - 1].row : headingStack.length ? headingStack[headingStack.length - 1].row : null;
-        if (parent) parent.numbered = true;
-      }
+      // A numbered item numbers its parent's list: the item it sits in, else its heading. With
+      // neither (a numbered list at the very top of a file), it is the document's top-level list.
+      const numberedItem = /^\d/.test(li[2]);
+      const parent = listStack.length ? listStack[listStack.length - 1].row : headingStack.length ? headingStack[headingStack.length - 1].row : null;
+      if (numberedItem && parent) parent.numbered = true;
       headingForNote = null;
       const row = newRow(content, depth, { isCheckbox, checked });
+      if (numberedItem && !parent) topNumberedRows.add(row);
       listStack.push({ markerIndent, contentIndent, row });
       blankSeen = false;
       continue;
@@ -555,8 +562,12 @@ export function parseMarkdown(input: string): MdImportResult {
     blankSeen = false;
   }
   flushPara();
+  // The top-level list is numbered when every top-level row came from a numbered item (checkbox
+  // items are skipped by the numbering, so they may sit in it too).
+  const topRows = rows.filter((r) => (r.depth || 0) === 0);
+  const top = { numbered: topRows.length > 0 && topRows.every((r) => topNumberedRows.has(r) || (r.isCheckbox && !r.heading)) && topRows.some((r) => topNumberedRows.has(r)) };
   // Numbers typed into the words ("1. Step", "2. Step") become a real numbered list.
-  repairTypedNumbers(rows);
+  repairTypedNumbers(rows, top);
 
   function handleHeading(level: number, rawText: string) {
     closeLists();
@@ -577,6 +588,6 @@ export function parseMarkdown(input: string): MdImportResult {
     blankSeen = false;
   }
 
-  return { title, rows, simplified };
+  return { title, rows, simplified, topNumbered: top.numbered };
 }
 
