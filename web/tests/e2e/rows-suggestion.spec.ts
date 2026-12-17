@@ -19,13 +19,15 @@ const CHANGES = [
   { op: 'table', row: 7, markdown: '| System | Owner |\n| --- | --- |\n| SAP | Bo |' }
 ];
 
-async function setup(page: Page, { editAfter = false } = {}) {
+async function setup(page: Page, { editAfter = false, changes = CHANGES as unknown[] } = {}) {
   await page.addInitScript(() => {
     try { localStorage.setItem('sakura_welcome_seen', '1'); sessionStorage.setItem('sakura_landing_dismissed', 'true'); } catch { /* storage unavailable */ }
   });
   await page.goto('file://' + indexPath);
   await expect.poll(() => page.evaluate('typeof render === "function"')).toBe(true);
   return page.evaluate(({ CHANGES, editAfter }) => {
+    // No draw.io here: a diagram's picture is a stand-in.
+    (0, eval)(`renderDiagramXmlPicture = async (xml) => xml ? 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="160" height="60"><rect x="2" y="2" width="156" height="56" rx="8" fill="#EAF2FB" stroke="#4A7BB7"/></svg>') : ''`);
     document.getElementById('sakura-landing-overlay')?.style.setProperty('display', 'none');
     document.getElementById('welcome-overlay')?.classList.remove('open');
     const store: Record<string, Record<string, unknown>> = {};
@@ -64,7 +66,7 @@ async function setup(page: Page, { editAfter = false } = {}) {
                      { id: 'n2', type: 'rows_suggestion', fromUid: 'someone-else', docId: 'sX', docTitle: 'Sneaky', createdAt: Date.now(), read: false }];
       toggleNotifMenu(true); renderNotifList();`);
     return docId;
-  }, { CHANGES, editAfter });
+  }, { CHANGES: changes, editAfter });
 }
 const storeKeys = (page: Page) => page.evaluate(() => Object.keys((window as unknown as { __store: object }).__store).sort());
 const outline = (page: Page) => page.evaluate(() => ((0, eval)('nodes') as Array<{ depth: number; text: string; marker?: string; isCheckbox?: boolean }>)
@@ -157,4 +159,32 @@ test('the document shows its waiting suggestions in a bar above the title, a dia
   await chips.first().getByRole('button', { name: 'Discard' }).click();
   await expect(page.locator('#suggestion-banner')).toBeHidden();
   await expect(page.locator('#toast')).toContainText('Discarded the suggested diagram change');
+});
+
+// Owner 2026-12-17: an assistant asked for diagrams in this document could only send a new draft.
+const XML = '<mxfile><diagram id="p" name="Page-1"><mxGraphModel><root><mxCell id="0"/><mxCell id="1" parent="0"/></root></mxGraphModel></diagram></mxfile>';
+test('a new diagram under a row is reviewed with its picture, applied under its row, and Undo removes it', async ({ page }) => {
+  await setup(page, { changes: [
+    { op: 'add', after: 7, text: 'Architecture', ref: 'arch' },
+    { op: 'diagram', row: 'arch', title: 'System context', xml: XML },
+    { op: 'diagram', row: 7, title: 'Systems map', xml: XML }
+  ] });
+  await page.locator('#notif-list .notif-item').getByRole('button', { name: 'Review' }).click();
+  const items = page.locator('.rows-suggestion-item');
+  await expect(items.nth(1).locator('.rows-suggestion-line')).toHaveText('DiagramSystem contextunder “Architecture”');
+  await expect(items.nth(2).locator('.rows-suggestion-line')).toHaveText('DiagramSystems mapunder “Systems”');
+  await expect(items.nth(1).locator('.rows-suggestion-diagram img')).toHaveCount(1);
+  await expect(page.locator('#rows-suggestion-apply')).toHaveText('Apply 3 changes');
+  // Untick the second diagram: it isn't added.
+  await items.nth(2).locator('input').uncheck();
+  await page.locator('#rows-suggestion-apply').click();
+  await expect(page.locator('#rows-suggestion-overlay')).not.toHaveClass(/open/);
+  const added = () => page.evaluate(() => (0, eval)(`diagrams.map(d => [d.title, nodes.find(n => n.id === d.anchorNodeId)?.text, !!d.previewSvg, d.xml.length > 0])`));
+  await expect.poll(added).toEqual([['System context', 'Architecture', true, true]]);
+  // Shown open under its row.
+  await expect(page.locator('.node-row', { hasText: 'Architecture' })).toBeVisible();
+  expect(await page.evaluate(() => (0, eval)(`inlineExpandDiagramNodeIds.has(diagrams[0].anchorNodeId)`))).toBe(true);
+  await page.locator('#toast').getByRole('button', { name: 'Undo' }).click();
+  await expect.poll(added).toEqual([]);
+  await expect.poll(() => outline(page)).not.toContain('Architecture');
 });

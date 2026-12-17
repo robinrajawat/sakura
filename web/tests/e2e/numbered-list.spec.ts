@@ -82,8 +82,9 @@ test('a top-level row without children numbers the top level, and it survives a 
   await page.evaluate(() => (window as any).eval('saveToStorage()'));
   await page.reload();
   await page.waitForFunction('typeof render === "function"');
+  // render exists before the saved document has loaded: wait for the rows, then read the switch.
+  await expect.poll(() => nums(page)).toEqual(['1.', '2.', '', '', '', '', '3.']);
   expect(await page.evaluate(() => (window as any).eval('topNumbered'))).toBe(true);
-  expect(await nums(page)).toEqual(['1.', '2.', '', '', '', '', '3.']);
   // Markdown carries it: 1. 2. 3. at the top level.
   const md = await page.evaluate(() => (window as any).eval('mdSerializeDocument("", nodes.map(n => ({ text: n.text, depth: n.depth, numbered: !!n.numbered })), { topNumbered })'));
   expect(md).toMatch(/^1\. Summary$/m);
