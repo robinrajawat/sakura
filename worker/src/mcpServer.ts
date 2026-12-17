@@ -16,6 +16,9 @@ import { SignInExpiredError } from './firestoreRest';
 
 export const SUPPORTED_PROTOCOL_VERSIONS = ['2026-07-28', '2025-11-25', '2025-06-18', '2025-03-26'];
 
+// draw.io's own shape libraries render in Sakura (owner 2026-12-17: the app's diagram starters use
+// them; assistants should too, rather than plain boxes, for these kinds of diagram).
+const DRAWIO_SHAPES_HINT = 'Use draw.io\'s own shapes where they fit, as Sakura\'s diagram starters do: swimlanes as a pool of lanes (style swimlane; horizontal=0 for lanes named on the left), C4 (shape=mxgraph.c4.person2 and C4-styled boxes), UML (shape=umlLifeline; classes as swimlane stacks of text rows), ER (edge arrows ERmandOne, ERzeroToMany), AWS (shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.NAME, groups shape=mxgraph.aws4.group), Azure (image=img/lib/azure2/CATEGORY/NAME.svg) and SAP (shape=mxgraph.sap.icon;SAPIcon=NAME).';
 const READ_ONLY = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false };
 
 export const TOOLS = [
@@ -84,7 +87,7 @@ export const TOOLS = [
       properties: {
         document_id: { type: 'string', description: 'The document id.' },
         diagram_id: { type: 'string', description: 'The diagram\'s id, from get_document or get_diagram.' },
-        xml: { type: 'string', description: 'The whole revised draw.io drawing (<mxfile> or <mxGraphModel>), at most 200 KB.' },
+        xml: { type: 'string', description: 'The whole revised draw.io drawing (<mxfile> or <mxGraphModel>), at most 200 KB. ' + DRAWIO_SHAPES_HINT },
         summary: { type: 'string', description: 'One or two sentences on what changed, shown to the person next to the comparison.' }
       },
       required: ['document_id', 'diagram_id', 'xml', 'summary'],
@@ -117,7 +120,7 @@ export const TOOLS = [
       properties: {
         title: { type: 'string', description: 'The document\'s title.' },
         markdown: { type: 'string', description: 'The content as Markdown (see the description for how it maps to Sakura).' },
-        diagrams: { type: 'array', description: 'Optional draw.io diagrams.', items: { type: 'object', properties: { title: { type: 'string' }, xml: { type: 'string', description: 'draw.io XML (<mxfile> or <mxGraphModel>), at most 200 KB.' }, under: { type: 'string', description: 'Words of the row it belongs under.' } }, required: ['xml'] } },
+        diagrams: { type: 'array', description: 'Optional draw.io diagrams.', items: { type: 'object', properties: { title: { type: 'string' }, xml: { type: 'string', description: 'draw.io XML (<mxfile> or <mxGraphModel>), at most 200 KB. ' + DRAWIO_SHAPES_HINT }, under: { type: 'string', description: 'Words of the row it belongs under.' } }, required: ['xml'] } },
         replaces: { type: 'string', description: 'Optional: the id of a draft sent before and still waiting in the inbox; this one replaces it.' }
       },
       required: ['title', 'markdown'],

@@ -49,10 +49,43 @@ test.describe('Right-click "Add diagram..." quick action', () => {
     await expect(diagramBtn).toBeVisible();
 
     await diagramBtn.click();
+    // It opens the Add diagram menu (owner 2026-12-17): Blank diagram, then starters by category.
+    await page.locator('.sb-context-item', { hasText: 'Blank diagram' }).click();
 
     await expect(page.locator('#diagram-editor-overlay')).toHaveClass(/open/);
     // @ts-expect-error
     const anchor = await page.evaluate(() => diagrams[0]?.anchorNodeId);
     expect(anchor).toBe(1);
+    // @ts-expect-error
+    expect(await page.evaluate(() => diagrams[0]?.xml)).toBe('');
+  });
+
+  test('offers starters by category; one opens in the editor with its drawing and title', async ({ page }) => {
+    await page.goto('file://' + indexPath);
+    await dismissOverlays(page);
+    await seedOneNode(page);
+
+    await page.locator('.node-row[data-id="1"]').click({ button: 'right' });
+    await page.locator('#context-quickbar .pv-qm-btn[data-action="diagram"]').click();
+
+    // The categories, in order, after Blank diagram.
+    const groups = page.locator('.sb-context-item[data-diagram-group]');
+    await expect(groups).toHaveText(['Process', 'Software', 'Cloud', 'SAP', 'Project & delivery']);
+    await groups.filter({ hasText: 'Software' }).hover();
+    const c4 = page.locator('.sb-context-item[data-diagram-starter="c4-context"]');
+    await expect(c4).toBeVisible();
+    await expect(c4).toContainText('The system, its users and neighbours');
+    await c4.click();
+
+    await expect(page.locator('#diagram-editor-overlay')).toHaveClass(/open/);
+    await expect(page.locator('#diagram-editor-title-input')).toHaveValue('System context');
+    // @ts-expect-error
+    const d = await page.evaluate(() => ({ anchor: diagrams[0]?.anchorNodeId, xml: diagrams[0]?.xml, title: diagrams[0]?.title }));
+    expect(d.anchor).toBe(1);
+    expect(d.title).toBe('System context');
+    expect(d.xml).toContain('mxgraph.c4.person2');
+    // The editor lists the shape libraries the starters use (draw.io's libs URL parameter).
+    const src = await page.locator('#diagram-editor-iframe-wrap iframe').getAttribute('src');
+    expect(decodeURIComponent(new URL(src!).searchParams.get('libs') || '')).toContain('c4;aws4;azure2;gcp2;sap');
   });
 });

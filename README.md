@@ -74,7 +74,7 @@ It works well for:
 
 Each row can hold several objects, shown directly under it:
 
-- **Diagrams:** a full **draw.io** editor is built in. Add a diagram to a row, or drop a `.drawio`, `.drawio.svg` or `.drawio.png` file onto it. The preview zooms, steps through a row's diagrams, copies the picture, and downloads PNG or SVG (the SVG reopens in draw.io).
+- **Diagrams:** a full **draw.io** editor is built in. Add a diagram to a row, blank or from a starter (flowchart, swimlanes, C4, UML, entity relationship, AWS, Azure, SAP landscape and integration, governance, cutover plan), or drop a `.drawio`, `.drawio.svg` or `.drawio.png` file onto it. The preview zooms, steps through a row's diagrams, copies the picture, and downloads PNG or SVG (the SVG reopens in draw.io).
 - **Tables:** start blank, paste a range straight from Excel or Google Sheets, or pick a ready-made shape. Each table can be shown in many ways; see [One table, many views](#one-table-many-views).
 - **Pictures:** paste a screenshot or drop image files onto a row. Images are compressed automatically and shown as captioned thumbnails. **Mark up** draws rectangles, arrows, highlighter boxes and text labels on top of the picture, while the original stays untouched underneath.
 - **Notes:** a few lines of supporting text under a row (`Shift+Enter`), with links and formatting.
