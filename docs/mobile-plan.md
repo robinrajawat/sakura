@@ -163,7 +163,7 @@ Guests: the phone works without an account like the desktop does (try first, sig
   goes. A redraw that ends editing re-checks the toolbar (Safari sends no focus event when the row is
   replaced), and any toolbar button closes a stale one (`phone-toolbar-stale.phone.spec.ts`).
 - **Long-press a row** (500ms, still to within 10px; `createLongPress`) for a bottom sheet
-  (`#phone-row-menu`): Add a row below, Add or Edit a note, Checkbox, Numbered list (rows with children; 2026-11-26), Heading H1/H2/H3, Delete.
+  (`#phone-row-menu`): Add a row below, Add or Edit a note, Checkbox, Numbered list (2026-11-26; for the row pressed since 2026-12-17), Heading H1/H2/H3, Delete.
   It calls the desktop's own actions (`runQuickAction`, `applyHeadingOption`). Android's
   long-press `contextmenu` is swallowed on a phone, so the desktop menu never opens there. The
   plan's "copy link" was dropped: the desktop has no row-link copy to reuse. Row labels turn off

@@ -2,10 +2,13 @@ import { test, expect } from '@playwright/test';
 import path from 'path';
 import { fileURLToPath } from 'url';
 
-// Numbered lists (owner 2026-11-26): Row › Numbered list on a row numbers its direct children 1, 2,
-// 3 in place of their dots. Nothing goes into the text, so moving a row renumbers the list.
+// Numbered lists, one row at a time (owner 2026-12-17: "convert to the per-row model, do it
+// properly"). Row › Numbered list makes the row (or the selected rows) numbered; numbered rows side
+// by side under one parent count 1, 2, 3 in place of their dots. Nothing goes into the text, so
+// moving a row renumbers the list.
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const indexPath = path.resolve(__dirname, '../../index.html');
+const MOD = process.platform === 'darwin' ? 'Meta' : 'Control';
 
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => { try { localStorage.setItem('sakura_welcome_seen', '1'); sessionStorage.setItem('sakura_landing_dismissed', 'true'); } catch { /* storage unavailable */ } });
@@ -20,32 +23,56 @@ test.beforeEach(async ({ page }) => {
 });
 
 const nums = (page) => page.evaluate(() => Array.from(document.querySelectorAll('.node-row')).map((r) => (r.querySelector('.is-num') as HTMLElement | null)?.dataset.num || ''));
+const flags = (page) => page.evaluate(() => (window as any).eval('nodes.map(n => !!n.numberedItem)'));
+const select = (page, ids: number[]) => page.evaluate((ids) => (window as any).eval(`selectedId = ${ids[0]}; multiSelectedIds = ${JSON.stringify(ids)}; selectAllMode = false; render();`), ids);
 
-async function toggleFromMenu(page, id: number) {
+async function openRowMenu(page, id: number) {
   await page.locator(`.node-row[data-id="${id}"]`).click({ button: 'right' });
   await page.locator('#context-more-toggle').click();
   await page.locator('#context-more-panel [data-flyout="row"]').hover();
+}
+async function toggleFromMenu(page, id: number) {
+  await openRowMenu(page, id);
   await page.locator('#context-menu [data-action="numbered"]').click();
 }
 
-test('Row › Numbered list numbers the direct children only, and undo takes it back', async ({ page }) => {
-  await toggleFromMenu(page, 2);
-  expect(await nums(page)).toEqual(['', '', '1.', '', '2.', '3.', '']);
-  expect(await page.evaluate(() => (window as any).eval('nodes[1].numbered'))).toBe(true);
+test('Row › Numbered list numbers that row; undo takes it back', async ({ page }) => {
+  await toggleFromMenu(page, 3);
+  expect(await nums(page)).toEqual(['', '', '1.', '', '', '', '']);
+  expect(await flags(page)).toEqual([false, false, true, false, false, false, false]);
   // The words are untouched.
   expect(await page.evaluate(() => (window as any).eval('nodes[2].text'))).toBe('Warehouse document is created');
-  await page.screenshot({ path: test.info().outputPath('numbered.png') });
-  await page.keyboard.press(process.platform === 'darwin' ? 'Meta+z' : 'Control+z');
+  await page.keyboard.press(MOD + '+z');
   expect(await nums(page)).toEqual(['', '', '', '', '', '', '']);
 });
 
-test('the menu offers Bulleted list once numbered, and moving a row renumbers', async ({ page }) => {
-  await toggleFromMenu(page, 2);
-  await page.locator('.node-row[data-id="2"]').click({ button: 'right' });
-  await page.locator('#context-more-toggle').click();
-  await page.locator('#context-more-panel [data-flyout="row"]').hover();
+test('the shortcut numbers the selected rows; pressed again, they go back to bullets', async ({ page }) => {
+  await select(page, [3, 5, 6]);
+  await page.keyboard.press(MOD + '+Shift+7');
+  expect(await nums(page)).toEqual(['', '', '1.', '', '2.', '3.', '']);
+  await page.screenshot({ path: test.info().outputPath('numbered.png') });
+  await select(page, [3, 5, 6]);
+  await page.keyboard.press(MOD + '+Shift+7');
+  expect(await nums(page)).toEqual(['', '', '', '', '', '', '']);
+});
+
+test('a top-level row numbers and goes back to a bullet from the menu (owner 2026-12-17)', async ({ page }) => {
+  await select(page, [1, 2, 7]);
+  await page.keyboard.press(MOD + '+Shift+7');
+  expect(await nums(page)).toEqual(['1.', '2.', '', '', '', '', '3.']);
+  // Row 2 has rows under it: its menu entry is about row 2 itself, and reads Bulleted list.
+  await page.evaluate(() => (window as any).eval('multiSelectedIds = []; selectedId = null; render();'));
+  await openRowMenu(page, 2);
   await expect(page.locator('#context-menu [data-action="numbered"]')).toContainText('Bulleted list');
-  await page.keyboard.press('Escape');
+  await page.locator('#context-menu [data-action="numbered"]').click();
+  // A bulleted row ends the run: the next numbered row starts again at 1.
+  expect(await nums(page)).toEqual(['1.', '', '', '', '', '', '1.']);
+});
+
+test('moving a row renumbers; a bulleted row between starts the count again', async ({ page }) => {
+  await select(page, [3, 5, 6]);
+  await page.keyboard.press(MOD + '+Shift+7');
+  await page.evaluate(() => (window as any).eval('multiSelectedIds = []; render();'));
   // Move the last step to the top: it becomes 1.
   for (let k = 0; k < 2; k++) {
     await page.locator('.node-row[data-id="6"]').click({ button: 'right' });
@@ -54,57 +81,70 @@ test('the menu offers Bulleted list once numbered, and moving a row renumbers', 
   }
   expect(await page.evaluate(() => (window as any).eval('nodes.map(n => n.id)'))).toEqual([1, 2, 6, 3, 4, 5, 7]);
   expect(await nums(page)).toEqual(['', '', '1.', '2.', '', '3.', '']);
-});
-
-test('right-click a row inside a list numbers that list; a row with rows under it keeps numbering those (owner 2026-12-14)', async ({ page }) => {
-  // Row 5 has no children: its list (under row 2) is numbered.
-  await toggleFromMenu(page, 5);
-  expect(await nums(page)).toEqual(['', '', '1.', '', '2.', '3.', '']);
-  // Row 3 has a row under it: that row is numbered, as before.
   await toggleFromMenu(page, 3);
-  expect(await nums(page)).toEqual(['', '', '1.', '1.', '2.', '3.', '']);
-  // The entry reads Bulleted list on any row of a numbered list.
-  await page.locator('.node-row[data-id="6"]').click({ button: 'right' });
-  await page.locator('#context-more-toggle').click();
-  await page.locator('#context-more-panel [data-flyout="row"]').hover();
-  await expect(page.locator('#context-menu [data-action="numbered"]')).toContainText('Bulleted list');
+  expect(await nums(page)).toEqual(['', '', '1.', '', '', '1.', '']);
 });
 
-test('a top-level row without children numbers the top level, and it is saved with the document', async ({ page }) => {
+test('Enter in a numbered row gives a numbered row; Enter in an empty one ends the list', async ({ page }) => {
+  await toggleFromMenu(page, 5);
+  await page.locator('.node-row[data-id="5"] .node-label').dblclick();
+  await page.keyboard.press('End');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('Next step');
+  await page.keyboard.press('Enter');
+  expect(await page.evaluate(() => (window as any).eval('nodes.map(n => [n.text, !!n.numberedItem])'))).toEqual([
+    ['Summary', false], ['Runtime flow', false], ['Warehouse document is created', false], ['Inbound delivery or outbound order', false],
+    ['EWM determines the storage process', true], ['Next step', true], ['', true], ['EWM reads the POSC definition', false], ['Typical use cases', false],
+  ]);
+  // Enter in the empty numbered row: it gets its dot back, and stays.
+  await page.keyboard.press('Enter');
+  expect(await page.evaluate(() => (window as any).eval('[nodes[6].text, !!nodes[6].numberedItem]'))).toEqual(['', false]);
+  expect(await page.evaluate(() => (window as any).eval('nodes.length'))).toBe(9);
+});
+
+test('it is saved with the document, and a document numbered the old way opens numbered', async ({ page }) => {
   // The rows were put in place without a document; saving needs one (saveToStorage skips without an id).
   await page.evaluate(() => (window as any).eval(`{ const keep = JSON.parse(JSON.stringify(nodes)); createDoc(); nodes = keep.map(normalizeNode); rebuildParentIds(); nextId = 8; render(); }`));
-  await toggleFromMenu(page, 1);
-  expect(await nums(page)).toEqual(['1.', '2.', '', '', '', '', '3.']);
-  await page.locator('.node-row[data-id="7"]').click({ button: 'right' });
-  await page.locator('#context-more-toggle').click();
-  await page.locator('#context-more-panel [data-flyout="row"]').hover();
-  await expect(page.locator('#context-menu [data-action="numbered"]')).toContainText('Bulleted list');
-  await page.keyboard.press('Escape');
+  await page.evaluate(() => (window as any).eval('setRowsNumbered([0, 1, 6], true);'));
   // Saved with the document, and read back when it opens again. (Not a page reload: headless
   // Chromium on file:// sometimes drops localStorage writes across a reload under load.)
   const id = await page.evaluate(() => (window as any).eval('saveToStorage(); currentDocId'));
+  expect(await page.evaluate((id) => (window as any).eval(`JSON.parse(localStorage.getItem(docKey(${JSON.stringify(id)}))).nodes.map(n => !!n.numberedItem)`), id)).toEqual([true, true, false, false, false, false, true]);
   await page.evaluate(() => (window as any).eval('createDoc(); render();'));
-  expect(await page.evaluate(() => (window as any).eval('topNumbered'))).toBe(false);
+  expect(await nums(page)).not.toContain('1.');
   await page.evaluate((id) => (window as any).eval(`switchDoc(${JSON.stringify(id)}); render();`), id);
-  expect(await page.evaluate(() => (window as any).eval('topNumbered'))).toBe(true);
   expect(await nums(page)).toEqual(['1.', '2.', '', '', '', '', '3.']);
-  // Markdown carries it: 1. 2. 3. at the top level.
-  const md = await page.evaluate(() => (window as any).eval('mdSerializeDocument("", nodes.map(n => ({ text: n.text, depth: n.depth, numbered: !!n.numbered })), { topNumbered })'));
-  expect(md).toMatch(/^1\. Summary$/m);
-  expect(md).toMatch(/^3\. Typical use cases$/m);
+
 });
 
-test('it survives a save and reload, and the whole-document Outline numbering takes over when on', async ({ page }) => {
-  await toggleFromMenu(page, 2);
-  const saved = await page.evaluate(() => (window as any).eval('JSON.parse(JSON.stringify(nodes)).map(normalizeNode).map(n => !!n.numbered)'));
-  expect(saved).toEqual([false, true, false, false, false, false, false]);
+test('a document saved the old way (parent and document switches) opens as numbered rows', async ({ page }) => {
+  await page.evaluate(() => (window as any).eval(`{
+    const id = 'dlegacynum1';
+    const n = (id, depth, text, extra) => ({ id, depth, text, parentId: null, isCheckbox: false, checked: false, note: '', tags: [], styles: {}, ...extra });
+    localStorage.setItem(docKey(id), JSON.stringify({ rowFormat: ROW_FORMAT, title: 'Old', topNumbered: true, nextId: 6,
+      nodes: [n(1, 0, 'One', { numbered: true }), n(2, 1, 'a'), n(3, 1, 'b'), n(4, 0, 'Two'), n(5, 1, 'c')] }));
+    touchDocIndex(id, 'Old'); switchDoc(id); render(); }`));
+  expect(await page.evaluate(() => (window as any).eval('currentDocId'))).toBe('dlegacynum1');
+  expect(await page.evaluate(() => (window as any).eval('nodes.map(n => [n.text, !!n.numberedItem, "numbered" in n])'))).toEqual([
+    ['One', true, false], ['a', true, false], ['b', true, false], ['Two', true, false], ['c', false, false],
+  ]);
+  expect(await nums(page)).toEqual(['1.', '1.', '2.', '2.', '']);
+  // Saved again, it has no old switches left.
+  const saved = await page.evaluate(() => (window as any).eval('saveToStorage(); JSON.parse(localStorage.getItem(docKey(currentDocId)))'));
+  expect('topNumbered' in saved).toBe(false);
+  expect(saved.nodes.some((n) => 'numbered' in n)).toBe(false);
+});
+
+test('the whole-document Outline numbering takes over when on', async ({ page }) => {
+  await toggleFromMenu(page, 3);
   await page.evaluate(() => (window as any).eval('setOutlineNumbering(true, false); render();'));
   expect(await nums(page)).toEqual(['', '', '', '', '', '', '']);
   await expect(page.locator('.node-row[data-id="3"] .node-number')).toHaveText('2.1');
 });
 
 test('the PDF prints the numbers, counting only rows that print', async ({ page }) => {
-  await toggleFromMenu(page, 2);
+  await select(page, [3, 5, 6]);
+  await page.keyboard.press(MOD + '+Shift+7');
   // Leave the first step out of the export: the next one becomes 1.
   await page.evaluate(() => (window as any).eval('nodes[2].noExport = true; renderPreviewBody(); el("preview-overlay").style.display = "flex";'));
   const pv = await page.evaluate(() => Array.from(document.querySelectorAll('#preview-doc .pv-bullet')).map((b) => b.textContent));
@@ -113,24 +153,29 @@ test('the PDF prints the numbers, counting only rows that print', async ({ page 
 });
 
 // Owner 2026-12-17: the PDF draws top-level rows as sections, which showed no number at all.
-test('the PDF numbers a numbered top level, headings included, and its contents list', async ({ page }) => {
-  await page.evaluate(() => (window as any).eval(`nodes[1].styles = { ...nodes[1].styles, heading: 1 }; setTopNumbered(true); renderPreviewBody(); el("preview-overlay").style.display = "flex";`));
+test('the PDF numbers numbered top-level rows, headings included, and its contents list', async ({ page }) => {
+  await page.evaluate(() => (window as any).eval(`nodes[1].styles = { ...nodes[1].styles, heading: 1 }; [0, 1, 6].forEach(i => nodes[i].numberedItem = true); renderPreviewBody(); el("preview-overlay").style.display = "flex";`));
   const nums = await page.evaluate(() => Array.from(document.querySelectorAll('#preview-doc .pv-list-num')).map((b) => b.textContent));
   expect(nums).toEqual(['1.', '2.', '3.']);
   await expect(page.locator('#preview-doc .pv-h-row', { hasText: 'Runtime flow' }).first()).toContainText(/2\.\s*Runtime flow/);
 });
 
 test('OPML and Markdown files keep the numbering, both ways', async ({ page }) => {
-  await toggleFromMenu(page, 2);
+  await select(page, [3, 5, 6]);
+  await page.keyboard.press(MOD + '+Shift+7');
   const r = await page.evaluate(() => (window as any).eval(`(() => {
     const opml = serializeOpml(nodes);
-    const fromOpml = parseOpmlToTreeNodes(opml).map(n => !!n.numbered);
+    const fromOpml = parseOpmlToTreeNodes(opml).map(n => !!n.numberedItem);
+    const oldOpml = '<?xml version="1.0"?><opml version="2.0"><head><title>T</title></head><body _numbered="true"><outline text="A" _numbered="true"><outline text="a"/></outline><outline text="B"/></body></opml>';
+    importOpmlText(oldOpml);
+    const fromOld = nodes.map(n => [n.text, !!n.numberedItem]);
     importMarkdownText('## Steps\\n\\n1. One\\n2. Two\\n', 'steps.md');
-    const fromMd = nodes.map(n => [n.text, !!n.numbered]);
-    return { hasAttr: opml.includes('_numbered="true"'), fromOpml, fromMd };
+    const fromMd = nodes.map(n => [n.text, !!n.numberedItem]);
+    return { hasAttr: opml.includes('_listNumber="true"'), fromOpml, fromOld, fromMd };
   })()`));
   expect(r.hasAttr).toBe(true);
-  expect(r.fromOpml).toEqual([false, true, false, false, false, false, false]);
-  expect(r.fromMd).toEqual([['Steps', true], ['One', false], ['Two', false]]);
+  expect(r.fromOpml).toEqual([false, false, true, false, true, true, false]);
+  expect(r.fromOld).toEqual([['A', true], ['a', true], ['B', true]]);
+  expect(r.fromMd).toEqual([['Steps', false], ['One', true], ['Two', true]]);
   expect(await nums(page)).toEqual(['', '1.', '2.']);
 });

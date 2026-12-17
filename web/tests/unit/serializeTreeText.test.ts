@@ -101,8 +101,8 @@ describe('serializeTreeTextCore', () => {
 });
 
 describe('numbered lists', () => {
-  it('a numbered row\'s children copy as 1. 2.; outline numbering takes over when on', () => {
-    const list = [{ ...node(0, 'Steps'), numbered: true }, node(1, 'One'), node(2, 'detail'), node(1, 'Two')] as QueryableNode[];
+  it('numbered rows copy as 1. 2.; outline numbering takes over when on', () => {
+    const list = [node(0, 'Steps'), { ...node(1, 'One'), numberedItem: true }, node(2, 'detail'), { ...node(1, 'Two'), numberedItem: true }] as QueryableNode[];
     expect(serializeTreeTextCore(list, false, false, 4, true).split('\n').map((l) => l.trim())).toEqual(['Steps', '1. One', 'detail', '2. Two']);
     expect(serializeTreeTextCore(list, false, true, 4, true).split('\n').map((l) => l.trim())).toEqual(['1 Steps', '1.1 One', '1.1.1 detail', '1.2 Two']);
   });

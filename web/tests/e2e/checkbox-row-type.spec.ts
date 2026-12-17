@@ -20,7 +20,7 @@ async function open(page: Page) {
   await page.evaluate(() => (window as any).eval(`
     const n = (id, depth, text, cb) => normalizeNode({ id, depth, text, parentId: null, isCheckbox: !!cb, checked: false, note: '', tags: [], styles: {} });
     nodes = [n(1, 0, 'Steps'), n(2, 1, 'First'), n(3, 1, 'Check it', 1), n(4, 1, 'Second'), n(5, 0, 'Tasks', 1), n(6, 1, 'Sub task', 1), n(7, 0, 'Plain')];
-    nodes[0].numbered = true;
+    nodes[1].numberedItem = true; nodes[3].numberedItem = true;
     rebuildParentIds(); nextId = 8; collapsedIds = new Set(); selectedId = null; multiSelectedIds = []; editingId = null; render();`));
 }
 const row = (page: Page, id: number) => page.locator(`.node-row[data-id="${id}"]`);

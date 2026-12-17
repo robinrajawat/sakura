@@ -310,7 +310,7 @@ initVaultState({
     name: 'listNumbers',
     sourceFile: 'src/utils/listNumbers.ts',
     testFile: 'tests/unit/listNumbers.test.ts',
-    // Numbered lists (a row's `numbered` flag numbers its direct children). New functions, called
+    // Numbered lists (a row's `numberedItem` makes it a numbered row). New functions, called
     // from the editor render, the PDF, the exports and Markdown import.
     footer: ''
   },

@@ -15,6 +15,7 @@
 
 import { mdSerializeDocument, mdFromNoteHtml, mdTableToGrid, type MdExportRow } from '../../web/src/utils/markdownExport';
 import { tableDisplayHintLine } from '../../web/src/utils/tableDisplayHint';
+import { migrateLegacyNumbering, type LegacyNumberedRow } from '../../web/src/utils/listNumbers';
 import { parseHtmlFragment, findFirst, htmlToText } from './htmlTree';
 import type { FirestoreReader } from './firestoreRest';
 
@@ -86,7 +87,10 @@ function threadLines(entries: Rec[]): string[] {
 export function documentToMarkdown(doc: Rec, opts: { rowIds?: boolean } = {}): string {
   const remarks = arr(doc.remarks);
   const diagrams = arr(doc.diagrams);
-  const rows: MdExportRow[] = arr(doc.nodes)
+  // Numbering saved before 2026-12-17 (on the parent rows and the document) reads as numbered rows.
+  const all: Rec[] = arr(doc.nodes).map((n) => ({ ...n, depth: Number(n.depth) || 0 }));
+  migrateLegacyNumbering(all as unknown as LegacyNumberedRow[], doc.topNumbered === true);
+  const rows: MdExportRow[] = all
     .filter((n) => !n.noExport)
     .map((n) => {
       const mentions: string[] = [];
@@ -107,7 +111,7 @@ export function documentToMarkdown(doc: Rec, opts: { rowIds?: boolean } = {}): s
         heading: Number(styles.heading) || 0,
         isCheckbox: !!n.isCheckbox,
         checked: !!n.checked,
-        numbered: !!n.numbered,
+        numberedItem: !!n.numberedItem,
         noteMd: str(n.note) ? mdFromNoteHtml(parseHtmlFragment(str(n.note))) : '',
         tables: tbls.map((t) => t.grid),
         tableHints: tbls.map((t) => t.hint),
@@ -115,7 +119,7 @@ export function documentToMarkdown(doc: Rec, opts: { rowIds?: boolean } = {}): s
         ...(opts.rowIds && n.id != null ? { id: String(n.id) } : {})
       };
     });
-  let md = mdSerializeDocument(str(doc.title).trim() || 'Untitled', rows, { topNumbered: doc.topNumbered === true });
+  let md = mdSerializeDocument(str(doc.title).trim() || 'Untitled', rows);
   const meta = [str(doc.author) && 'Author: ' + str(doc.author), STATUS_DOC[str(doc.docStatus)] && 'Status: ' + STATUS_DOC[str(doc.docStatus)], iso(doc.updatedAt) && 'Last changed: ' + iso(doc.updatedAt)].filter(Boolean);
   if (meta.length) md = md.replace(/\n/, '\n\n' + meta.join(' · ') + '\n');
   return md;

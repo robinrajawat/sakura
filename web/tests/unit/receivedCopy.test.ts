@@ -19,6 +19,12 @@ describe('receivedCopy', () => {
     expect(d.nextId).toBe(Math.max(...nodes.map((x) => x.id)) + 1);
   });
 
+  it('turns numbering from before 2026-12-17 into numbered rows', () => {
+    const d = cleanReceivedCopy({ topNumbered: true, nodes: [{ id: 1, text: 'A', depth: 0, numbered: true }, { id: 2, text: 'a', depth: 1 }, { id: 3, text: 'B', depth: 0 }] }, cleaners);
+    expect('topNumbered' in d).toBe(false);
+    expect((d.nodes as Array<Record<string, unknown>>).map((r) => [r.text, !!r.numberedItem, 'numbered' in r])).toEqual([['A', true, false], ['a', true, false], ['B', true, false]]);
+  });
+
   it('cleans stored HTML and odd values', () => {
     const d = cleanReceivedCopy({ title: 7, nodes: [{ id: 1, text: 42, note: '<p onclick="x()">n</p>', tables: [' <table></table> ', 3], styles: [1], images: 'no' }] }, cleaners);
     const r = (d.nodes as Array<Record<string, unknown>>)[0];

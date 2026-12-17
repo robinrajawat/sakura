@@ -24,8 +24,8 @@ export interface MdExportRow {
   heading?: number;
   isCheckbox?: boolean;
   checked?: boolean;
-  /** Its children are a numbered list (listNumbers.ts): they come out as `1.`, `2.`… */
-  numbered?: boolean;
+  /** A numbered row (listNumbers.ts): it comes out as `1.`, `2.`… */
+  numberedItem?: boolean;
   /** The note as Markdown (from mdFromNoteHtml), '' when none. */
   noteMd?: string;
   /** Each table as rows of cell text (from mdTableToGrid). */
@@ -272,16 +272,15 @@ export function mdGridToTable(grid: string[][]): string[] {
  * The whole document as Markdown. Rows with a heading style whose ancestors are all headings
  * become `##`… headings (the title is `#`); every other row is a `- ` list item under its nearest
  * heading. Notes, tables and mentions follow their row: indented under a list item, plain under a
- * heading. `opts.topNumbered` is the document's own switch for its top-level rows (`1.` items).
+ * heading. Numbered rows (listNumbers.ts) are `1.` items.
  */
-export function mdSerializeDocument(title: string, rows: MdExportRow[], opts: { topNumbered?: boolean } = {}): string {
+export function mdSerializeDocument(title: string, rows: MdExportRow[]): string {
   const out: string[] = ['# ' + mdInline((title || 'Untitled').trim() || 'Untitled', [], true), ''];
   const headingAt: boolean[] = []; // per depth: is the open row at this depth a heading block?
   // Per depth: the column a list item's words start at, so its children indent under them
   // (2 for "- ", 3 for "1. ", 4 for "10. "); -1 for a heading.
   const contentCol: number[] = [];
-  // topNumbered: the document numbers its top-level rows (owner 2026-12-17).
-  const listNums = computeListNumbers(rows, !!opts.topNumbered);
+  const listNums = computeListNumbers(rows);
   let prevWasList = false;
 
   const blank = () => { if (out[out.length - 1] !== '') out.push(''); };

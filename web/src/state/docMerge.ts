@@ -27,7 +27,7 @@ export type MergeDoc = { nodes?: MergeRow[]; nextId?: number; [k: string]: unkno
 export type DocMergeResult = { doc: MergeDoc; conflicts: number; idRemap: Record<string, number>; changedFromTheirs: boolean };
 
 /** Fields merged as whole values. */
-export const DOC_MERGE_FIELDS = ['title', 'author', 'docStatus', 'docLinkedUrl', 'docLinkedUrlLabel', 'topNumbered', 'qa'];
+export const DOC_MERGE_FIELDS = ['title', 'author', 'docStatus', 'docLinkedUrl', 'docLinkedUrlLabel', 'qa'];
 
 function dmStable(v: unknown): string {
   return JSON.stringify(v, (_k, x) =>

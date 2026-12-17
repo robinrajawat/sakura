@@ -7,7 +7,8 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const indexPath = path.resolve(__dirname, '../../index.html');
 
 // Owner 2026-11-26 (iPhone): Numbered list was only in the computer's right-click menu. The phone's
-// long-press menu offers it on a row with children, as Numbered list or Bulleted list.
+// long-press menu offers it for the row pressed, as Numbered list or Bulleted list (per row since
+// 2026-12-17).
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem('sakura_welcome_seen', '1');
@@ -29,37 +30,34 @@ async function longPress(page: Page, text: string) {
 }
 const nums = (page: Page) => page.evaluate(() => Array.from(document.querySelectorAll('.node-row')).map((r) => (r.querySelector('.is-num') as HTMLElement | null)?.dataset.num || ''));
 
-test('a long-press offers Numbered list on a row with children, and it toggles', async ({ page }) => {
+test('a long-press numbers that row, and the same entry gives its dot back', async ({ page }) => {
   const menu = page.locator('#phone-row-menu');
   const item = menu.locator('[data-act="numbered"]');
-  await longPress(page, 'Steps');
+  await longPress(page, 'Create');
   await expect(item).toBeVisible();
   await expect(item).toHaveText('Numbered list');
   await item.tap();
   await expect(menu).toBeHidden();
-  expect(await nums(page)).toEqual(['', '1.', '2.', '']);
-  await longPress(page, 'Steps');
-  await expect(item).toHaveText('Bulleted list');
-  await item.tap();
-  expect(await nums(page)).toEqual(['', '', '', '']);
-});
-
-test('a row inside a list offers it for that list (owner 2026-12-14)', async ({ page }) => {
-  const item = page.locator('#phone-row-menu [data-act="numbered"]');
+  expect(await nums(page)).toEqual(['', '1.', '', '']);
   await longPress(page, 'Confirm');
-  await expect(item).toHaveText('Numbered list');
   await item.tap();
   expect(await nums(page)).toEqual(['', '1.', '2.', '']);
   await longPress(page, 'Create');
   await expect(item).toHaveText('Bulleted list');
+  await item.tap();
+  expect(await nums(page)).toEqual(['', '', '1.', '']);
 });
 
-test('a top-level row without children numbers the top level (owner 2026-12-17)', async ({ page }) => {
+test('a top-level row, with rows under it or not, numbers and goes back (owner 2026-12-17)', async ({ page }) => {
   const item = page.locator('#phone-row-menu [data-act="numbered"]');
-  await longPress(page, 'Plain');
+  await longPress(page, 'Steps');
   await expect(item).toHaveText('Numbered list');
   await item.click();
-  expect(await nums(page)).toEqual(['1.', '', '', '2.']);
   await longPress(page, 'Plain');
+  await item.click();
+  expect(await nums(page)).toEqual(['1.', '', '', '2.']);
+  await longPress(page, 'Steps');
   await expect(item).toHaveText('Bulleted list');
+  await item.click();
+  expect(await nums(page)).toEqual(['', '', '', '1.']);
 });

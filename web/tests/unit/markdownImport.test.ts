@@ -146,7 +146,7 @@ describe('blocks', () => {
     expect(parseMarkdown('﻿# T\r\n\r\n- a  \r\n- b\r\n')).toMatchObject({ title: 'T', rows: [{ text: 'a' }, { text: 'b' }] });
   });
   it('empty or whitespace-only input yields nothing', () => {
-    expect(parseMarkdown('')).toEqual({ title: '', rows: [], simplified: false, topNumbered: false });
+    expect(parseMarkdown('')).toEqual({ title: '', rows: [], simplified: false });
     expect(parseMarkdown('\n  \n\t\n').rows).toEqual([]);
     expect(parseMarkdown('# Only a title').rows).toEqual([]);
   });
@@ -197,36 +197,33 @@ describe('files shaped like other apps\' exports', () => {
   });
 });
 
-describe('numbered lists', () => {
-  it('numbers the parent of a 1. 2. list, under a heading or an item', () => {
+describe('numbered lists (per row, owner 2026-12-17)', () => {
+  it('a 1. 2. item is a numbered row, under a heading, an item or at the top', () => {
     const r = parseMarkdown('## Steps\n\n1. One\n2. Two\n   - a\n   - b\n\n## Notes\n\n- x\n  1) y\n  2) z\n').rows;
-    expect(r.map((x) => [x.text, x.depth, !!x.numbered])).toEqual([
-      ['Steps', 0, true], ['One', 1, false], ['Two', 1, false], ['a', 2, false], ['b', 2, false],
-      ['Notes', 0, false], ['x', 1, true], ['y', 2, false], ['z', 2, false],
+    expect(r.map((x) => [x.text, x.depth, !!x.numberedItem])).toEqual([
+      ['Steps', 0, false], ['One', 1, true], ['Two', 1, true], ['a', 2, false], ['b', 2, false],
+      ['Notes', 0, false], ['x', 1, false], ['y', 2, true], ['z', 2, true],
     ]);
+    const top = parseMarkdown('1. One\n2. Two\n   - a\n').rows;
+    expect(top.map((x) => [x.text, x.depth, !!x.numberedItem])).toEqual([['One', 0, true], ['Two', 0, true], ['a', 1, false]]);
   });
 
-  it('a numbered list at the very top numbers the document\'s top level (owner 2026-12-17)', () => {
-    const p = parseMarkdown('1. One\n2. Two\n   - a\n');
-    expect(p.rows.map((x) => [x.text, x.depth, !!x.numbered])).toEqual([['One', 0, false], ['Two', 0, false], ['a', 1, false]]);
-    expect(p.topNumbered).toBe(true);
+  it('a numbered task item stays a checkbox', () => {
+    const r = parseMarkdown('1. [ ] Call\n2. Write\n').rows;
+    expect(r.map((x) => [x.text, x.isCheckbox, !!x.numberedItem])).toEqual([['Call', true, false], ['Write', false, true]]);
   });
 
-  it('the top level stays bulleted when any top-level row is not a numbered item', () => {
-    expect(parseMarkdown('1. One\n\n## Heading\n').topNumbered).toBe(false);
-    expect(parseMarkdown('- One\n- Two\n').topNumbered).toBe(false);
-  });
-
-  it('repairs numbers typed into top-level bullet items', () => {
+  it('repairs numbers typed into bullet items, at the top or under a heading', () => {
     const p = parseMarkdown('- 1. First\n- 2. Second\n- 3. Third\n');
-    expect(p.rows.map((x) => x.text)).toEqual(['First', 'Second', 'Third']);
-    expect(p.topNumbered).toBe(true);
+    expect(p.rows.map((x) => [x.text, !!x.numberedItem])).toEqual([['First', true], ['Second', true], ['Third', true]]);
+    const r = parseMarkdown('## Runtime flow\n\n- 1. Warehouse document is created\n- 2. EWM determines the process\n').rows;
+    expect(r.map((x) => [x.text, !!x.numberedItem])).toEqual([
+      ['Runtime flow', false], ['Warehouse document is created', true], ['EWM determines the process', true],
+    ]);
   });
 
-  it('repairs numbers typed into bullet items', () => {
-    const r = parseMarkdown('## Runtime flow\n\n- 1. Warehouse document is created\n- 2. EWM determines the process\n').rows;
-    expect(r.map((x) => [x.text, !!x.numbered])).toEqual([
-      ['Runtime flow', true], ['Warehouse document is created', false], ['EWM determines the process', false],
-    ]);
+  it('numbered headings, as Sakura writes them ("## 1. Plan"), come back numbered', () => {
+    const r = parseMarkdown('# Doc\n\n## 1. Plan\n\n- a\n\n## 2. Build\n').rows;
+    expect(r.map((x) => [x.text, x.heading, !!x.numberedItem])).toEqual([['Plan', 1, true], ['a', 0, false], ['Build', 1, true]]);
   });
 });
