@@ -70,9 +70,12 @@ test('Text ▾ over several selected rows numbers them all; it is not in notes',
   await expect(page.locator('#sfmt-turn')).toBeHidden();
 });
 
-test('right-click → Turn into › sets a heading and a checkbox, current ones ticked', async ({ page }) => {
+test('right-click → More → Turn into › sets a heading and a checkbox, current ones ticked', async ({ page }) => {
   await page.locator('.node-row[data-id="2"]').click({ button: 'right' });
+  // The menu is one quick row; Turn into › leads More's flyouts, before Insert › and Row ›.
+  await page.locator('#context-more-toggle').click();
   const turn = page.locator('#context-menu [data-flyout="turn-into"]');
+  expect(await page.locator('#context-more-panel [data-flyout]').evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.flyout))).toEqual(['turn-into', 'insert', 'row']);
   await expect(turn).toBeVisible();
   await turn.hover();
   const sub = page.locator('.sb-context-submenu');
@@ -82,6 +85,7 @@ test('right-click → Turn into › sets a heading and a checkbox, current ones 
   await sub.locator('[data-turn="h1"]').click();
   expect((await state(page))[1]).toEqual(['Freeze changes', 1, 'bul']);
   await page.locator('.node-row[data-id="2"]').click({ button: 'right' });
+  await page.locator('#context-more-toggle').click();
   await page.locator('#context-menu [data-flyout="turn-into"]').hover();
   await expect(page.locator('.sb-context-submenu [data-turn="h1"]')).toHaveAttribute('aria-checked', 'true');
   await page.locator('.sb-context-submenu [data-turn="checkbox"]').click();
