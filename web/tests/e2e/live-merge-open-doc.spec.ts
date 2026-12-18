@@ -132,3 +132,30 @@ test('two copies arriving together are applied in turn, and an older one arrivin
   expect(r.rev).toBe(5);
   expect(r.banner).toBe(false);
 });
+
+// owner 2026-12-18: "I changed the title of my document and have updated the content of it. It's not
+// reflected in the iphone safari browser." iPhone Safari drops the live connection in the background,
+// so the catch-up when the page comes back (not live) has to bring the open document up to date too.
+const catchUp = (page: Page, id: string, title: string, rows: ReturnType<typeof row>[]) => page.evaluate(async ({ id, title, rows }) => {
+  const applied = await applyIncomingDocData(firestoreMods.mod, firestoreMods.db, 'u1', id, { nodes: rows, nextId: 10, title, remarks: [], rev: 4, updatedAt: Date.now() + 5000, lastDevice: 'Chrome on Windows' }, false);
+  return { applied, texts: nodes.map((n) => n.text), title: (document.getElementById('header-title') as HTMLInputElement | null)?.value, listed: loadDocsIndex().find((d) => d.id === id)?.title };
+}, { id, title, rows });
+
+test('catching up (page back from the background): the open document takes the new title and words', async ({ page }) => {
+  const id = await openShared(page);
+  const r = await catchUp(page, id, 'Plan, renamed', [row(1, 'A'), row(2, 'B, edited on the computer'), row(3, 'C')]);
+  expect(r.applied).toBe(true);
+  expect(r.texts).toEqual(['A', 'B, edited on the computer', 'C']);
+  expect(r.title).toBe('Plan, renamed');
+  expect(r.listed).toBe('Plan, renamed');
+  expect(await page.evaluate((id) => getDocBaseRev(id), id)).toBe(4);
+});
+
+test('catching up while typing here: nothing changes under the caret', async ({ page }) => {
+  const id = await openShared(page);
+  await page.evaluate(() => { beginEditAt(2, 1); });
+  await page.keyboard.type('x');
+  const r = await catchUp(page, id, 'Plan, renamed', [row(1, 'A'), row(2, 'B, edited on the computer'), row(3, 'C')]);
+  expect(r.applied).toBe(false);
+  expect(r.texts[1]).not.toBe('B, edited on the computer');
+});
