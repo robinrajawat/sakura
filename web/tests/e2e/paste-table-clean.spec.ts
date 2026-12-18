@@ -47,3 +47,25 @@ test('a Word table pasted with the text around it is cleaned the same way', asyn
   const t = await page.evaluate(() => (window as any).eval('nodes.flatMap(n => n.tables || [])[0]'));
   expect(t).toBe('<table><thead><tr><th>Area</th><th>Owner</th></tr></thead><tbody><tr><td>Pricing</td><td>Ajay</td></tr></tbody></table>');
 });
+
+test('a Word table pasted into a note is cleaned the same way', async ({ page }) => {
+  await page.evaluate(() => (window as any).eval(`nodes=[normalizeNode({id:1,depth:0,text:'Row',parentId:null,isCheckbox:false,checked:false,note:'Intro',tags:[],styles:{}}), normalizeNode({id:2,depth:0,text:'Next',parentId:null,isCheckbox:false,checked:false,note:'',tags:[],styles:{}})]; rebuildParentIds(); nextId=3; editingId=null; inlineExpandNoteNodeIds.add(1); render();`));
+  const note = page.locator('#note-line-1');
+  await note.click({ position: { x: 5, y: 5 } });
+  const word = `<table class=MsoTableGrid border=1 style='width:450pt;border-collapse:collapse'><tr><td style='background:#4472C4'><p class=MsoNormal><b><span style='color:white'>Area</span></b></p></td><td style='background:#4472C4'><p class=MsoNormal><b>Owner</b></p></td></tr><tr><td style='border:solid windowtext 1pt'><p class=MsoNormal><span style='font-size:9pt'>Pricing</span></p></td><td><p class=MsoNormal>Ajay</p></td></tr></table>`;
+  // The browser's own paste puts the table in as it is; the note's handler tidies it right after.
+  await page.evaluate((h) => {
+    const dt = new DataTransfer(); dt.setData('text/html', h); dt.setData('text/plain', 'Area\tOwner\nPricing\tAjay');
+    const n = document.getElementById('note-line-1')!;
+    n.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }));
+    n.insertAdjacentHTML('beforeend', h);
+  }, word);
+  await page.waitForTimeout(100);
+  await page.locator('.node-row[data-id="2"] .node-label').click();
+  // Wherever it is kept (the note, or the row's tables once the document is next read).
+  const all = () => page.evaluate(() => (window as any).eval("nodes[0].note + (nodes[0].tables || []).join('')")) as Promise<string>;
+  await expect.poll(all).toContain('<th>Area</th>');
+  const n = await all();
+  expect(n).toContain('<table><thead><tr><th>Area</th><th>Owner</th></tr></thead><tbody><tr><td>Pricing</td><td>Ajay</td></tr></tbody></table>');
+  expect(n).not.toMatch(/Mso|background|450pt/);
+});
