@@ -2041,6 +2041,14 @@ table tr.tbl-total>td,table tr.tbl-total>th{font-weight:700;border-top:1.5px sol
    buildNodeTableObject/buildNoteTableFigure), so neither of those is affected. */
 .node-table-line:not(.pv-table-chart-figure){align-items:flex-start}
 .node-table-line.editing-chart-data::before{content:'Chart data \2014  Esc or click outside to show the chart';font:500 11px 'Inter',sans-serif;color:var(--muted);margin:0 0 4px}
+/* Editing looks like the table as shown (owner 2026-12-18: "make the default table rendering the
+   default view for edit as well", as in Notion and Google Docs): the same horizontal rules and quiet
+   header, so nothing jumps on clicking in. While the pointer is over the table, faint column lines
+   show where each cell ends, and the cell being typed in has an accent outline. */
+.node-table-line.editing td,.node-table-line.editing th{border-left-color:transparent;border-right-color:transparent;border-top-color:transparent;border-bottom-color:color-mix(in srgb,var(--border) 70%,transparent)}
+.node-table-line.editing th{background:transparent;color:var(--muted);border-bottom-color:color-mix(in srgb,var(--fg) 22%,var(--border))}
+.node-table-line.editing:hover td,.node-table-line.editing:hover th{border-left-color:color-mix(in srgb,var(--border) 60%,transparent);border-right-color:color-mix(in srgb,var(--border) 60%,transparent)}
+.node-table-line.editing:not(.tbl-has-sel) td:focus,.node-table-line.editing:not(.tbl-has-sel) th:focus{outline:none;box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--accent) 60%,transparent);border-radius:2px}
 /* node.images -- a node's pictures/screenshots as their own per-node objects (see
    buildNodeImageStrip): a compact, wrapping strip of thumbnails under the row (placed like
    .node-table-line-wrap), each with its caption truncated beneath; click one for the viewer. */
@@ -4457,6 +4465,7 @@ html.calm-layout #sb-auto-rewrite-chip.is-quiet:hover,html.calm-layout #sb-auto-
             <div class="settings-section-title">Data</div>
             <div class="settings-list">
               <div class="settings-list-row"><div class="settings-row-text"><span class="settings-switch-text" id="sb-export-title">Backup all data</span><span class="settings-row-desc" id="sb-export-desc">Everything in one file, AI keys included. Without an account it is your only copy; sign in and your documents are kept in your account automatically.</span><span class="settings-row-desc" id="sb-export-status" style="margin-top:2px"></span></div><button id="sb-export-all-btn" class="btn data-io-btn">Backup</button></div>
+              <div class="settings-list-row" id="sb-import-docs-row"><div class="settings-row-text"><span class="settings-switch-text">Import documents from backup</span><span class="settings-row-desc">Adds the documents in a backup file as copies, in a new folder. Nothing is replaced.</span></div><button id="sb-import-docs-btn" class="btn data-io-btn">Import…</button></div>
               <div class="settings-list-row" id="sb-restore-row"><div class="settings-row-text"><span class="settings-switch-text">Restore from backup</span><span class="settings-row-desc">Replaces everything in the app.</span></div><button id="sb-import-all-btn" class="btn data-io-btn">Restore…</button></div>
               <div class="settings-list-row" id="sb-undo-restore-row" style="display:none"><div class="settings-row-text"><span class="settings-switch-text">Undo last restore</span><span class="settings-row-desc">Brings back what was here before your last Restore.</span><span class="settings-row-desc" id="sb-undo-restore-status" style="margin-top:2px"></span></div><button id="sb-undo-restore-btn" class="btn data-io-btn">Undo…</button></div>
               <div class="settings-list-row"><div class="settings-row-text"><span class="settings-switch-text">Reset to default settings</span><span class="settings-row-desc">Theme, text size and other preferences. Documents and AI settings stay.</span></div><button id="sb-reset-settings-btn" class="btn data-io-btn">Reset…</button></div>
@@ -4547,7 +4556,7 @@ html.calm-layout #sb-auto-rewrite-chip.is-quiet:hover,html.calm-layout #sb-auto-
             </div>
           </div>
           <input id="sakura-import-file-input" type="file" accept=".json,application/json" style="position:absolute;width:1px;height:1px;opacity:0;pointer-events:none" aria-hidden="true" tabindex="-1" />
-          <input id="sakura-opml-file-input" type="file" accept=".md,.markdown,.mdown,.mkd,text/markdown,.opml,.xml,text/x-opml,text/xml,application/xml" style="position:absolute;width:1px;height:1px;opacity:0;pointer-events:none" aria-hidden="true" tabindex="-1" />
+          <input id="sakura-opml-file-input" type="file" accept=".md,.markdown,.mdown,.mkd,text/markdown,.opml,.xml,text/x-opml,text/xml,application/xml,.json,application/json" style="position:absolute;width:1px;height:1px;opacity:0;pointer-events:none" aria-hidden="true" tabindex="-1" />
           <input id="doc-author" type="text" style="position:absolute;width:1px;height:1px;opacity:0;pointer-events:none" aria-hidden="true" tabindex="-1" />
           <div class="settings-section" data-cat="ai" id="settings-section-ai-rewrite">
             <div class="settings-section-title">Provider</div>
@@ -4819,7 +4828,7 @@ html.calm-layout #sb-auto-rewrite-chip.is-quiet:hover,html.calm-layout #sb-auto-
           <div class="help-section" data-cat="documents">
 <h4>Documents and folders</h4>
 <ul>
-<li>New document, New folder or Import (.md, .opml): the File Explorer's + button (+ then Enter makes a document), or for a document <span class="help-kbd">Ctrl/Cmd</span> + <span class="help-kbd">Alt</span> + <span class="help-kbd">N</span></li>
+<li>New document, New folder or Import (.md, .opml, backup): the File Explorer's + button (+ then Enter makes a document), or for a document <span class="help-kbd">Ctrl/Cmd</span> + <span class="help-kbd">Alt</span> + <span class="help-kbd">N</span></li>
 <li>Click or tap a folder to open or close it. Right-click a document or folder to rename, duplicate, move, share or delete it. Drag documents and folders to file and order them</li>
 <li>Deleted documents go to Trash at the bottom of the File Explorer, kept for 7 days by default (Settings → Documents)</li>
 </ul>
@@ -4853,7 +4862,7 @@ html.calm-layout #sb-auto-rewrite-chip.is-quiet:hover,html.calm-layout #sb-auto-
 <li>Signed in, your documents, folders, To-Dos and settings are kept in your account and on every device you sign in on, with version history. The top line says when something is still saving, offline or not synced</li>
 <li>If two devices change a document at the same time, the copy saved first is kept, thread entries from both are kept, and your other edits are in Version history (a message says so)</li>
 <li>Without an account everything stays in this browser, and the top line says "Only on this device"</li>
-<li>Settings → Data &amp; backup → Download all data saves everything to one file. Without an account it's Backup all data, and Restore reads a backup back</li>
+<li>Settings → Data &amp; backup → Download all data saves everything to one file. Without an account it's Backup all data, and Restore reads a backup back. Import documents from backup (also the File Explorer's + → Import) adds a backup's documents as copies in a new folder, replacing nothing</li>
 </ul>
 </div>
           <div class="help-section" data-cat="todos" id="help-section-todos">
@@ -26212,7 +26221,7 @@ function explorerContextItems(){
   const folders=loadFolders(), items=[
     {label:'New document', onClick: async()=>{ createDoc(); renderSidebar(); }},
     {label:'New folder', onClick: async()=>{ createFolder(); }},
-    {label:'Import (.md, .opml)…', onClick: async()=>{ triggerDocumentImport(); }}
+    {label:'Import (.md, .opml, backup)…', onClick: async()=>{ triggerDocumentImport(); }}
   ];
   if(folders.length){ const anyOpen=folders.some(f=>f.open!==false); items.push({label:anyOpen?'Collapse all folders':'Expand all folders', onClick: async()=>{ toggleAllFolders(); }}); }
   return items.concat({divider:true}, chromeContextItems().filter(it=>it.label!=='New document'&&!/^(Expand|Collapse) all$/.test(it.label||'')));
@@ -31720,14 +31729,68 @@ function importMarkdownText(text,fileName){
   showToast(`Imported ${mapped.length} row${mapped.length===1?'':'s'}`+(parsed.simplified?' (some formatting came in as plain text)':''));
   return true;
 }
-// Picks the reader from the file: Markdown or OPML. Files over 5 MB are refused before reading.
+// Picks the reader from the file: a Sakura backup (.json), Markdown or OPML. Files over 5 MB (200 MB for a backup) are refused before reading.
 async function importDocumentFile(file){
   if(!file)return;
+  if(isBackupFile(file)){
+    if(file.size>BACKUP_IMPORT_MAX_BYTES){ showToast('That backup is too large to import (over 200 MB)'); return; }
+    let text; try{ text=await file.text(); }catch(e){ showToast('Could not read that file'); return; }
+    await importDocumentsFromBackup(text); return;
+  }
   if(file.size>MARKDOWN_IMPORT_MAX_BYTES){ showToast('That file is too large to import (over 5 MB)'); return; }
   let text;
   try{ text=await file.text(); }catch(e){ showToast('Could not read that file'); return; }
   if(isMarkdownFile(file))importMarkdownText(text,file.name);
   else importOpmlText(text);
+}
+// Import from a backup (owner 2026-12-18: "We allow the complete data download from sakura, but no
+// import path for it?"). Additive, so it works signed in too: every document in a Backup / Download
+// all data file comes in as a new copy, with its diagrams, in one new "Imported <date>" folder.
+// Nothing here is replaced (Restore, signed out, is the whole-workspace way back); documents in the
+// file's trash, settings and keys are left out. Each copy goes to the account like a Duplicate.
+const BACKUP_IMPORT_MAX_BYTES=200*1024*1024;
+function isBackupFile(f){ return !!f&&(/\.json$/i.test(f.name||'')||f.type==='application/json'); }
+async function importDocumentsFromBackup(text){
+  let payload; try{ payload=JSON.parse(text); }catch(e){ showToast('That file is not a Sakura backup'); return 0; }
+  const data=payload&&payload._sakuraExport&&payload.data;
+  if(!data||typeof data!=='object'){ showToast('That file is not a Sakura backup'); return 0; }
+  let list=[]; try{ const a=JSON.parse(data[DOCS_INDEX_KEY]||'[]'); if(Array.isArray(a))list=a; }catch(e){}
+  const docs=[];
+  for(const entry of list){
+    if(!entry||!entry.id||entry.trashedAt)continue;
+    let d; try{ d=JSON.parse(data[docKey(entry.id)]||'null'); }catch(e){ d=null; }
+    if(d&&Array.isArray(d.nodes))docs.push({entry,d});
+  }
+  if(!docs.length){ showToast('No documents in that backup'); return 0; }
+  commitEdit(); saveToStorage();
+  const when=new Date();
+  const folderName='Imported '+when.toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'});
+  const folderId=genFolderId();
+  const folders=loadFolders(); folders.push({id:folderId,name:folderName,open:true,parentId:null}); saveFolders(folders);
+  let done=0;
+  for(const {entry,d} of docs){
+    const newId=genDocId();
+    // Diagrams get fresh ids and their pictures are copied under the new document (as duplicateDoc).
+    const newDiagrams=[];
+    for(const dg of (Array.isArray(d.diagrams)?d.diagrams:[])){
+      const newDgId=newDiagramId();
+      const blob=data[IDB_BACKUP_KEY_PREFIX+'diagblob:'+entry.id+':'+dg.id];
+      if(blob){ try{ await idbSet('diagblob:'+newId+':'+newDgId,blob); }catch(e){} }
+      newDiagrams.push({...dg,id:newDgId,blobSynced:false});
+    }
+    const title=(d.title||entry.title||'').trim();
+    try{ localStorage.setItem(docKey(newId),JSON.stringify({...d,diagrams:newDiagrams})); }
+    catch(e){ break; } // storage full: keep what came in, and say how many below
+    touchDocIndex(newId,title||entry.title||'Untitled');
+    if(entry.icon)setDocIcon(newId,entry.icon);
+    setFolderForDoc(newId,folderId);
+    queueSync('doc',newId);
+    done++;
+  }
+  renderSidebar();
+  if(done<docs.length)showToast(`Imported ${done} of ${docs.length} documents into “${folderName}” (storage is full)`);
+  else showToast(`Imported ${done} document${done===1?'':'s'} into “${folderName}”`);
+  return done;
 }
 function triggerDocumentImport(){ el('sakura-opml-file-input')?.click(); }
 // Rows, notes (read through DOMParser), tables and what Markdown can't hold, for mdSerializeDocument.
@@ -32398,7 +32461,7 @@ function exportMenuItems(){ return [
   {label:'OPML', meta:'.opml', icon:SB_OPML_ICON, data:{save:'opml'}, onClick:()=>{ if(!docStillLoading())exportOpml(); }}
 ]; }
 function importMenuItems(){ return [
-  {label:'Markdown or OPML', meta:'.md, .opml', icon:SB_IMPORT_ICON, data:{import:'file'}, onClick:()=>triggerDocumentImport()}
+  {label:'Markdown, OPML or backup', meta:'.md, .opml, .json', icon:SB_IMPORT_ICON, data:{import:'file'}, onClick:()=>triggerDocumentImport()}
 ]; }
 // Makes a real panel/menu open anchored to the button that was actually clicked (the '...'
 // or Account toggle), instead of its own default position — which is relative to its original,
@@ -35820,12 +35883,12 @@ el('sidebar-search-clear').addEventListener('click',()=>{
 });
 
 // One + for everything that adds to the File Explorer (owner, 2026-11-03): New document (highlighted,
-// so + then Enter makes one), New folder, Import (.md, .opml). Right-click on empty space has the same three.
+// so + then Enter makes one), New folder, Import (.md, .opml, backup). Right-click on empty space has the same three.
 el('sb-new-btn').addEventListener('click',e=>{ e.stopPropagation(); openSbMenuUnder(e.currentTarget,sbNewMenuItems(),{id:'sb-new-menu',label:'New',keyboard:true}); });
 function sbNewMenuItems(){ return [
   {label:'New document', icon:SB_NEW_DOC_ICON, onClick:()=>{ createDoc(); renderSidebar(); }},
   {label:'New folder', icon:SB_NEW_FOLDER_ICON, onClick:()=>createFolder()},
-  {label:'Import (.md, .opml)…', icon:SB_IMPORT_ICON, onClick:()=>triggerDocumentImport()}
+  {label:'Import (.md, .opml, backup)…', icon:SB_IMPORT_ICON, onClick:()=>triggerDocumentImport()}
 ]; }
 const SB_NEW_DOC_ICON='<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>'; // the document rows' own page icon
 const SB_NEW_FOLDER_ICON='<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>'; // a plain folder: the menu already says New
@@ -36614,6 +36677,7 @@ el('vault-lock-btn')?.addEventListener('click',()=>lockVault());
 el('vault-disable-btn')?.addEventListener('click',()=>disableVaultEncryption());
 updateVaultStatusUI();
 el('sb-import-all-btn')?.addEventListener('click',()=>{ el('sakura-import-file-input')?.click(); });
+el('sb-import-docs-btn')?.addEventListener('click',()=>triggerDocumentImport());
 // Resets straight away and offers Undo (owner, 2026-10-23: no dialog where Undo can bring it
 // back). The old preferences ride through the reload in sessionStorage; the toast after the
 // reload puts them back.
