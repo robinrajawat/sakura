@@ -159,3 +159,40 @@ test('catching up while typing here: nothing changes under the caret', async ({ 
   expect(r.applied).toBe(false);
   expect(r.texts[1]).not.toBe('B, edited on the computer');
 });
+
+// owner 2026-12-18: "If the document is being synced, in phone or in system, don't you think we
+// should show it somehow". A copy that arrives while you type waits for you to stop, and the top
+// line says "Updating…" meanwhile; then it goes in, your words kept.
+test('a copy that arrives while typing goes in once you stop, and the top line says Updating meanwhile', async ({ page }) => {
+  const id = await openShared(page);
+  await page.evaluate(() => { beginEditAt(1, 1); });
+  await page.keyboard.type('x');
+  const r = await catchUp(page, id, 'Plan', [row(1, 'A'), row(2, 'B, edited on the computer'), row(3, 'C')]);
+  expect(r.applied).toBe(false);
+  const label = page.locator('#doc-save-state');
+  await expect(label).toBeVisible();
+  await expect(label).toHaveText('Updating…');
+  await expect(label).toHaveAttribute('data-tip', /when you stop typing/);
+  await page.waitForTimeout(1300);
+  expect(await page.evaluate(() => nodes.map((n) => n.text))).toEqual(['Ax', 'B', 'C']); // still typing: unchanged
+  await page.evaluate(() => { commitEdit(); (document.activeElement as HTMLElement | null)?.blur(); });
+  await expect.poll(() => page.evaluate(() => nodes.map((n) => n.text)), { timeout: 4000 }).toEqual(['Ax', 'B, edited on the computer', 'C']);
+  await expect(label).toBeHidden();
+  // Both changes go back up to the account, merged.
+  await expect.poll(() => page.evaluate((id) => ((window as unknown as { __cloud: Record<string, { nodes?: { text: string }[] }> }).__cloud['users/u1/docs/' + id]?.nodes || []).map((n) => n.text), id), { timeout: 5000 }).toEqual(['Ax', 'B, edited on the computer', 'C']);
+});
+
+test('a slow check of the account says Updating; a quick one shows nothing', async ({ page }) => {
+  await openShared(page);
+  const label = page.locator('#doc-save-state');
+  await page.evaluate(() => pullAndMergeFromCloud(true));
+  await expect(label).toBeHidden();
+  await page.evaluate(() => {
+    const m = firestoreMods.mod, real = m.getDocs;
+    m.getDocs = async (...a: unknown[]) => { await new Promise((r) => setTimeout(r, 1500)); return real(...a); };
+    (window as unknown as { __pull: Promise<void> }).__pull = pullAndMergeFromCloud(true);
+  });
+  await expect(label).toHaveText('Updating…', { timeout: 1200 });
+  await page.evaluate(() => (window as unknown as { __pull: Promise<void> }).__pull);
+  await expect(label).toBeHidden();
+});
