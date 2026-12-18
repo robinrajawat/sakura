@@ -28852,7 +28852,7 @@ function structuredPasteRows(html){
   // The plain reading, without list markers (Word's own "1." and "o" are not words of the text).
   const flat=clipboardHtmlToText(html).split('\n').reduce((n,l)=>n+clipWordCount(l.replace(PASTE_LIST_MARKER_RE,'')),0);
   if(words<flat)return null;
-  return rows.map(r=>({text:r.text,depth:r.depth,parentId:null,styles:normalizeStyles({...emptyStyles(),heading:r.heading}),marks:r.marks,isCheckbox:r.isCheckbox,checked:r.checked,...(r.numberedItem?{numberedItem:true}:{}),note:'',tables:r.tables.map(t=>tidyTableHtml(sakuraSanitizeRichHtml(t))).filter(Boolean)}));
+  return rows.map(r=>({text:r.text,depth:r.depth,parentId:null,styles:normalizeStyles({...emptyStyles(),heading:r.heading}),marks:r.marks,isCheckbox:r.isCheckbox,checked:r.checked,...(r.numberedItem?{numberedItem:true}:{}),note:'',tables:r.tables.map(t=>tidyTableHtml(sakuraSanitizeRichHtml(normalizePastedTableHtml(t)))).filter(Boolean)}));
 }
 // A paste that is only a table (Excel, Sheets, a table copied on its own) becomes a table on the row,
 // as before. With text around it (part of a Word document, a web page section), the text is kept
@@ -32629,6 +32629,101 @@ function pasteImagesIntoNodeIfImageOnly(e,nodeId){
   addImageFilesToNode(nodeId,files);
   return true;
 }
+// A pasted table rebuilt in Sakura's own table format (owner 2026-12-18: "when i copy paste table
+// from word, it kind of carries it's formatting"). Word, Google Docs, Excel and web pages bring
+// their own widths, borders, shading, fonts, sizes and paragraph wrappers; only what the table says
+// is kept: rows and cells (with merged cells), each cell's words with bold, italic, underline,
+// strike-through, code, links, pictures and line breaks, and a cell's centre/right alignment.
+// The first row becomes the header row when the source marks it as one (<th>, <thead>) or it looks
+// like one (all bold, or shaded), as Word's and Docs' header rows do.
+const PASTED_TABLE_BLOCK=/^(P|DIV|LI|H[1-6]|BLOCKQUOTE|PRE|DT|DD)$/;
+function pastedFontWeight(st){ return (st.match(/font-weight\s*:\s*([a-z0-9]+)/)||[])[1]||''; }
+function pastedCellInline(src,dst,doc){
+  for(const n of [...src.childNodes]){
+    if(n.nodeType===3){
+      const t=n.nodeValue.replace(/[\s\u00a0]+/g,m=>/^\u00a0+$/.test(m)?'\u00a0':' ');
+      if(t)dst.appendChild(doc.createTextNode(t));
+      continue;
+    }
+    if(n.nodeType!==1)continue;
+    const tag=n.tagName.toUpperCase();
+    if(/^(STYLE|SCRIPT|META|LINK|TITLE|XML|TEMPLATE|COLGROUP|COL)$/.test(tag))continue;
+    if(tag==='BR'){ dst.appendChild(doc.createElement('br')); continue; }
+    if(tag==='IMG'){ const u=n.getAttribute('src'); if(u){ const im=doc.createElement('img'); im.setAttribute('src',u); if(n.getAttribute('alt'))im.setAttribute('alt',n.getAttribute('alt')); dst.appendChild(im); } continue; }
+    if(PASTED_TABLE_BLOCK.test(tag)&&dst.textContent.trim()&&dst.lastChild&&dst.lastChild.nodeName!=='BR')dst.appendChild(doc.createElement('br'));
+    const st=(n.getAttribute('style')||'').toLowerCase();
+    const fw=pastedFontWeight(st);
+    const boldOff=fw&&(fw==='normal'||fw==='lighter'||(+fw&&+fw<600));
+    const wraps=[];
+    if(((tag==='B'||tag==='STRONG')&&!boldOff)||fw==='bold'||fw==='bolder'||+fw>=600)wraps.push('b');
+    if(tag==='I'||tag==='EM'||/font-style\s*:\s*italic/.test(st))wraps.push('i');
+    if(tag==='U'||/text-decoration[a-z-]*\s*:[^;]*underline/.test(st))wraps.push('u');
+    if(tag==='S'||tag==='STRIKE'||tag==='DEL'||/text-decoration[a-z-]*\s*:[^;]*line-through/.test(st))wraps.push('s');
+    if(tag==='CODE'||tag==='KBD')wraps.push('code');
+    if(tag==='SUB'||tag==='SUP')wraps.push(tag.toLowerCase());
+    const made=[];
+    if(tag==='A'&&n.getAttribute('href')&&!/^#/.test(n.getAttribute('href'))){ const a=doc.createElement('a'); a.setAttribute('href',n.getAttribute('href')); made.push(a); }
+    for(const w of wraps)made.push(doc.createElement(w));
+    let target=dst; for(const el of made){ target.appendChild(el); target=el; }
+    if(tag==='LI')target.appendChild(doc.createTextNode('• '));
+    pastedCellInline(n,target,doc);
+    // An emphasis or link left with no words in it goes.
+    for(let i=made.length-1;i>=0;i--){ if(!made[i].textContent.trim()&&!made[i].querySelector('img'))made[i].replaceWith(...made[i].childNodes); }
+  }
+}
+function pastedCellIsHeaderLike(cell){
+  const bg=(((cell.getAttribute('style')||'').match(/background(?:-color)?\s*:\s*([^;]+)/i)||[])[1]||cell.getAttribute('bgcolor')||'').trim();
+  if(bg&&!/^(transparent|none|auto|initial|inherit|white|#fff(fff)?\b|rgba?\(\s*255\s*,\s*255\s*,\s*255)/i.test(bg))return true;
+  const w=cell.ownerDocument.createTreeWalker(cell,NodeFilter.SHOW_TEXT); let n;
+  while((n=w.nextNode())){
+    if(!n.nodeValue.replace(/[\s\u00a0]+/g,''))continue;
+    let el=n.parentElement, bold=false;
+    while(el&&el!==cell.parentElement){
+      const t=el.tagName.toUpperCase(), fw=pastedFontWeight((el.getAttribute('style')||'').toLowerCase());
+      if(fw){ bold=fw==='bold'||fw==='bolder'||+fw>=600; break; }
+      if(t==='B'||t==='STRONG'||t==='TH'){ bold=true; break; }
+      el=el.parentElement;
+    }
+    if(!bold)return false;
+  }
+  return true; // a blank cell doesn't spoil a header row
+}
+function pastedCellAlign(c){
+  const read=el=>{ if(!el)return ''; return ((el.getAttribute('style')||'').match(/text-align\s*:\s*(left|center|right)/i)||[])[1]||el.getAttribute('align')||''; };
+  const a=(read(c)||read(c.querySelector('p,div'))).toLowerCase();
+  return a==='center'||a==='right'?a:'';
+}
+function normalizePastedTable(table){
+  const doc=table.ownerDocument;
+  const rows=[...table.rows].filter(r=>r.closest('table')===table&&r.cells.length);
+  if(!rows.length)return '';
+  const first=rows[0];
+  const headed=(first.parentElement&&first.parentElement.tagName==='THEAD')||[...first.cells].every(c=>c.tagName==='TH')
+    ||(rows.length>1&&[...first.cells].some(c=>(c.textContent||'').replace(/[\s\u00a0]+/g,''))&&[...first.cells].every(pastedCellIsHeaderLike));
+  const out=doc.createElement('table');
+  const head=headed?out.appendChild(doc.createElement('thead')):null;
+  const body=out.appendChild(doc.createElement('tbody'));
+  rows.forEach((r,ri)=>{
+    const isHead=headed&&ri===0;
+    const tr=(isHead?head:body).appendChild(doc.createElement('tr'));
+    for(const c of r.cells){
+      const cell=doc.createElement(isHead?'th':'td');
+      for(const a of ['colspan','rowspan']){ const v=Math.min(50,parseInt(c.getAttribute(a)||'1',10)||1); if(v>1)cell.setAttribute(a,String(v)); }
+      const al=pastedCellAlign(c); if(al)cell.setAttribute('data-align',al);
+      pastedCellInline(c,cell,doc);
+      // A header cell is bold by the table's own style; the pasted bold would only double it.
+      if(isHead)cell.querySelectorAll('b').forEach(b=>b.replaceWith(...b.childNodes));
+      tr.appendChild(cell);
+    }
+  });
+  // A link is already marked as one; an underline the source drew on it only doubles that.
+  out.querySelectorAll('a u').forEach(u=>u.replaceWith(...u.childNodes));
+  return tidyTableHtml(out.outerHTML);
+}
+// The same, from a table's HTML (the structured paste's tables come as text). Parsed inertly.
+function normalizePastedTableHtml(html){
+  try{ const t=new DOMParser().parseFromString(String(html||''),'text/html').querySelector('table'); return (t&&normalizePastedTable(t))||html; }catch(e){ return html; }
+}
 // A table copied from outside (Excel, Sheets, a web page) lands as a node.tables object on the
 // target node -- the same shape "Add table..." creates -- rather than being shredded into one
 // sibling node per row by parseTextToTreeNodes. Works whether the row is selected or being edited.
@@ -32644,7 +32739,7 @@ function pasteTableIntoNode(e,id,html){
   if(editingId!==null)commitEdit();
   pushUndo();
   if(!Array.isArray(nodes[idx].tables))nodes[idx].tables=[];
-  for(const table of tables)nodes[idx].tables.push(sakuraSanitizeRichHtml(table.outerHTML));
+  for(const table of tables)nodes[idx].tables.push(sakuraSanitizeRichHtml(normalizePastedTable(table)||table.outerHTML));
   nodes[idx].modifiedAt=Date.now();
   markDirty(); scheduleAutoSave();
   setSingleSelection(id);
