@@ -28,6 +28,7 @@ const select = (page, ids: number[]) => page.evaluate((ids) => (window as any).e
 
 async function openRowMenu(page, id: number) {
   await page.locator(`.node-row[data-id="${id}"]`).click({ button: 'right' });
+  await page.locator('#context-more-toggle').click();
   await page.locator('#context-menu [data-flyout="turn-into"]').hover();
 }
 async function toggleFromMenu(page, id: number) {

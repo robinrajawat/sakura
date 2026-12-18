@@ -1442,7 +1442,7 @@ body.theme-light .segmented-btn.active{background:color-mix(in srgb,var(--accent
 .link-card-btn.danger:hover{color:var(--danger);background:color-mix(in srgb,var(--danger) 10%,transparent)}
 .sb-context-check{flex:0 0 auto;margin-left:12px;color:var(--accent)}
 /* Choices with a shortcut and a tick (Turn into ›): unticked ones keep the tick's room, so the shortcuts line up. */
-.sb-context-item[role="menuitemradio"][aria-checked="false"] .sb-context-meta{margin-right:25px}
+.sb-context-item[role="menuitemradio"][aria-checked="false"] .sb-context-meta{margin-right:calc(25px + var(--gap-menu-item, 8px))}
 .sb-context-item.sb-context-submenu-open{background:var(--hover)}
 /* Menus opened from inside a preview (Stamp, Download) sit above it. */
 body:has(#diagram-viewer.open) .sb-context-menu,body:has(#node-image-viewer.open) .sb-context-menu{z-index:2700}
@@ -4717,7 +4717,7 @@ html.calm-layout #sb-auto-rewrite-chip.is-quiet:hover,html.calm-layout #sb-auto-
 <li>Select words and a small bar appears: Bold, Italic, Underline, Strikethrough, colour, Clear formatting, Link and ✦ Rewrite</li>
 <li><span class="help-kbd">Ctrl/Cmd</span> + <span class="help-kbd">B</span>, <span class="help-kbd">Ctrl/Cmd</span> + <span class="help-kbd">I</span>, <span class="help-kbd">Ctrl/Cmd</span> + <span class="help-kbd">U</span>, <span class="help-kbd">Ctrl/Cmd</span> + <span class="help-kbd">Shift</span> + <span class="help-kbd">S</span> for strikethrough. With nothing selected they format the whole row</li>
 <li><span class="help-kbd">Ctrl/Cmd</span> + <span class="help-kbd">K</span> links the selected words; pasting a web address over selected words links them too</li>
-<li>Turn into: select words in a row (or select whole rows) and use <b>Text ▾</b> at the start of the bar, or right-click a row → <b>Turn into ›</b>, to make it Body text, Heading 1–3, a bulleted or numbered list or a checkbox</li>
+<li>Turn into: select words in a row (or select whole rows) and use <b>Text ▾</b> at the start of the bar, or right-click a row → ⋯ → <b>Turn into ›</b>, to make it Body text, Heading 1–3, a bulleted or numbered list or a checkbox</li>
 <li>Formatting as you type: <span class="help-kbd">#</span>, <span class="help-kbd">##</span> or <span class="help-kbd">###</span> and a space at the start of a row make a heading; <span class="help-kbd">-</span> or <span class="help-kbd">*</span> a bulleted row; <span class="help-kbd">[ ]</span> a checkbox (<span class="help-kbd">[x]</span> ticked); <span class="help-kbd">1.</span> in an empty row a numbered one. <span class="help-kbd">Ctrl/Cmd</span> + <span class="help-kbd">Z</span> right after keeps what you typed as text</li>
 <li>Headings: Heading 1–3 in the <span class="help-kbd">/</span> list, or <span class="help-kbd">Ctrl/Cmd</span> + <span class="help-kbd">Alt</span> + <span class="help-kbd">1</span>–<span class="help-kbd">3</span>; <span class="help-kbd">Ctrl/Cmd</span> + <span class="help-kbd">Alt</span> + <span class="help-kbd">0</span> goes back to body text</li>
 </ul>
@@ -4732,10 +4732,10 @@ html.calm-layout #sb-auto-rewrite-chip.is-quiet:hover,html.calm-layout #sb-auto-
           <div class="help-section" data-cat="writing">
 <h4>Checkboxes, links and tags</h4>
 <ul>
-<li>Checkbox: type <kbd>[ ]</kbd> and a space at the start of a row, the Insert list, <kbd>Ctrl/Cmd+Shift+9</kbd>, or right-click → Turn into › Checkbox (on a phone, the checkbox on the keyboard bar, or press and hold the row). The box takes the place of the row's dot; in a numbered list the numbering skips it. A parent shows how many of its children are done, and checks itself when all are; the arrow left of its box folds it</li>
+<li>Checkbox: type <kbd>[ ]</kbd> and a space at the start of a row, the Insert list, <kbd>Ctrl/Cmd+Shift+9</kbd>, or right-click → ⋯ → Turn into › Checkbox (on a phone, the checkbox on the keyboard bar, or press and hold the row). The box takes the place of the row's dot; in a numbered list the numbering skips it. A parent shows how many of its children are done, and checks itself when all are; the arrow left of its box folds it</li>
 <li>Type <span class="help-kbd">@</span> to link another row by name. The link follows a rename; if the row is deleted, the link becomes plain words</li>
 <li>Tags: right-click a row → Tags (on a computer). Click or tap a #tag on a row to show only rows with that tag</li>
-<li>Numbered list: type <kbd>1.</kbd> and a space in an empty row, type <kbd>/numbered</kbd>, or press <kbd>Ctrl/Cmd+Shift+7</kbd>; with several rows selected, they all change. Or right-click a row → Turn into › Numbered list (on a phone, long-press it); <kbd>Ctrl/Cmd+Shift+8</kbd> makes rows bulleted again. The row shows a number where its dot was; numbered rows side by side count 1, 2, 3 (headings included), and a bulleted row between them starts the count again. Enter in a numbered row gives the next one; Enter in an empty one, the same keys again or <kbd>/bulleted</kbd> give the dot back. Move a row and the numbers follow. Numbers typed into the words before ("1. Plan") come off when you number the row</li>
+<li>Numbered list: type <kbd>1.</kbd> and a space in an empty row, type <kbd>/numbered</kbd>, or press <kbd>Ctrl/Cmd+Shift+7</kbd>; with several rows selected, they all change. Or right-click a row → ⋯ → Turn into › Numbered list (on a phone, long-press it); <kbd>Ctrl/Cmd+Shift+8</kbd> makes rows bulleted again. The row shows a number where its dot was; numbered rows side by side count 1, 2, 3 (headings included), and a bulleted row between them starts the count again. Enter in a numbered row gives the next one; Enter in an empty one, the same keys again or <kbd>/bulleted</kbd> give the dot back. Move a row and the numbers follow. Numbers typed into the words before ("1. Plan") come off when you number the row</li>
 </ul>
 </div>
           <div class="help-section" data-cat="writing">
@@ -27313,15 +27313,16 @@ function ctxMenuItems(nodeId,moreOpen){
   const sub=(name,svg,groups)=>{ groups=groups.filter(([,l])=>l.length); if(!groups.length)return [];
     const items=[]; groups.forEach(([heading,l],gi)=>{ if(heading)items.push({heading}); else if(gi)items.push({divider:true}); items.push(...l.map(item)); });
     return [{label:name, icon:`<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${svg}</svg>`, data:{flyout:name.toLowerCase()}, submenu:items}]; };
-  group([...sub('Insert','<line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>',[['Basics',inGroup('node')],['Discuss',inGroup('discuss')],['Visuals',inGroup('visual')]]),
+  // Turn into › (owner 2026-12-18) leads the flyouts: text style and list kind. The menu itself
+  // stays one quick row (owner: "right click should be single line quick row").
+  const turnInto=(nodeId!=null||selectAllMode)?[{label:'Turn into', icon:'<svg width="14" height="14" viewBox="0 0 24 24"><text x="12" y="17" text-anchor="middle" font-size="15" font-weight="600" font-family="Inter,sans-serif" fill="currentColor">T</text></svg>', id:'context-turn-into', data:{flyout:'turn-into'}, submenu:turnIntoMenuItems()}]:[];
+  group([...turnInto, ...sub('Insert','<line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>',[['Basics',inGroup('node')],['Discuss',inGroup('discuss')],['Visuals',inGroup('visual')]]),
     ...sub('Row','<line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="14" y2="18"/>',[[null,rest(['focus','fold'])],[null,inGroup('info')]])]);
   group(inGroup('delete').map(item));
   // Owner, 2026-10-23: More is a ⋯ at the end of the quick row (after a divider), unfolding below.
   if(more.length)top.push({sep:true},{label:'More', id:'context-more-toggle', bodyId:'context-more-panel', cls:'ctx-more', open:!!moreOpen,
     icon:'<svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="19" cy="12" r="1.7"/></svg>', fold:more});
-  // Turn into › (owner 2026-12-18): text style and list kind in one flyout, always in view.
-  return [{iconRow:top, id:'context-quickbar', cls:'context-top-row', label:null},
-    {label:'Turn into', icon:'<svg width="14" height="14" viewBox="0 0 24 24"><text x="12" y="17" text-anchor="middle" font-size="15" font-weight="600" font-family="Inter,sans-serif" fill="currentColor">T</text></svg>', id:'context-turn-into', data:{flyout:'turn-into'}, disabled:nodeId==null&&!selectAllMode, submenu:turnIntoMenuItems()}];
+  return [{iconRow:top, id:'context-quickbar', cls:'context-top-row', label:null}];
 }
 // Quick-row icons: drag one onto another to reorder; right-click one to move, remove, or reset.
 function ctxQuickButtonInit(btn,actionId){
