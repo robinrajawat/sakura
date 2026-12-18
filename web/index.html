@@ -4735,7 +4735,7 @@ html.calm-layout #sb-auto-rewrite-chip.is-quiet:hover,html.calm-layout #sb-auto-
 <li>Checkbox: type <kbd>[ ]</kbd> and a space at the start of a row, the Insert list, <kbd>Ctrl/Cmd+Shift+9</kbd>, or right-click → ⋯ → Turn into › Checkbox (on a phone, the checkbox on the keyboard bar, or press and hold the row). The box takes the place of the row's dot; in a numbered list the numbering skips it. A parent shows how many of its children are done, and checks itself when all are; the arrow left of its box folds it</li>
 <li>Type <span class="help-kbd">@</span> to link another row by name. The link follows a rename; if the row is deleted, the link becomes plain words</li>
 <li>Tags: right-click a row → Tags (on a computer). Click or tap a #tag on a row to show only rows with that tag</li>
-<li>Numbered list: type <kbd>1.</kbd> and a space in an empty row, type <kbd>/numbered</kbd>, or press <kbd>Ctrl/Cmd+Shift+7</kbd>; with several rows selected, they all change. Or right-click a row → ⋯ → Turn into › Numbered list (on a phone, long-press it); <kbd>Ctrl/Cmd+Shift+8</kbd> makes rows bulleted again. The row shows a number where its dot was; numbered rows side by side count 1, 2, 3 (headings included), and a bulleted row between them starts the count again. Enter in a numbered row gives the next one; Enter in an empty one, the same keys again or <kbd>/bulleted</kbd> give the dot back. Move a row and the numbers follow. Numbers typed into the words before ("1. Plan") come off when you number the row</li>
+<li>Numbered list: type <kbd>1.</kbd> and a space in an empty row, type <kbd>/numbered</kbd>, or press <kbd>Ctrl/Cmd+Shift+7</kbd>; with several rows selected, they all change. Or right-click a row → ⋯ → Turn into › Numbered list (on a phone, long-press it); <kbd>Ctrl/Cmd+Shift+8</kbd> makes rows bulleted again. The row shows a number where its dot was; numbered rows side by side count 1, 2, 3 (headings included), and a bulleted row between them starts the count again. Enter in a numbered row gives the next one; Enter in an empty one, Backspace at the start of the row, the same keys again or <kbd>/bulleted</kbd> give the dot back (Backspace again then joins it to the row above, as for a checkbox row). Move a row and the numbers follow. Numbers typed into the words before ("1. Plan") come off when you number the row</li>
 </ul>
 </div>
           <div class="help-section" data-cat="writing">
@@ -32037,6 +32037,11 @@ function onEditorKeyDownInner(e){const id=Number(e.target.id.replace('in-',''));
     const bsNode=nodes[getIndex(nodes,id)]; const bsSel=getEditableSelectionRange(ta);
     if(bsNode?.isCheckbox&&bsSel&&bsSel.start===0&&bsSel.end===0){
       e.preventDefault(); commitEdit(); pushUndo(); markDirty(); bsNode.isCheckbox=false; bsNode.checked=false; bsNode.completedAt=null; beginEditAt(id,0); return
+    }
+    // A numbered row the same way (owner 2026-12-18, as in Google Docs and Word): the first
+    // Backspace at its start gives it its dot back; the next one merges as usual.
+    if(bsNode?.numberedItem&&bsSel&&bsSel.start===0&&bsSel.end===0){
+      e.preventDefault(); commitEdit(); pushUndo(); markDirty(); delete bsNode.numberedItem; bsNode.modifiedAt=Date.now(); scheduleAutoSave(); beginEditAt(id,0); return
     }
     if((ta.textContent||'').length===0){
       e.preventDefault(); deleteEmptyNodeAndFocusPrev(id); return
