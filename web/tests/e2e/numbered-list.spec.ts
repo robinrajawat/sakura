@@ -3,7 +3,7 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 
 // Numbered lists, one row at a time (owner 2026-12-17: "convert to the per-row model, do it
-// properly"). Row › Numbered list makes the row (or the selected rows) numbered; numbered rows side
+// properly"). Turn into › Numbered list (right-click; owner 2026-12-18) makes the row (or the selected rows) numbered; numbered rows side
 // by side under one parent count 1, 2, 3 in place of their dots. Nothing goes into the text, so
 // moving a row renumbers the list.
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -28,15 +28,14 @@ const select = (page, ids: number[]) => page.evaluate((ids) => (window as any).e
 
 async function openRowMenu(page, id: number) {
   await page.locator(`.node-row[data-id="${id}"]`).click({ button: 'right' });
-  await page.locator('#context-more-toggle').click();
-  await page.locator('#context-more-panel [data-flyout="row"]').hover();
+  await page.locator('#context-menu [data-flyout="turn-into"]').hover();
 }
 async function toggleFromMenu(page, id: number) {
   await openRowMenu(page, id);
-  await page.locator('#context-menu [data-action="numbered"]').click();
+  await page.locator('.sb-context-submenu [data-turn="numbered"]').click();
 }
 
-test('Row › Numbered list numbers that row; undo takes it back', async ({ page }) => {
+test('Turn into › Numbered list numbers that row; undo takes it back', async ({ page }) => {
   await toggleFromMenu(page, 3);
   expect(await nums(page)).toEqual(['', '', '1.', '', '', '', '']);
   expect(await flags(page)).toEqual([false, false, true, false, false, false, false]);
@@ -60,11 +59,11 @@ test('a top-level row numbers and goes back to a bullet from the menu (owner 202
   await select(page, [1, 2, 7]);
   await page.keyboard.press(MOD + '+Shift+7');
   expect(await nums(page)).toEqual(['1.', '2.', '', '', '', '', '3.']);
-  // Row 2 has rows under it: its menu entry is about row 2 itself, and reads Bulleted list.
+  // Row 2 has rows under it: its menu is about row 2 itself, ticked Numbered list.
   await page.evaluate(() => (window as any).eval('multiSelectedIds = []; selectedId = null; render();'));
   await openRowMenu(page, 2);
-  await expect(page.locator('#context-menu [data-action="numbered"]')).toContainText('Bulleted list');
-  await page.locator('#context-menu [data-action="numbered"]').click();
+  await expect(page.locator('.sb-context-submenu [data-turn="numbered"]')).toHaveAttribute('aria-checked', 'true');
+  await page.locator('.sb-context-submenu [data-turn="bulleted"]').click();
   // A bulleted row ends the run: the next numbered row starts again at 1.
   expect(await nums(page)).toEqual(['1.', '', '', '', '', '', '1.']);
 });

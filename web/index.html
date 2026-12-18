@@ -1429,6 +1429,8 @@ body.theme-light .segmented-btn.active{background:color-mix(in srgb,var(--accent
 .link-card-btn:hover{background:var(--hover);color:var(--fg)}
 .link-card-btn.danger:hover{color:var(--danger);background:color-mix(in srgb,var(--danger) 10%,transparent)}
 .sb-context-check{flex:0 0 auto;margin-left:12px;color:var(--accent)}
+/* Choices with a shortcut and a tick (Turn into ›): unticked ones keep the tick's room, so the shortcuts line up. */
+.sb-context-item[role="menuitemradio"][aria-checked="false"] .sb-context-meta{margin-right:25px}
 .sb-context-item.sb-context-submenu-open{background:var(--hover)}
 /* Menus opened from inside a preview (Stamp, Download) sit above it. */
 body:has(#diagram-viewer.open) .sb-context-menu,body:has(#node-image-viewer.open) .sb-context-menu{z-index:2700}
@@ -1500,6 +1502,14 @@ body:has(#diagram-viewer.open) .sb-context-menu,body:has(#node-image-viewer.open
 /* Whole rows selected: the same bar for all their words; a link needs chosen words, so no Link. */
 .selection-fmt-popover[data-mode="rows"] #sfmt-link,.selection-fmt-popover[data-mode="rows"] .sfmt-sep-link{display:none}
 .sfmt-palette{display:flex;flex-direction:column;gap:5px;padding:2px 0}
+/* Text ▾ (Turn into, owner 2026-12-18): rows only, so hidden in notes, threads and To-Do titles. */
+.selection-fmt-popover:not([data-turn]) .sfmt-turn,.selection-fmt-popover:not([data-turn]) .sfmt-sep-turn{display:none}
+.selection-fmt-btn.sfmt-turn{gap:4px;padding:5px 7px;font-weight:600;color:var(--fg)}
+.sfmt-turn svg{color:var(--muted)}
+.sfmt-turn-item{appearance:none;border:none;background:transparent;color:var(--fg);width:28px;height:26px;border-radius:6px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center}
+.sfmt-turn-item:hover{background:var(--hover)}
+.sfmt-turn-item.active{color:var(--accent);background:color-mix(in srgb,var(--accent) 12%,transparent)}
+.selection-fmt-popover[data-pick="turn"] .sfmt-palette-row{gap:2px}
 .sfmt-palette-row{display:flex;align-items:center;gap:5px}
 .sfmt-a{font:700 13px/1 'Inter',sans-serif}
 .sfmt-swatches{display:none;align-items:center;gap:6px;padding:2px 4px}
@@ -4695,6 +4705,8 @@ html.calm-layout #sb-auto-rewrite-chip.is-quiet:hover,html.calm-layout #sb-auto-
 <li>Select words and a small bar appears: Bold, Italic, Underline, Strikethrough, colour, Clear formatting, Link and ✦ Rewrite</li>
 <li><span class="help-kbd">Ctrl/Cmd</span> + <span class="help-kbd">B</span>, <span class="help-kbd">Ctrl/Cmd</span> + <span class="help-kbd">I</span>, <span class="help-kbd">Ctrl/Cmd</span> + <span class="help-kbd">U</span>, <span class="help-kbd">Ctrl/Cmd</span> + <span class="help-kbd">Shift</span> + <span class="help-kbd">S</span> for strikethrough. With nothing selected they format the whole row</li>
 <li><span class="help-kbd">Ctrl/Cmd</span> + <span class="help-kbd">K</span> links the selected words; pasting a web address over selected words links them too</li>
+<li>Turn into: select words in a row (or select whole rows) and use <b>Text ▾</b> at the start of the bar, or right-click a row → <b>Turn into ›</b>, to make it Body text, Heading 1–3, a bulleted or numbered list or a checkbox</li>
+<li>Formatting as you type: <span class="help-kbd">#</span>, <span class="help-kbd">##</span> or <span class="help-kbd">###</span> and a space at the start of a row make a heading; <span class="help-kbd">-</span> or <span class="help-kbd">*</span> a bulleted row; <span class="help-kbd">[ ]</span> a checkbox (<span class="help-kbd">[x]</span> ticked); <span class="help-kbd">1.</span> in an empty row a numbered one. <span class="help-kbd">Ctrl/Cmd</span> + <span class="help-kbd">Z</span> right after keeps what you typed as text</li>
 <li>Headings: Heading 1–3 in the <span class="help-kbd">/</span> list, or <span class="help-kbd">Ctrl/Cmd</span> + <span class="help-kbd">Alt</span> + <span class="help-kbd">1</span>–<span class="help-kbd">3</span>; <span class="help-kbd">Ctrl/Cmd</span> + <span class="help-kbd">Alt</span> + <span class="help-kbd">0</span> goes back to body text</li>
 </ul>
 </div>
@@ -4708,10 +4720,10 @@ html.calm-layout #sb-auto-rewrite-chip.is-quiet:hover,html.calm-layout #sb-auto-
           <div class="help-section" data-cat="writing">
 <h4>Checkboxes, links and tags</h4>
 <ul>
-<li>Checkbox: the Insert list or right-click (on a phone, the checkbox on the keyboard bar, or press and hold the row). The box takes the place of the row's dot; in a numbered list the numbering skips it. A parent shows how many of its children are done, and checks itself when all are; the arrow left of its box folds it</li>
+<li>Checkbox: type <kbd>[ ]</kbd> and a space at the start of a row, the Insert list, <kbd>Ctrl/Cmd+Shift+9</kbd>, or right-click → Turn into › Checkbox (on a phone, the checkbox on the keyboard bar, or press and hold the row). The box takes the place of the row's dot; in a numbered list the numbering skips it. A parent shows how many of its children are done, and checks itself when all are; the arrow left of its box folds it</li>
 <li>Type <span class="help-kbd">@</span> to link another row by name. The link follows a rename; if the row is deleted, the link becomes plain words</li>
 <li>Tags: right-click a row → Tags (on a computer). Click or tap a #tag on a row to show only rows with that tag</li>
-<li>Numbered list: type <kbd>1.</kbd> and a space in an empty row, type <kbd>/numbered</kbd>, or press <kbd>Ctrl/Cmd+Shift+7</kbd>; with several rows selected, they all change. Or right-click a row → More → Row › Numbered list (on a phone, long-press it). The row shows a number where its dot was; numbered rows side by side count 1, 2, 3 (headings included), and a bulleted row between them starts the count again. Enter in a numbered row gives the next one; Enter in an empty one, the same keys again or <kbd>/bulleted</kbd> give the dot back. Move a row and the numbers follow. Numbers typed into the words before ("1. Plan") come off when you number the row</li>
+<li>Numbered list: type <kbd>1.</kbd> and a space in an empty row, type <kbd>/numbered</kbd>, or press <kbd>Ctrl/Cmd+Shift+7</kbd>; with several rows selected, they all change. Or right-click a row → Turn into › Numbered list (on a phone, long-press it); <kbd>Ctrl/Cmd+Shift+8</kbd> makes rows bulleted again. The row shows a number where its dot was; numbered rows side by side count 1, 2, 3 (headings included), and a bulleted row between them starts the count again. Enter in a numbered row gives the next one; Enter in an empty one, the same keys again or <kbd>/bulleted</kbd> give the dot back. Move a row and the numbers follow. Numbers typed into the words before ("1. Plan") come off when you number the row</li>
 </ul>
 </div>
           <div class="help-section" data-cat="writing">
@@ -5254,6 +5266,8 @@ html.calm-layout #sb-auto-rewrite-chip.is-quiet:hover,html.calm-layout #sb-auto-
 <div id="at-suggest"></div>
 <div id="selection-fmt-popover" class="selection-fmt-popover" role="toolbar" aria-label="Text formatting">
   <div class="sfmt-main">
+  <button type="button" class="selection-fmt-btn sfmt-turn" id="sfmt-turn" data-cmd="turn" data-tip="Turn into: body text, heading or list" aria-label="Turn into" aria-haspopup="true"><span class="sfmt-turn-label">Text</span><svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg></button>
+  <span class="sfmt-sep sfmt-sep-turn" aria-hidden="true"></span>
   <button type="button" class="selection-fmt-btn" data-cmd="bold" data-tip="Bold (Ctrl/Cmd+B)"><strong>B</strong></button>
   <button type="button" class="selection-fmt-btn" data-cmd="italic" data-tip="Italic (Ctrl/Cmd+I)"><em>I</em></button>
   <button type="button" class="selection-fmt-btn" data-cmd="underline" data-tip="Underline (Ctrl/Cmd+U)"><u>U</u></button>
@@ -25899,6 +25913,26 @@ function repairTypedNumbers(list) {
         run.forEach((i) => cutTypedNumber(list[i], found[i][1]));
     });
 }
+/**
+ * Formatting as you type (owner 2026-12-18: "basic editing has to follow standard practices", as
+ * in Google Docs and Notion). `before` is the row's text up to the caret, just after a typed
+ * space: `# `, `## `, `### ` make a heading; `- ` or `* ` a bulleted row; `[] `, `[ ] ` or `[x] `
+ * a checkbox (ticked for x). Only the marker itself, at the very start, counts, so "a - b" or a
+ * pasted "- item" never changes a row. `1. ` is handled by the editor (listFromTypedNumber),
+ * since a number only counts in an empty row.
+ */
+function typedRowFormat(before) {
+    const t = String(before || '').replace(/\u00a0/g, ' ');
+    const h = /^(#{1,3}) $/.exec(t);
+    if (h)
+        return { heading: h[1].length };
+    if (/^[-*] $/.test(t))
+        return { list: 'bulleted' };
+    const c = /^\[([ xX]?)\] $/.exec(t);
+    if (c)
+        return { list: 'checkbox', checked: c[1] === 'x' || c[1] === 'X' };
+    return null;
+}
 
 /* GENERATED:listNumbers:END */
 /* GENERATED:versionHistory:START — DO NOT EDIT BY HAND. Source of truth: src/utils/versionHistory.ts (tests: tests/unit/versionHistory.test.ts). Regenerate with `npm run generate` after changing the source; CI fails if this block drifts from what the generator produces (see .github/workflows/ci.yml and scripts/generate-index-blocks.mjs). */
@@ -26996,6 +27030,96 @@ function listFromTypedNumber(input,id,e){
   showToast(already?'Already numbered — Ctrl/Cmd+Z to keep "'+m[0].trim()+'" as text':'Numbered list — Ctrl/Cmd+Z to keep "'+m[0].trim()+'" as text');
   return true;
 }
+// === Turn into (owner 2026-12-18: "basic editing has to follow standard practices") ===
+// What a row is, chosen in one place as in Google Docs' style list and Notion's "Turn into": its
+// text style (Body text, Heading 1–3) and its list kind (bulleted, numbered, checkbox). The same
+// choices are in the floating bar's Text ▾, the right-click menu's Turn into ›, the "/" list, the
+// shortcuts (Ctrl/Cmd+Alt+0–3, Ctrl/Cmd+Shift+7/8/9) and typing # , - , [ ] or 1. at the start.
+const rowListKind=n=>isCheckboxNode(n)?'checkbox':n.numberedItem?'numbered':'bulleted';
+// One undo step. Numbered or Checkbox picked when every row already is one gives them back their
+// dots, as the same button in Google Docs does; Bulleted on bulleted rows changes nothing.
+function setRowsListKind(idxs,kind){
+  idxs=idxs.filter(i=>i>=0&&nodes[i]); if(!idxs.length)return false;
+  if(kind!=='bulleted'&&idxs.every(i=>rowListKind(nodes[i])===kind))kind='bulleted';
+  const change=idxs.filter(i=>rowListKind(nodes[i])!==kind); if(!change.length)return false;
+  pushUndo(); const now=Date.now();
+  change.forEach(i=>{ const n=nodes[i];
+    if(kind==='checkbox'){ n.isCheckbox=true; n.checked=false; n.completedAt=null; delete n.numberedItem; }
+    else{ if(n.isCheckbox){ n.isCheckbox=false; n.checked=false; n.completedAt=null; } if(kind==='numbered')n.numberedItem=true; else delete n.numberedItem; }
+    n.modifiedAt=now; });
+  const k=kind==='numbered'?numberTypedRowsAfter(change):0;
+  rebuildParentIds(); markDirty(); scheduleAutoSave(); render();
+  showToast(({bulleted:'Bulleted list',numbered:'Numbered list',checkbox:'Checkbox'})[kind]+(k?' — took the typed numbers off '+k+' row'+(k===1?'':'s'):'')+' — Ctrl/Cmd+Z to undo');
+  return true;
+}
+// The rows Turn into acts on: the selected rows (or all of them), else the row being edited.
+function turnIntoTargetIds(){ const ids=getSelectedIds(); return ids.length?ids:(editingId!=null?[editingId]:[]); }
+// The rows' shared text style and list kind (null where they differ).
+function turnIntoState(ids=turnIntoTargetIds()){
+  const list=ids.map(id=>nodes[getIndex(nodes,id)]).filter(Boolean);
+  if(!list.length)return {heading:null,list:null};
+  const same=f=>{ const v=f(list[0]); return list.every(n=>f(n)===v)?v:null; };
+  return {heading:same(n=>n.styles?.heading||0), list:same(rowListKind)};
+}
+// key: h0 (Body text), h1–h3, bulleted, numbered or checkbox. The row being edited stays in editing,
+// caret where it was.
+function turnSelectionInto(key){
+  const id=editingId!=null?editingId:selectedId; if(id==null&&!selectAllMode)return;
+  const editing=editingId!=null; const input=editing?getEditingInput():null;
+  const c=input?(getEditableCaretOffset(input)??-1):-1;
+  if(editing){ commitEdit(); selectedId=id; }
+  const h=/^h([0-3])$/.exec(key);
+  if(h)applyHeadingOption(Number(h[1]));
+  else setRowsListKind(turnIntoTargetIds().map(x=>getIndex(nodes,x)),key);
+  if(editing)beginEditAt(id,c);
+}
+const TURN_INTO_LIST_SVG={
+  bulleted:'<line x1="9" y1="6" x2="21" y2="6"/><line x1="9" y1="12" x2="21" y2="12"/><line x1="9" y1="18" x2="21" y2="18"/><circle cx="4" cy="6" r="1" fill="currentColor"/><circle cx="4" cy="12" r="1" fill="currentColor"/><circle cx="4" cy="18" r="1" fill="currentColor"/>',
+  numbered:'<line x1="10" y1="6" x2="21" y2="6"/><line x1="10" y1="12" x2="21" y2="12"/><line x1="10" y1="18" x2="21" y2="18"/><path d="M4 6h1v4"/><path d="M4 10h2"/><path d="M6 18H4c0-1 2-2 2-3s-1-1.5-2-1"/>',
+  checkbox:'<rect x="3" y="3" width="18" height="18" rx="3"/><path d="M9 12l2.5 2.5L15 9"/>'
+};
+// The choices, each with its label, a small icon and whether it is the rows' current one.
+function turnIntoChoices(){
+  const st=turnIntoState();
+  const hIcon=level=>`<svg width="14" height="14" viewBox="0 0 24 24"><text x="12" y="17" text-anchor="middle" font-size="${level===0?17:14}" font-weight="600" font-family="Inter,sans-serif" fill="currentColor">${level===0?'T':'H'+level}</text></svg>`;
+  const lIcon=k=>`<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${TURN_INTO_LIST_SVG[k]}</svg>`;
+  return [
+    // Body text first, as in Google Docs' style list and Notion's Turn into.
+    ...[HEADING_INSERT_LEVELS[3],...HEADING_INSERT_LEVELS.slice(0,3)].map(([level,label])=>({key:'h'+level, group:'text', label:level===0?'Body text':label, icon:hIcon(level), current:st.heading===level, shortcut:level?'heading'+level:'headingClear'})),
+    {key:'bulleted', group:'list', label:'Bulleted list', icon:lIcon('bulleted'), current:st.list==='bulleted', shortcut:'bulletedList'},
+    {key:'numbered', group:'list', label:'Numbered list', icon:lIcon('numbered'), current:st.list==='numbered', shortcut:'numberedList'},
+    {key:'checkbox', group:'list', label:'Checkbox', icon:lIcon('checkbox'), current:st.list==='checkbox', shortcut:'checkboxList'}
+  ];
+}
+const shortcutLabelFor=id=>SHORTCUTS[id]?formatCombo(getShortcutCombos(id)[0]):'';
+// The right-click menu's Turn into › flyout.
+function turnIntoMenuItems(){
+  const items=[]; let last=null;
+  turnIntoChoices().forEach(ch=>{
+    if(last&&ch.group!==last)items.push({divider:true}); last=ch.group;
+    items.push({label:ch.label, icon:ch.icon, checked:ch.current, meta:shortcutLabelFor(ch.shortcut), data:{turn:ch.key}, onClick:()=>turnSelectionInto(ch.key)});
+  });
+  return items;
+}
+// Typing # , ## , ### , - , * , [ ] or [x] at the very start of a row (typedRowFormat in
+// listNumbers.ts) makes it that; the marker comes off and Ctrl/Cmd+Z gives it back as text.
+function rowFormatFromTyped(input,id,e){
+  if(!e||e.inputType!=='insertText'||(e.data!==' '&&e.data!=='\u00a0'))return false;
+  const caret=getEditableCaretOffset(input); if(!Number.isFinite(caret)||caret<2)return false;
+  const typed=(input.textContent||'').slice(0,caret);
+  const fmt=typedRowFormat(typed); if(!fmt)return false;
+  const i=getIndex(nodes,id); if(i<0)return false;
+  commitEdit();
+  pushUndo(); const n=nodes[i]; const len=(n.text||'').length;
+  setRowMarksOn(n,sliceRowMarks(rowMarksOf(n),len,caret,len)); n.text=(n.text||'').slice(caret); n.modifiedAt=Date.now();
+  let what;
+  if(fmt.heading){ n.styles={...(n.styles||{}),heading:fmt.heading}; what='Heading '+fmt.heading; }
+  else if(fmt.list==='checkbox'){ n.isCheckbox=true; n.checked=fmt.checked; n.completedAt=fmt.checked?Date.now():null; delete n.numberedItem; what='Checkbox'; }
+  else{ if(n.isCheckbox){ n.isCheckbox=false; n.checked=false; n.completedAt=null; } delete n.numberedItem; what='Bulleted list'; }
+  markDirty(); scheduleAutoSave(); beginEditAt(id,0);
+  showToast(what+' — Ctrl/Cmd+Z to keep "'+typed.replace(/\u00a0/g,' ').trim()+'" as text');
+  return true;
+}
 function setNodesNoExport(ids,on){
   const list=ids.map(id=>nodes[getIndex(nodes,id)]).filter(Boolean).filter(n=>!!n.noExport!==on); if(!list.length)return;
   pushUndo(); const now=Date.now();
@@ -27178,12 +27302,14 @@ function ctxMenuItems(nodeId,moreOpen){
     const items=[]; groups.forEach(([heading,l],gi)=>{ if(heading)items.push({heading}); else if(gi)items.push({divider:true}); items.push(...l.map(item)); });
     return [{label:name, icon:`<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${svg}</svg>`, data:{flyout:name.toLowerCase()}, submenu:items}]; };
   group([...sub('Insert','<line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>',[['Basics',inGroup('node')],['Discuss',inGroup('discuss')],['Visuals',inGroup('visual')]]),
-    ...sub('Row','<line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="14" y2="18"/>',[[null,rest(['focus','fold','numbered'])],[null,inGroup('info')]])]);
+    ...sub('Row','<line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="14" y2="18"/>',[[null,rest(['focus','fold'])],[null,inGroup('info')]])]);
   group(inGroup('delete').map(item));
   // Owner, 2026-10-23: More is a ⋯ at the end of the quick row (after a divider), unfolding below.
   if(more.length)top.push({sep:true},{label:'More', id:'context-more-toggle', bodyId:'context-more-panel', cls:'ctx-more', open:!!moreOpen,
     icon:'<svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="19" cy="12" r="1.7"/></svg>', fold:more});
-  return [{iconRow:top, id:'context-quickbar', cls:'context-top-row', label:null}];
+  // Turn into › (owner 2026-12-18): text style and list kind in one flyout, always in view.
+  return [{iconRow:top, id:'context-quickbar', cls:'context-top-row', label:null},
+    {label:'Turn into', icon:'<svg width="14" height="14" viewBox="0 0 24 24"><text x="12" y="17" text-anchor="middle" font-size="15" font-weight="600" font-family="Inter,sans-serif" fill="currentColor">T</text></svg>', id:'context-turn-into', data:{flyout:'turn-into'}, disabled:nodeId==null&&!selectAllMode, submenu:turnIntoMenuItems()}];
 }
 // Quick-row icons: drag one onto another to reorder; right-click one to move, remove, or reset.
 function ctxQuickButtonInit(btn,actionId){
@@ -27527,6 +27653,7 @@ const aiOutlineBtn=document.getElementById('es-ai-outline-btn'); if(aiOutlineBtn
     if(i>=0){nodes[i].text=plain; setRowMarksOn(nodes[i],read.marks); nodes[i].modifiedAt=Date.now(); markDirty();}
     if(e&&e.inputType&&/insertFromPaste|insertFromDrop|insertFromYank/i.test(e.inputType))autoRewritePasteTainted=true;
     if(listFromTypedNumber(input,node.id,e))return;
+    if(rowFormatFromTyped(input,node.id,e))return;
     autosizeNodeInput(input); handleAtInput(input,node.id);
   });
   input.addEventListener('blur',()=>{const thisInput=input; const finishBlur=()=>{if(editingId!==node.id)return; if(getEditingInput()!==thisInput)return; closeAtSuggest(); closeSlashInsertMenu(); commitEdit(); render()}; /* A press on another row: wait for its click to move the caret there. Re-rendering now would swap that row out from under the pointer and the browser drops the click, so typing landed in the old row. */ if(_rowPointerDown){document.addEventListener('mouseup',()=>setTimeout(finishBlur,0),{once:true,capture:true}); return} queueMicrotask(finishBlur)}); row.appendChild(input)} else {const lbl=document.createElement('div'); const view=renderLabel(node,isMatch&&searchQuery.trim()?searchQuery.trim():'',isSectionNode&&svgSectionIconsEnabled); lbl.className=view.cls; lbl.style.color=node.styles.color?`var(--fc-${node.styles.color})`:(node.styles.heading?`var(--heading-c${node.styles.heading})`:'var(--node-fg)'); lbl.innerHTML=view.html; if(view.hasQuotes)row.classList.add('has-citations'); if(isCheckboxNode(node)){const cb=document.createElement('span'); cb.className='node-cb'+(node.checked?' cb-checked':''); cb.dataset.tip=node.checked?'Mark incomplete':'Mark complete'; cb.addEventListener('click',e=>{e.stopPropagation(); e.preventDefault(); toggleCheckbox(node.id)}); row.appendChild(cb); if(node.checked)row.classList.add('cb-done')} row.appendChild(lbl); if(node.marker){const mkdot=document.createElement('span'); mkdot.className='node-marker-badge'+(activeMarkerFilter===node.marker?' marker-active-filter':''); mkdot.dataset.color=nodeMarkerColor(node.marker); mkdot.innerHTML=markIconSvg(node.marker,11); mkdot.dataset.tip=rowStatusWords(node,true)+' — click for options'; mkdot.addEventListener('mousedown',e=>{e.stopPropagation(); e.preventDefault();}); mkdot.addEventListener('click',e=>{e.stopPropagation(); e.preventDefault(); commitEdit(); hideNodeTooltip(); const rr=mkdot.getBoundingClientRect(); showSbContextMenu(rr.left,rr.bottom+4,rowStatusMenuItems(node));}); mkdot.addEventListener('contextmenu',e=>{e.stopPropagation(); e.preventDefault(); commitEdit(); hideNodeTooltip(); showSbContextMenu(e.clientX,e.clientY,rowStatusMenuItems(node));}); row.appendChild(mkdot)} if(node.noExport){const xdot=document.createElement('span'); xdot.className='node-note-dot node-noexport-dot'; xdot.style.color='var(--muted)'; xdot.innerHTML=NOEXPORT_DOT_SVG; xdot.dataset.tip='Left out of export (PDF, OPML), with everything under it — click to include again'; xdot.addEventListener('click',e=>{e.stopPropagation(); e.preventDefault(); setNodesNoExport([node.id],false);}); row.appendChild(xdot)} if(Array.isArray(diagrams)&&diagrams.length){const nodeDiagrams=diagrams.filter(dg=>dg.anchorNodeId===node.id); if(nodeDiagrams.length){const gdot=document.createElement('span'); gdot.className='node-note-dot node-diagram-dot'+(inlineExpandDiagramNodeIds.has(node.id)?' pv-dot-open':''); gdot.style.color='var(--muted)'; gdot.innerHTML='<svg width=\"11\" height=\"11\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"3\" y=\"3\" width=\"7\" height=\"7\" rx=\"1\"/><rect x=\"14\" y=\"3\" width=\"7\" height=\"7\" rx=\"1\"/><rect x=\"8.5\" y=\"14\" width=\"7\" height=\"7\" rx=\"1\"/></svg>'; gdot.dataset.tip=nodeDiagrams.length>1?'This row has '+nodeDiagrams.length+' diagrams — click to expand inline':'This row has a diagram — click to expand inline'; gdot.addEventListener('click',e=>{e.stopPropagation(); if(inlineExpandDiagramNodeIds.has(node.id))inlineExpandDiagramNodeIds.delete(node.id); else inlineExpandDiagramNodeIds.add(node.id); render();}); row.appendChild(gdot)}} if(Array.isArray(remarks)&&remarks.length){const nodeRemarks=remarks.filter(r=>r.anchorNodeId===node.id); if(nodeRemarks.length){const rdot=document.createElement('span'); const tThread=threadEntries(nodeRemarks,node.id); const openR=openQuestions(tThread).length; rdot.className='node-note-dot node-remark-dot'+(inlineExpandRemarksNodeIds.has(node.id)?' pv-dot-open':'')+(openR?' has-open-count':'')+(_threadDrafts.has(node.id)&&!inlineExpandRemarksNodeIds.has(node.id)?' has-draft':''); rdot.style.color=openR?'var(--accent)':'var(--muted)'; rdot.innerHTML=REMARK_DOT_SVG+(openR?'<span class="node-dot-count">'+openR+'</span>':''); rdot.dataset.tip='Thread: '+tThread.length+' entr'+(tThread.length===1?'y':'ies')+(openR?' \u00b7 '+openCountLabel(openR,'question'):'')+(_threadDrafts.has(node.id)?' \u00b7 unsent reply':'')+' — click to show or hide'; rdot.addEventListener('click',e=>{e.stopPropagation(); const _open=!inlineExpandRemarksNodeIds.has(node.id); if(_open)inlineExpandRemarksNodeIds.add(node.id); else inlineExpandRemarksNodeIds.delete(node.id); _threadDrafts.setHidden(node.id,!_open); render();}); row.appendChild(rdot)}} {const tRefs=todoRefsForNode(node.id); if(tRefs.length){const tdot=document.createElement('span'); tdot.className='node-note-dot node-todo-dot'; tdot.style.color='var(--muted)'; tdot.innerHTML=todoDotIconSvg(11); tdot.dataset.tip=tRefs.length>1?'Referenced by '+tRefs.length+' to-dos — click to view':'Referenced by a to-do: '+esc((tRefs[0].text||'').trim()||'(untitled task)'); tdot.addEventListener('click',e=>{e.stopPropagation(); jumpToNodeTodoRefs(tdot,tRefs)}); row.appendChild(tdot)}} if(autoRewriteEnabled&&autoRewriteQueue.has(node.id)){const arwdot=document.createElement('span'); arwdot.className='node-arw-dot'; arwdot.innerHTML='<svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor" stroke="none"><path d="M12 2l2.2 6.6L21 11l-6.8 2.4L12 20l-2.2-6.6L3 11l6.8-2.4Z"/></svg>'; arwdot.dataset.tip='Queued for auto-rewrite — click to remove this row from the queue'; arwdot.addEventListener('click',e=>{e.stopPropagation(); e.preventDefault(); removeFromAutoRewriteQueue(node.id)}); row.appendChild(arwdot)} if(folded&&hasChildren){ const subtreeKinds=[]; if(!(node.note&&node.note.trim())&&subtreeHasNote(idx))subtreeKinds.push('a note'); if(Array.isArray(diagrams)&&diagrams.length&&!diagrams.some(dg=>dg.anchorNodeId===node.id)&&subtreeHasDiagram(idx))subtreeKinds.push('a diagram'); if(Array.isArray(remarks)&&remarks.length&&!remarks.some(r=>r.anchorNodeId===node.id)&&subtreeHasRemark(idx))subtreeKinds.push('a thread'); if(!(Array.isArray(node.tables)&&node.tables.length)&&subtreeHasTable(idx))subtreeKinds.push('a table'); if(!(Array.isArray(node.images)&&node.images.length)&&subtreeHasImage(idx))subtreeKinds.push('an image'); if(!todoRefsForNode(node.id).length&&subtreeHasTodoRef(idx))subtreeKinds.push('a to-do reference'); if(!qaRefsForNode(node.id).length&&subtreeHasQaRef(idx))subtreeKinds.push('a linked Q&A question'); subtreeMarkerTypes(idx).forEach((mcount,mtype)=>{ if(mtype===node.marker)return; subtreeKinds.push(mcount+' row'+(mcount===1?'':'s')+' marked '+nodeMarkerLabel(mtype)); }); const badge=document.createElement('span'); badge.className='fold-badge'; const hiddenCount=countDescendants(nodes,idx); const hiddenFu=subtreeOpenFollowups(idx); const tipParts=foldBadgeTipParts(idx,hiddenFu); const otherKinds=subtreeKinds.filter(k=>!/^an? (diagram|table|image)$|marked Follow-up$/.test(k)); if(hiddenFu||subtreeContentCounts(idx).question)badge.classList.add('fold-badge-open'); badge.textContent='+'+hiddenCount; badge.dataset.tip='Click to expand · '+hiddenCount+' hidden row'+(hiddenCount===1?'':'s')+(tipParts.length?' — '+tipParts.join(', '):'')+(otherKinds.length?(tipParts.length?'; also ':' — contains ')+otherKinds.join(', '):''); badge.addEventListener('mousedown',e=>{e.stopPropagation(); e.preventDefault(); openFoldBadge(node.id)}); row.appendChild(badge) } if(node.tags&&node.tags.length){node.tags.forEach(tag=>{const chip=document.createElement('span'); chip.className='node-tag-chip'+(activeTagFilter===tag?' tag-active-filter':''); chip.textContent='#'+tag; chip.dataset.tip='Click to filter by #'+tag; chip.addEventListener('click',e=>{e.stopPropagation(); setTagFilter(activeTagFilter===tag?null:tag)}); row.appendChild(chip)})} if(isCheckboxNode(node)&&hasChildren){const {total,checked}=getCheckboxChildStats(idx); if(total>0){const prog=document.createElement('span'); prog.className='cb-progress'; prog.textContent=checked+'/'+total; prog.dataset.tip=checked+' of '+total+' done'; row.appendChild(prog)}}
@@ -31923,7 +32050,7 @@ function onEditorKeyDownInner(e){const id=Number(e.target.id.replace('in-',''));
     const italicSel=getEditableSelectionRange(e.target);
     if(italicSel&&italicSel.start!==italicSel.end){e.preventDefault(); applyRowMarkToSelection('i'); return}
     e.preventDefault(); const c=getEditableCaretOffset(e.target)??-1; commitEdit(); selectedId=id; toggleNodeStyle('italic'); beginEditAt(id,c); return
-  } if(matchesShortcut(e,'moveUp')||matchesShortcut(e,'moveDown')){e.preventDefault(); const caret=getEditableSelectionRange(e.target)?.start; commitEdit(); setSingleSelection(id); moveSelected(matchesShortcut(e,'moveUp')?-1:1); beginEditAt(id,Number.isFinite(caret)?caret:-1); return} if(matchesShortcut(e,'underline')){e.preventDefault(); if(applyRowMarkToSelection('u'))return; const c=getEditableCaretOffset(e.target)??-1; commitEdit(); selectedId=id; toggleNodeStyle('underline'); beginEditAt(id,c); return} if(matchesShortcut(e,'strike')){e.preventDefault(); if(applyRowMarkToSelection('s'))return; const c=getEditableCaretOffset(e.target)??-1; commitEdit(); selectedId=id; toggleNodeStyle('strike'); beginEditAt(id,c); return} if(matchesShortcut(e,'highlight')){e.preventDefault(); if(applyRowMarkToSelection('hl'))return; const c=getEditableCaretOffset(e.target)??-1; commitEdit(); selectedId=id; toggleNodeStyle('highlight'); beginEditAt(id,c); return} if(matchesShortcut(e,'textColor')){e.preventDefault(); if(applyRowMarkToSelection('c'))return; const c=getEditableCaretOffset(e.target)??-1; commitEdit(); selectedId=id; toggleNodeStyle('color'); beginEditAt(id,c); return} if(matchesShortcut(e,'heading1')){e.preventDefault(); const c=getEditableCaretOffset(e.target)??-1; commitEdit(); selectedId=id; applyHeadingOption(1); beginEditAt(id,c); return} if(matchesShortcut(e,'heading2')){e.preventDefault(); const c=getEditableCaretOffset(e.target)??-1; commitEdit(); selectedId=id; applyHeadingOption(2); beginEditAt(id,c); return} if(matchesShortcut(e,'heading3')){e.preventDefault(); const c=getEditableCaretOffset(e.target)??-1; commitEdit(); selectedId=id; applyHeadingOption(3); beginEditAt(id,c); return} if(matchesShortcut(e,'headingClear')){e.preventDefault(); const c=getEditableCaretOffset(e.target)??-1; commitEdit(); selectedId=id; applyHeadingOption(0); beginEditAt(id,c); return} if(matchesShortcut(e,'numberedList')&&!matchesShortcut(e,'quickAssist')){e.preventDefault(); setRowListNumbered(id); return} if(e.key==='Escape'){e.preventDefault(); cancelEdit(); return} if(e.key==='Enter'){e.preventDefault(); const input=e.target; const currentValue=String(input?.textContent||''); const idx=getIndex(nodes,id); const currentNode=nodes[idx]; const isEffectivelyEmpty=!currentValue.trim()&&!String(currentNode?.text||'').trim(); if(isEffectivelyEmpty){
+  } if(matchesShortcut(e,'moveUp')||matchesShortcut(e,'moveDown')){e.preventDefault(); const caret=getEditableSelectionRange(e.target)?.start; commitEdit(); setSingleSelection(id); moveSelected(matchesShortcut(e,'moveUp')?-1:1); beginEditAt(id,Number.isFinite(caret)?caret:-1); return} if(matchesShortcut(e,'underline')){e.preventDefault(); if(applyRowMarkToSelection('u'))return; const c=getEditableCaretOffset(e.target)??-1; commitEdit(); selectedId=id; toggleNodeStyle('underline'); beginEditAt(id,c); return} if(matchesShortcut(e,'strike')){e.preventDefault(); if(applyRowMarkToSelection('s'))return; const c=getEditableCaretOffset(e.target)??-1; commitEdit(); selectedId=id; toggleNodeStyle('strike'); beginEditAt(id,c); return} if(matchesShortcut(e,'highlight')){e.preventDefault(); if(applyRowMarkToSelection('hl'))return; const c=getEditableCaretOffset(e.target)??-1; commitEdit(); selectedId=id; toggleNodeStyle('highlight'); beginEditAt(id,c); return} if(matchesShortcut(e,'textColor')){e.preventDefault(); if(applyRowMarkToSelection('c'))return; const c=getEditableCaretOffset(e.target)??-1; commitEdit(); selectedId=id; toggleNodeStyle('color'); beginEditAt(id,c); return} if(matchesShortcut(e,'heading1')){e.preventDefault(); const c=getEditableCaretOffset(e.target)??-1; commitEdit(); selectedId=id; applyHeadingOption(1); beginEditAt(id,c); return} if(matchesShortcut(e,'heading2')){e.preventDefault(); const c=getEditableCaretOffset(e.target)??-1; commitEdit(); selectedId=id; applyHeadingOption(2); beginEditAt(id,c); return} if(matchesShortcut(e,'heading3')){e.preventDefault(); const c=getEditableCaretOffset(e.target)??-1; commitEdit(); selectedId=id; applyHeadingOption(3); beginEditAt(id,c); return} if(matchesShortcut(e,'headingClear')){e.preventDefault(); const c=getEditableCaretOffset(e.target)??-1; commitEdit(); selectedId=id; applyHeadingOption(0); beginEditAt(id,c); return} if(matchesShortcut(e,'numberedList')&&!matchesShortcut(e,'quickAssist')){e.preventDefault(); setRowListNumbered(id); return} if(matchesShortcut(e,'bulletedList')){e.preventDefault(); turnSelectionInto('bulleted'); return} if(matchesShortcut(e,'checkboxList')){e.preventDefault(); turnSelectionInto('checkbox'); return} if(e.key==='Escape'){e.preventDefault(); cancelEdit(); return} if(e.key==='Enter'){e.preventDefault(); const input=e.target; const currentValue=String(input?.textContent||''); const idx=getIndex(nodes,id); const currentNode=nodes[idx]; const isEffectivelyEmpty=!currentValue.trim()&&!String(currentNode?.text||'').trim(); if(isEffectivelyEmpty){
     // Continuous-editing feel: a blank row no longer dead-ends on Enter. At the end of a
     // sub-list (nothing after it at its own depth, anywhere in the document), repeated Enter
     // walks a blank row back out one level at a time, so a nested list can be ended just by
@@ -32593,6 +32720,9 @@ const SHORTCUTS = {
   // Ctrl/Cmd+Shift+7 as in Google Docs and Word. On layouts where Shift+7 types "/" (Danish,
   // German…) that same press is Open Search (mod+/), and Search wins: rebind this one in Settings.
   numberedList:   {combo:'mod+shift+7',   label:'Numbered/bulleted list',   category:'Formatting',       guarded:true,  action:()=>{const id=editingId!==null?editingId:selectedId; if(id!==null||selectAllMode)setRowListNumbered(id);}},
+  // Ctrl/Cmd+Shift+8 and 9 as in Google Docs (owner 2026-12-18): bulleted list, checkbox.
+  bulletedList:   {combo:'mod+shift+8',   label:'Bulleted list',            category:'Formatting',       guarded:true,  action:()=>turnSelectionInto('bulleted')},
+  checkboxList:   {combo:'mod+shift+9',   label:'Checkbox',                 category:'Formatting',       guarded:true,  action:()=>turnSelectionInto('checkbox')},
   newChild:       {combo:'mod+enter',     label:'Add child',                category:'Editing',          guarded:true,  action:()=>{if(selectedId!==null)insertChildFirst(selectedId,true);}},
   moveUp:         {combo:'alt+arrowup',   label:'Move row up',             category:'Editing',          guarded:true,  action:()=>moveSelected(-1)},
   moveDown:       {combo:'alt+arrowdown', label:'Move row down',           category:'Editing',          guarded:true,  action:()=>moveSelected(1)},
@@ -32892,7 +33022,7 @@ document.addEventListener('DOMContentLoaded', function(){
   });
 });
 
-document.addEventListener('keydown',e=>{if(el('history-modal-overlay')?.classList.contains('open')){if(e.key==='Escape'){e.preventDefault(); closeVersionHistory();} return;} if(demoActive){if(e.key==='Escape'){e.preventDefault(); closeDemo();} return} if(tourActive){if(e.key==='Escape'){e.preventDefault(); tourSkip();}else if(e.key==='ArrowRight'||e.key==='Enter'){e.preventDefault(); tourNext();}else if(e.key==='ArrowLeft'){e.preventDefault(); tourBack();} return} /* Esc closes an open Settings or Help sheet, as in any app (an open menu over it closes first). */ if(e.key==='Escape'&&!e.defaultPrevented&&!e._popoverWasOpen){ if(el('settings-panel')?.classList.contains('open')){ e.preventDefault(); el('settings-close-btn')?.click(); return } if(el('help-panel')?.classList.contains('open')){ e.preventDefault(); el('help-close-btn')?.click(); return } } if(e.key==='Escape'){hideContextMenu(); if(zenMode)setZenMode(false); if(dragState.draggedId){dragState={draggedId:null,draggedIds:null,targetId:null,mode:null}; clearDragIndicators();} if(editingId===null&&multiSelectedIds.length>1){clearMultiSelection(); selectionAnchorId=selectedId; render()} else if(focusedId!==null&&editingId===null&&!(e.target&&e.target.closest&&e.target.closest('.node-input,.node-note-line,.node-remark-text-inline,[contenteditable="true"],input,textarea')))exitFocus(); /* Esc that just left a row or note keeps the zoom; the next Esc zooms out. */} if((e.ctrlKey||e.metaKey)&&!e.shiftKey&&e.key==='.'&&editingId===null){e.preventDefault(); if(selectedId!==null)enterFocus(selectedId); return} if((e.ctrlKey||e.metaKey)&&!e.shiftKey&&e.key===','&&editingId===null){e.preventDefault(); focusUpOne(); return} if (matchesShortcut(e,'save')) { e.preventDefault(); fireShortcut('save'); return; } if (matchesShortcut(e,'quickAssist')) { e.preventDefault(); fireShortcut('quickAssist'); return; } if (matchesShortcut(e,'newDoc')) { e.preventDefault(); fireShortcut('newDoc'); return; } if (matchesShortcut(e,'docBack')) { e.preventDefault(); fireShortcut('docBack'); return; } if (matchesShortcut(e,'docForward')) { e.preventDefault(); fireShortcut('docForward'); return; } if (matchesShortcut(e,'findInTree')) { e.preventDefault(); fireShortcut('findInTree'); return; } if (matchesShortcut(e,'findReplace')) { e.preventDefault(); fireShortcut('findReplace'); return; } if(e.key==='Escape'&&searchOpen){e.preventDefault(); closeSearch(); return} /* F3 / Shift+F3 find the next / previous match while Find is open, as in any app. */ if(e.key==='F3'&&searchOpen&&!e.ctrlKey&&!e.metaKey&&!e.altKey){e.preventDefault(); jumpSearch(e.shiftKey?-1:1); return} if (matchesShortcut(e,'collapseAll')) { e.preventDefault(); fireShortcut('collapseAll'); return; } if (matchesShortcut(e,'insertDateTime')) { e.preventDefault(); fireShortcut('insertDateTime'); return; } if (matchesShortcut(e,'generateOutline')) { e.preventDefault(); fireShortcut('generateOutline'); return; } if (matchesShortcut(e,'toggleZen')) { e.preventDefault(); fireShortcut('toggleZen'); return; } if(!isTextEntryTarget(e.target)&&!hasExternalTextSelection()){ if (matchesShortcut(e,'undo')) { e.preventDefault(); fireShortcut('undo'); return; } if (matchesShortcut(e,'redo')) { e.preventDefault(); fireShortcut('redo'); return; } } if(isControlTarget(e.target))return; if(hasExternalTextSelection())return; if (matchesShortcut(e,'copyAsText')) { e.preventDefault(); fireShortcut('copyAsText'); return; } /* Ctrl/Cmd+X on selected rows cuts them (copy, then delete; Ctrl/Cmd+Z brings them back). */ if((e.ctrlKey||e.metaKey)&&!e.altKey&&!e.shiftKey&&e.key.toLowerCase()==='x'&&editingId===null&&!isTextEntryTarget(e.target)&&!(e.target&&e.target.closest&&e.target.closest('#todos-panel,#settings-panel,#help-panel'))&&(selectAllMode||(selectedId!==null&&getIndex(nodes,selectedId)>=0))){ e.preventDefault(); copyNodesToClipboard(); deleteSelected(); return; } if (matchesShortcut(e,'selectAll')) { if(nodes.length){e.preventDefault(); commitEdit(); selectAllMode=true; editingId=null; clearMultiSelection(); selectionAnchorId=nodes[0]?.id??null; render()} return; } if (matchesShortcut(e,'bold')) { e.preventDefault(); fireShortcut('bold'); return; } if (matchesShortcut(e,'italic')) { e.preventDefault(); fireShortcut('italic'); return; } if (matchesShortcut(e,'underline')) { e.preventDefault(); fireShortcut('underline'); return; } if (matchesShortcut(e,'strike')) { e.preventDefault(); fireShortcut('strike'); return; } if (matchesShortcut(e,'highlight')) { e.preventDefault(); fireShortcut('highlight'); return; } if (matchesShortcut(e,'textColor')) { e.preventDefault(); fireShortcut('textColor'); return; } if (matchesShortcut(e,'heading1')) { e.preventDefault(); fireShortcut('heading1'); return; } if (matchesShortcut(e,'heading2')) { e.preventDefault(); fireShortcut('heading2'); return; } if (matchesShortcut(e,'heading3')) { e.preventDefault(); fireShortcut('heading3'); return; } if (matchesShortcut(e,'headingClear')) { e.preventDefault(); fireShortcut('headingClear'); return; } if (matchesShortcut(e,'numberedList')&&!matchesShortcut(e,'quickAssist')) { e.preventDefault(); fireShortcut('numberedList'); return; } if (matchesShortcut(e,'newChild')) { e.preventDefault(); fireShortcut('newChild'); return; } if (matchesShortcut(e,'moveUp')) { e.preventDefault(); fireShortcut('moveUp'); return; } if (matchesShortcut(e,'moveDown')) { e.preventDefault(); fireShortcut('moveDown'); return; } /* Keys inside a side panel (To-Dos, Settings, Help) belong to the panel: they never start editing or moving rows of the document. */ if(e.target&&e.target.closest&&e.target.closest('#todos-panel,#settings-panel,#help-panel'))return; if(editingId!==null)return; if(!nodes.length){if((e.ctrlKey||e.metaKey)&&!e.altKey&&e.key.toLowerCase()==='v'){e.preventDefault(); smartPasteFromClipboard(); return} if(e.key.length===1&&!e.altKey&&!e.metaKey&&!e.ctrlKey){e.preventDefault(); createRootAndEdit(e.key)} if(e.key==='Enter'||e.key==='F2'){e.preventDefault(); createRootAndEdit('')} return} if(focusedId!==null){const fIdx=getIndex(nodes,focusedId); if(fIdx>=0&&getSubtreeEnd(nodes,fIdx)<=fIdx+1){
+document.addEventListener('keydown',e=>{if(el('history-modal-overlay')?.classList.contains('open')){if(e.key==='Escape'){e.preventDefault(); closeVersionHistory();} return;} if(demoActive){if(e.key==='Escape'){e.preventDefault(); closeDemo();} return} if(tourActive){if(e.key==='Escape'){e.preventDefault(); tourSkip();}else if(e.key==='ArrowRight'||e.key==='Enter'){e.preventDefault(); tourNext();}else if(e.key==='ArrowLeft'){e.preventDefault(); tourBack();} return} /* Esc closes an open Settings or Help sheet, as in any app (an open menu over it closes first). */ if(e.key==='Escape'&&!e.defaultPrevented&&!e._popoverWasOpen){ if(el('settings-panel')?.classList.contains('open')){ e.preventDefault(); el('settings-close-btn')?.click(); return } if(el('help-panel')?.classList.contains('open')){ e.preventDefault(); el('help-close-btn')?.click(); return } } if(e.key==='Escape'){hideContextMenu(); if(zenMode)setZenMode(false); if(dragState.draggedId){dragState={draggedId:null,draggedIds:null,targetId:null,mode:null}; clearDragIndicators();} if(editingId===null&&multiSelectedIds.length>1){clearMultiSelection(); selectionAnchorId=selectedId; render()} else if(focusedId!==null&&editingId===null&&!(e.target&&e.target.closest&&e.target.closest('.node-input,.node-note-line,.node-remark-text-inline,[contenteditable="true"],input,textarea')))exitFocus(); /* Esc that just left a row or note keeps the zoom; the next Esc zooms out. */} if((e.ctrlKey||e.metaKey)&&!e.shiftKey&&e.key==='.'&&editingId===null){e.preventDefault(); if(selectedId!==null)enterFocus(selectedId); return} if((e.ctrlKey||e.metaKey)&&!e.shiftKey&&e.key===','&&editingId===null){e.preventDefault(); focusUpOne(); return} if (matchesShortcut(e,'save')) { e.preventDefault(); fireShortcut('save'); return; } if (matchesShortcut(e,'quickAssist')) { e.preventDefault(); fireShortcut('quickAssist'); return; } if (matchesShortcut(e,'newDoc')) { e.preventDefault(); fireShortcut('newDoc'); return; } if (matchesShortcut(e,'docBack')) { e.preventDefault(); fireShortcut('docBack'); return; } if (matchesShortcut(e,'docForward')) { e.preventDefault(); fireShortcut('docForward'); return; } if (matchesShortcut(e,'findInTree')) { e.preventDefault(); fireShortcut('findInTree'); return; } if (matchesShortcut(e,'findReplace')) { e.preventDefault(); fireShortcut('findReplace'); return; } if(e.key==='Escape'&&searchOpen){e.preventDefault(); closeSearch(); return} /* F3 / Shift+F3 find the next / previous match while Find is open, as in any app. */ if(e.key==='F3'&&searchOpen&&!e.ctrlKey&&!e.metaKey&&!e.altKey){e.preventDefault(); jumpSearch(e.shiftKey?-1:1); return} if (matchesShortcut(e,'collapseAll')) { e.preventDefault(); fireShortcut('collapseAll'); return; } if (matchesShortcut(e,'insertDateTime')) { e.preventDefault(); fireShortcut('insertDateTime'); return; } if (matchesShortcut(e,'generateOutline')) { e.preventDefault(); fireShortcut('generateOutline'); return; } if (matchesShortcut(e,'toggleZen')) { e.preventDefault(); fireShortcut('toggleZen'); return; } if(!isTextEntryTarget(e.target)&&!hasExternalTextSelection()){ if (matchesShortcut(e,'undo')) { e.preventDefault(); fireShortcut('undo'); return; } if (matchesShortcut(e,'redo')) { e.preventDefault(); fireShortcut('redo'); return; } } if(isControlTarget(e.target))return; if(hasExternalTextSelection())return; if (matchesShortcut(e,'copyAsText')) { e.preventDefault(); fireShortcut('copyAsText'); return; } /* Ctrl/Cmd+X on selected rows cuts them (copy, then delete; Ctrl/Cmd+Z brings them back). */ if((e.ctrlKey||e.metaKey)&&!e.altKey&&!e.shiftKey&&e.key.toLowerCase()==='x'&&editingId===null&&!isTextEntryTarget(e.target)&&!(e.target&&e.target.closest&&e.target.closest('#todos-panel,#settings-panel,#help-panel'))&&(selectAllMode||(selectedId!==null&&getIndex(nodes,selectedId)>=0))){ e.preventDefault(); copyNodesToClipboard(); deleteSelected(); return; } if (matchesShortcut(e,'selectAll')) { if(nodes.length){e.preventDefault(); commitEdit(); selectAllMode=true; editingId=null; clearMultiSelection(); selectionAnchorId=nodes[0]?.id??null; render()} return; } if (matchesShortcut(e,'bold')) { e.preventDefault(); fireShortcut('bold'); return; } if (matchesShortcut(e,'italic')) { e.preventDefault(); fireShortcut('italic'); return; } if (matchesShortcut(e,'underline')) { e.preventDefault(); fireShortcut('underline'); return; } if (matchesShortcut(e,'strike')) { e.preventDefault(); fireShortcut('strike'); return; } if (matchesShortcut(e,'highlight')) { e.preventDefault(); fireShortcut('highlight'); return; } if (matchesShortcut(e,'textColor')) { e.preventDefault(); fireShortcut('textColor'); return; } if (matchesShortcut(e,'heading1')) { e.preventDefault(); fireShortcut('heading1'); return; } if (matchesShortcut(e,'heading2')) { e.preventDefault(); fireShortcut('heading2'); return; } if (matchesShortcut(e,'heading3')) { e.preventDefault(); fireShortcut('heading3'); return; } if (matchesShortcut(e,'headingClear')) { e.preventDefault(); fireShortcut('headingClear'); return; } if (matchesShortcut(e,'numberedList')&&!matchesShortcut(e,'quickAssist')) { e.preventDefault(); fireShortcut('numberedList'); return; } if (matchesShortcut(e,'bulletedList')) { e.preventDefault(); fireShortcut('bulletedList'); return; } if (matchesShortcut(e,'checkboxList')) { e.preventDefault(); fireShortcut('checkboxList'); return; } if (matchesShortcut(e,'newChild')) { e.preventDefault(); fireShortcut('newChild'); return; } if (matchesShortcut(e,'moveUp')) { e.preventDefault(); fireShortcut('moveUp'); return; } if (matchesShortcut(e,'moveDown')) { e.preventDefault(); fireShortcut('moveDown'); return; } /* Keys inside a side panel (To-Dos, Settings, Help) belong to the panel: they never start editing or moving rows of the document. */ if(e.target&&e.target.closest&&e.target.closest('#todos-panel,#settings-panel,#help-panel'))return; if(editingId!==null)return; if(!nodes.length){if((e.ctrlKey||e.metaKey)&&!e.altKey&&e.key.toLowerCase()==='v'){e.preventDefault(); smartPasteFromClipboard(); return} if(e.key.length===1&&!e.altKey&&!e.metaKey&&!e.ctrlKey){e.preventDefault(); createRootAndEdit(e.key)} if(e.key==='Enter'||e.key==='F2'){e.preventDefault(); createRootAndEdit('')} return} if(focusedId!==null){const fIdx=getIndex(nodes,focusedId); if(fIdx>=0&&getSubtreeEnd(nodes,fIdx)<=fIdx+1){
     // Zoomed into a node with no children yet: render() shows only the focus-empty-state
     // placeholder here, with no row to click or type into -- so typing or Enter must create
     // that first child directly, mirroring the !nodes.length branch just above.
@@ -43089,6 +43219,13 @@ function rowSelectionHasMark(kind){
 function updateSelectionFmtButtonStates(){
   const pop=el('selection-fmt-popover'); if(!pop)return;
   const isRow=selectionFmtIsMarks()||selectionFmtIsRows();
+  // Text ▾ (Turn into) is about whole rows: shown for a row's words and for selected rows, not in
+  // notes, threads or To-Do titles. Its label is the rows' text style.
+  if(selectionFmtIsRow()||selectionFmtIsRows()){
+    pop.dataset.turn='1';
+    const h=turnIntoState().heading; const lab=pop.querySelector('.sfmt-turn-label');
+    if(lab)lab.textContent=h?'H'+h:'Text';
+  } else delete pop.dataset.turn;
   ['bold','italic','underline','strikeThrough'].forEach(cmd=>{
     const btn=pop.querySelector(`[data-cmd="${cmd}"]`); if(!btn)return;
     let on=false;
@@ -43134,6 +43271,18 @@ function openSelectionFmtPalette(){
   box.innerHTML=`<button type="button" class="sfmt-back" data-sw="back" data-tip="Back" aria-label="Back">‹</button>`
     +`<div class="sfmt-palette">${isRow?textRow:''}${hlRow}</div>`;
   pop.dataset.pick='colors';
+}
+// Text ▾ swaps the bar for the Turn into choices in place, like the colours: Body text and
+// Heading 1–3, then bulleted, numbered and checkbox, the rows' current ones marked. ‹ goes back.
+function openSelectionFmtTurnInto(){
+  const pop=el('selection-fmt-popover'); const box=el('sfmt-swatches'); if(!pop||!box)return;
+  const btn=ch=>`<button type="button" class="sfmt-turn-item${ch.current?' active':''}" data-kind="turn" data-sw="${ch.key}" data-tip="${esc(ch.label+(shortcutLabelFor(ch.shortcut)?' ('+shortcutLabelFor(ch.shortcut)+')':''))}" aria-label="${esc(ch.label)}" aria-pressed="${ch.current}">${ch.icon}</button>`;
+  const all=turnIntoChoices();
+  box.innerHTML=`<button type="button" class="sfmt-back" data-sw="back" data-tip="Back" aria-label="Back">‹</button>`
+    +`<div class="sfmt-palette-row" role="group" aria-label="Text style">${all.filter(c=>c.group==='text').map(btn).join('')}</div>`
+    +`<span class="sfmt-sep" aria-hidden="true"></span>`
+    +`<div class="sfmt-palette-row" role="group" aria-label="List">${all.filter(c=>c.group==='list').map(btn).join('')}</div>`;
+  pop.dataset.pick='turn';
 }
 function closeSelectionFmtSwatches(){ const pop=el('selection-fmt-popover'); if(pop)delete pop.dataset.pick; }
 // The Link box (owner, 2026-10-23: one link experience everywhere): Text and Address fields in
@@ -43419,6 +43568,16 @@ el('selection-fmt-popover')?.addEventListener('mousedown',e=>{
   e.preventDefault(); // keep the editor's current selection/focus intact
   const pop=el('selection-fmt-popover');
   // The address box works on the remembered row and range (the row edit ended when it opened).
+  if(sw&&pop.dataset.pick==='turn'){
+    const key=sw.dataset.sw;
+    if(key==='back'){ closeSelectionFmtSwatches(); return; }
+    const rows=selectionFmtIsRows();
+    hideSelectionFmtPopover();
+    turnSelectionInto(key);
+    if(rows)updateRowsFmtBar();
+    return;
+  }
+  if(btn&&btn.dataset.cmd==='turn'){ openSelectionFmtTurnInto(); return; }
   if(sw&&pop.dataset.pick==='url'){
     const a=sw.dataset.sw;
     if(a==='back')hideSelectionFmtPopover();

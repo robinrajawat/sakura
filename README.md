@@ -62,7 +62,8 @@ It works well for:
 - **Fold** any branch to hide its detail. A folded row shows **+N** for its hidden rows, and the count turns teal when an open question or follow-up is hidden inside.
 - Rows are real rich text: bold, italic, underline, strikethrough, colour, highlight and links. Select words and a small bar appears.
 - **Numbered lists**: type `1. ` in an empty row, press Ctrl/Cmd+Shift+7, or right-click a row (on a phone, long-press it) → **Numbered list**: the row shows a number where its dot was, and numbered rows side by side count 1, 2, 3. Enter goes on numbering; move a row and the numbers follow; the PDF, Markdown and OPML keep them.
-- **Headings** (three levels) and **checkboxes** come from the **/** list. Type `/` at the start of a word anywhere: in a row it inserts headings, a note, table, image, diagram or thread, and everywhere it offers dates and characters.
+- **Turn into**: select words in a row and pick **Text ▾** on the formatting bar, or right-click a row → **Turn into ›**, to make it body text, a heading (three levels), a bulleted or numbered list or a checkbox. Typing works as in Google Docs and Notion: `# `, `## `, `### ` make a heading, `- ` a bulleted row, `[ ] ` a checkbox; Ctrl/Cmd+Z right after keeps what you typed.
+- **Headings** and **checkboxes** also come from the **/** list. Type `/` at the start of a word anywhere: in a row it inserts headings, a note, table, image, diagram or thread, and everywhere it offers dates and characters.
 - **@** links one row to another. The link keeps working when either row is renamed.
 - **#tags** on rows. Click one to filter the document to it.
 - **Zoom** into one branch to work on it alone, and use **Zen mode** (the corner button) for a full-screen page.
@@ -190,6 +191,7 @@ What Sakura protects, and where the limits are:
 | Bold / italic / underline / strikethrough | Ctrl/Cmd+B / I / U / Shift+S |
 | Heading 1–3 / body text | Ctrl/Cmd+Alt+1–3 / Ctrl/Cmd+Alt+0 |
 | Numbered / bulleted list (the row, or the selected rows) | Ctrl/Cmd+Shift+7 |
+| Bulleted list / checkbox | Ctrl/Cmd+Shift+8 / Ctrl/Cmd+Shift+9 |
 | Zoom into a branch / back out | Ctrl/Cmd+. / Ctrl/Cmd+, |
 | Next / previous open item | F8 / Shift+F8 |
 | Find / find and replace in the document | Ctrl/Cmd+F / Ctrl/Cmd+H |

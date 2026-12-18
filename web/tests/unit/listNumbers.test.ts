@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  computeListLayout, computeListNumbers, migrateLegacyNumbering, repairTypedNumbers, typedNumberOf,
+  computeListLayout, computeListNumbers, migrateLegacyNumbering, repairTypedNumbers, typedNumberOf, typedRowFormat,
   type LegacyNumberedRow, type TypedNumberRow
 } from '../../src/utils/listNumbers';
 
@@ -188,5 +188,24 @@ describe('repairTypedNumbers', () => {
     ];
     repairTypedNumbers(list);
     expect(list[1].marks).toEqual([]);
+  });
+});
+
+describe('typedRowFormat (format as you type, owner 2026-12-18)', () => {
+  it('reads heading, bullet and checkbox markers typed at the start', () => {
+    expect(typedRowFormat('# ')).toEqual({ heading: 1 });
+    expect(typedRowFormat('## ')).toEqual({ heading: 2 });
+    expect(typedRowFormat('###\u00a0')).toEqual({ heading: 3 });
+    expect(typedRowFormat('- ')).toEqual({ list: 'bulleted' });
+    expect(typedRowFormat('* ')).toEqual({ list: 'bulleted' });
+    expect(typedRowFormat('[] ')).toEqual({ list: 'checkbox', checked: false });
+    expect(typedRowFormat('[ ] ')).toEqual({ list: 'checkbox', checked: false });
+    expect(typedRowFormat('[x] ')).toEqual({ list: 'checkbox', checked: true });
+    expect(typedRowFormat('[X] ')).toEqual({ list: 'checkbox', checked: true });
+  });
+  it('leaves anything else alone', () => {
+    for (const t of ['#### ', '#', '# a ', ' - ', 'a - ', '-- ', '[y] ', '[  ] ', '1. ', '', '#\t']) {
+      expect(typedRowFormat(t)).toBeNull();
+    }
   });
 });
