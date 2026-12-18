@@ -1521,6 +1521,7 @@ body:has(#diagram-viewer.open) .sb-context-menu,body:has(#node-image-viewer.open
 /* In a table cell (owner 2026-12-18): Bold, Italic, Underline, Strike, Clear and Rewrite. Colours are a column's
    (Column type, heat map); a link's box would take the focus out of the cell and end its editing. */
 .selection-fmt-popover[data-cell] #sfmt-colors,.selection-fmt-popover[data-cell] #sfmt-link{display:none}
+.selection-fmt-popover [data-sep-off]{display:none!important}
 .selection-fmt-btn.sfmt-turn{gap:4px;padding:5px 7px;font-weight:600;color:var(--fg)}
 .sfmt-turn svg{color:var(--muted)}
 .sfmt-turn-item{appearance:none;border:none;background:transparent;color:var(--fg);width:28px;height:26px;border-radius:6px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center}
@@ -43392,6 +43393,7 @@ function updateRowsFmtBar(){
   if(!selectionFmtIsRows())delete pop.dataset.pick;
   _selectionFmtEditorId='rows'; pop.dataset.mode='rows'; pop.classList.add('open');
   updateSelectionFmtButtonStates();
+  tidySelectionFmtSeparators();
   const rect=first.getBoundingClientRect(); const popRect=pop.getBoundingClientRect();
   let top=rect.top-popRect.height-8; if(top<6)top=rect.bottom+8;
   const left=Math.max(6,Math.min(rect.left,window.innerWidth-popRect.width-6));
@@ -43635,8 +43637,25 @@ function showSelectionFmtPopoverForRange(range,editorId){
 // Above the words (below near the top, or on a touch screen); again when the Link box makes the
 // bar taller, so it never covers the words.
 let _sfmtAnchorRect=null;
+// A divider shows only between two groups that both have a button showing (owner 2026-12-18: "When we
+// don't have some of the functions not applicable in popover, you still see the separators"): one
+// left with nothing on one side, or right after another, is hidden. Run whenever the bar is placed.
+function tidySelectionFmtSeparators(){
+  const main=document.querySelector('#selection-fmt-popover .sfmt-main'); if(!main)return;
+  const kids=[...main.children];
+  const isSep=c=>c.classList.contains('sfmt-sep')||[...c.classList].some(k=>k.startsWith('sfmt-sep-'));
+  kids.forEach(c=>c.removeAttribute('data-sep-off'));
+  let pendingNothingBefore=true, lastSep=null;
+  for(const c of kids){
+    if(getComputedStyle(c).display==='none')continue;
+    if(isSep(c)){ if(pendingNothingBefore)c.setAttribute('data-sep-off',''); else{ lastSep=c; pendingNothingBefore=true; } }
+    else{ pendingNothingBefore=false; lastSep=null; }
+  }
+  if(lastSep)lastSep.setAttribute('data-sep-off','');
+}
 function placeSelectionFmtPopover(rect){
   const pop=el('selection-fmt-popover'); if(!pop||!rect)return;
+  tidySelectionFmtSeparators();
   _sfmtAnchorRect=rect;
   // Measure after making it visible (offsetWidth is 0 while display:none), then clamp to the
   // viewport so a selection near an edge doesn't push the popover off-screen.
