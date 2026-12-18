@@ -18814,7 +18814,7 @@ function applyDataSettingsForAccount(){
   const signedIn=!!currentUser;
   const t=el('sb-export-title'), d=el('sb-export-desc'), b=el('sb-export-all-btn');
   if(t)t.textContent=signedIn?'Download all data':'Backup all data';
-  if(d)d.textContent=signedIn?'Everything in your account in one file, AI keys included.':'Everything in one file, AI keys included. Without an account it is your only copy; sign in and your documents are kept in your account automatically.';
+  if(d)d.textContent=signedIn?'Everything in your account in one file, AI keys included. Keep it as an archive or take it to another account: Import documents from backup brings its documents back as copies, and nothing here is replaced.':'Everything in one file, AI keys included. Without an account it is your only copy; sign in and your documents are kept in your account automatically.';
   if(b)b.textContent=signedIn?'Download':'Backup';
   const r=el('sb-restore-row'); if(r)r.style.display=signedIn?'none':'';
   if(typeof updateExportStatus==='function')updateExportStatus();
@@ -36581,7 +36581,7 @@ async function exportAllData(){
     downloadFileBlob(`sakura-backup-${dateStr}.json`, blob);
     try{ markLastExport(); }catch(e){}
     updateExportStatus();
-    showToast(currentUser?'Your data is downloaded':'Backup saved');
+    showToast(currentUser?'Your data is downloaded. To bring documents back, use Settings → Data → Import documents from backup: they come in as copies.':'Backup saved',undefined,undefined,currentUser?6000:undefined);
   }catch(e){ showToast('Could not export data'); }
 }
 async function importAllDataFromFile(file){

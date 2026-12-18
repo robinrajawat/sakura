@@ -37,6 +37,8 @@ test('signed in, Data & backup is Download all data and Reset; signed out, Backu
     await updatePreRestoreSnapshotStatus();
   });
   await expect(rows).toHaveText(['Download all data', 'Import documents from backup', 'Reset to default settings']); // Import is additive, so it stays signed in (owner 2026-12-18)
+  // Downloading says what the file is for and how its documents come back (owner 2026-12-18).
+  await expect(page.locator('#sb-export-desc')).toContainText('Import documents from backup brings its documents back as copies');
   // Signed in, when a backup file was last downloaded says nothing useful (owner 2026-11-13).
   await expect(page.locator('#sb-export-status')).toBeHidden();
   await expect(page.locator('#sb-export-all-btn')).toHaveText('Download');
