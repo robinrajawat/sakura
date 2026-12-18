@@ -22404,7 +22404,13 @@ async function applyIncomingDocData(mod,db,ownerUid,id,cloud,viaRealtime){
     return true;
   }
   if(id===currentDocId){
-    if(!viaRealtime)return false; // polling: leave the active doc alone entirely
+    // Catching up (the page back from the background, a reload, the first listing; owner 2026-12-18:
+    // a title and words changed on the computer never showed on an iPhone): the open document takes
+    // the newer copy too, the same way as live, merged on the copy both share and only while nothing
+    // is being typed. iPhone Safari drops the live connection while it is in the background, so
+    // this catch-up is often the only way a change reaches the open document there. Anything else
+    // (no shared copy known, a conflict): left alone, as before, for the next save to merge.
+    if(!viaRealtime)return await applyIncomingToOpenDoc(mod,db,ownerUid,id,cloud);
     // Another device's changes come in live, as in Google Docs or Notion (owner 2026-11-21): when
     // nothing is being typed here, the two copies are merged on the copy they share and the
     // result goes on screen, the changed rows glowing briefly. Typing here, or no shared copy known,
