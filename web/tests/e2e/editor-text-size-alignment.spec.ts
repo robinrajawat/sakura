@@ -27,12 +27,13 @@ for (const scale of [0.85, 1, 1.4]) {
       const lh = parseFloat(cs.lineHeight), top = l.getBoundingClientRect().top;
       const mid = (sel: string) => { const e = r.querySelector(sel); if (!e) return null; const b = e.getBoundingClientRect(); return b.top + b.height / 2 - (top + lh / 2); };
       const ind = r.querySelector('.node-note-dot');
-      return { ratio: lh / parseFloat(cs.fontSize), dot: mid('.node-dot, .fold-dot'), cb: mid('.node-cb'), ind: mid('.node-note-dot'), indW: ind ? ind.getBoundingClientRect().width : null };
+      return { heading: /style-heading/.test(l.className), ratio: lh / parseFloat(cs.fontSize), dot: mid('.node-dot, .fold-dot'), cb: mid('.node-cb'), ind: mid('.node-note-dot'), indW: ind ? ind.getBoundingClientRect().width : null };
     }));
     expect(rows.length).toBe(6);
     expect(rows.filter((r) => r.ind !== null).length).toBe(2);
     for (const r of rows) {
-      expect(r.ratio).toBeCloseTo(1.25, 2);
+      // Body text 1.45, headings 1.25 (owner 2026-12-18: standard spacing).
+      expect(r.ratio).toBeCloseTo(r.heading ? 1.25 : 1.45, 2);
       expect(Math.abs(r.dot!)).toBeLessThanOrEqual(1.5);
       if (r.cb !== null) expect(Math.abs(r.cb)).toBeLessThanOrEqual(1.5);
       // The row-end indicators (here a note dot) grow with the text and stay centred on its line.

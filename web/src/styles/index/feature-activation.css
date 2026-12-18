@@ -75,22 +75,34 @@ body.feature-off-ai [data-feature-item="ai"]{display:none!important}
 .node-row.has-citations{align-items:flex-start}
  body.row-hl-original .node-row.selected{background:color-mix(in srgb,var(--sel) 18%,transparent);border-radius:4px} body.row-hl-original .node-row.primary-selection{background:color-mix(in srgb,var(--sel) 32%,transparent);border-radius:4px} body.row-hl-original .node-row.primary-selection:not(.selected){background:transparent} body.row-hl-dot .node-row.selected::before{content:'';position:absolute;left:2px;top:50%;transform:translateY(-50%);width:5px;height:5px;border-radius:50%;background:color-mix(in srgb,var(--accent) 65%,transparent)} body.row-hl-dot .node-row.primary-selection::before{width:6px;height:6px;background:var(--accent)} body.row-hl-bar .node-row.selected{box-shadow:inset 2px 0 0 color-mix(in srgb,var(--accent) 32%,transparent)} body.row-hl-bar .node-row.primary-selection{box-shadow:inset 3px 0 0 color-mix(in srgb,var(--accent) 60%,transparent)} body.row-hl-outline .node-row.selected{box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 40%,transparent)} body.row-hl-outline .node-row.primary-selection{box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 55%,transparent);background:color-mix(in srgb,var(--accent) 12%,transparent)}
 
-.node-prefix{white-space:pre;font-family:'Fira Code',Consolas,'Courier New',monospace;font-variant-ligatures:none;user-select:none;color:var(--vert);margin-right:-1px;letter-spacing:0;line-height:inherit;align-self:center}.node-conn{color:inherit} .node-label,.node-input{flex:1;min-width:0;white-space:pre-wrap;word-break:break-word;font-family:var(--content-font);font-weight:450;font-variation-settings:'wght' 450;line-height:1.25;user-select:text;text-rendering:optimizeLegibility;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale} .node-input{border:none;background:transparent;color:var(--node-fg);padding:0;font:inherit;font-family:var(--content-font);font-weight:450;font-variation-settings:'wght' 450;line-height:1.25;border-radius:0;box-shadow:none;font-variant-ligatures:none;resize:none;overflow:hidden;display:block;width:100%} .node-input:focus{outline:none;box-shadow:none}
+.node-prefix{white-space:pre;font-family:'Fira Code',Consolas,'Courier New',monospace;font-variant-ligatures:none;user-select:none;color:var(--vert);margin-right:-1px;letter-spacing:0;line-height:inherit;align-self:center}.node-conn{color:inherit} .node-label,.node-input{flex:1;min-width:0;white-space:pre-wrap;word-break:break-word;font-family:var(--content-font);font-weight:450;font-variation-settings:'wght' 450;line-height:1.45;user-select:text;text-rendering:optimizeLegibility;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale} .node-input{border:none;background:transparent;color:var(--node-fg);padding:0;font:inherit;font-family:var(--content-font);font-weight:450;font-variation-settings:'wght' 450;line-height:1.45;border-radius:0;box-shadow:none;font-variant-ligatures:none;resize:none;overflow:hidden;display:block;width:100%} .node-input:focus{outline:none;box-shadow:none}
 /* The height of a row's first text line, so bullets, fold dots, checkboxes and badges centre on it
    at every text size (Settings → Text size) and on headings, which have a taller line. --row-line-base
    is that height at 100%; the row-end indicators below are zoomed by the text size, so they use it. */
-.node-row{--row-line-base:18.125px}
+.node-row{--row-line-base:21.025px}
 .node-row{--row-line:calc(var(--row-line-base) * var(--editor-scale))}
 .node-row:has(> .style-heading-1){--row-line-base:27.5px}
 .node-row:has(> .style-heading-2){--row-line-base:23.75px}
 .node-row:has(> .style-heading-3){--row-line-base:20.625px}
-.node-label.style-heading-1{font-size:calc(22px * var(--editor-scale));font-weight:600;font-variation-settings:'wght' 600;letter-spacing:-.01em}
-.node-label.style-heading-2{font-size:calc(19px * var(--editor-scale));font-weight:600;font-variation-settings:'wght' 600}
-.node-label.style-heading-3{font-size:calc(16.5px * var(--editor-scale));font-weight:600;font-variation-settings:'wght' 600}
+.node-label.style-heading-1{line-height:1.25;font-size:calc(22px * var(--editor-scale));font-weight:600;font-variation-settings:'wght' 600;letter-spacing:-.01em}
+.node-label.style-heading-2{line-height:1.25;font-size:calc(19px * var(--editor-scale));font-weight:600;font-variation-settings:'wght' 600}
+.node-label.style-heading-3{line-height:1.25;font-size:calc(16.5px * var(--editor-scale));font-weight:600;font-variation-settings:'wght' 600}
+/* Spacing as in Google Docs and Notion (owner 2026-12-18: "we simply have to adopt the standard
+   practices"): body text at 1.45 line height, so a wrapped row's lines sit about as far apart as
+   rows do (it was 1.25, tighter than the gap between rows); headings keep a tighter 1.25, and get
+   room above them so a section starts visibly (none on the document's first row). The vertical
+   guide lines reach up into that room, so they don't break above a heading. */
+.node-row{--head-gap:0px}
+.node-row:has(> .style-heading-1){--head-gap:calc(16px * var(--editor-scale))}
+.node-row:has(> .style-heading-2){--head-gap:calc(12px * var(--editor-scale))}
+.node-row:has(> .style-heading-3){--head-gap:calc(8px * var(--editor-scale))}
+.node-row{margin-top:var(--head-gap)}
+.node-row>.node-vguide{top:calc(-1 * var(--head-gap))}
+#editor-pane-inner>.node-row:first-child{margin-top:0}
 .node-input.style-bold{font-weight:700;font-variation-settings:'wght' 700}.node-input.style-italic{font-style:italic}.node-input.style-underline{text-decoration:underline}.node-input.style-strike{text-decoration:line-through}
-.node-input.style-heading-1{font-size:calc(22px * var(--editor-scale));font-weight:600;font-variation-settings:'wght' 600;letter-spacing:-.01em}
-.node-input.style-heading-2{font-size:calc(19px * var(--editor-scale));font-weight:600;font-variation-settings:'wght' 600}
-.node-input.style-heading-3{font-size:calc(16.5px * var(--editor-scale));font-weight:600;font-variation-settings:'wght' 600}
+.node-input.style-heading-1{line-height:1.25;font-size:calc(22px * var(--editor-scale));font-weight:600;font-variation-settings:'wght' 600;letter-spacing:-.01em}
+.node-input.style-heading-2{line-height:1.25;font-size:calc(19px * var(--editor-scale));font-weight:600;font-variation-settings:'wght' 600}
+.node-input.style-heading-3{line-height:1.25;font-size:calc(16.5px * var(--editor-scale));font-weight:600;font-variation-settings:'wght' 600}
 .node-label.style-bold{font-weight:700;font-variation-settings:'wght' 700}.node-label.style-italic{font-style:italic}.node-label.style-underline{text-decoration:underline}.node-label.style-strike{text-decoration:line-through}
 /* Inline **bold** markup (parseStyledText's <strong>) inherits font-variation-settings from
    .node-label ('wght' 450, or 700 when style-bold is also on) -- for a variable font, Chrome
@@ -120,8 +132,8 @@ mark.row-hl{color:inherit;padding:0 2px;margin:0 -1px}
 #fc-color-bar,#hl-color-bar{transition:fill .12s}
 .sem-sap-note{color:var(--accent);text-decoration:underline;text-decoration-color:color-mix(in srgb,var(--accent) 40%,transparent);text-underline-offset:2px;cursor:pointer}.sem-sap-note:hover{text-decoration-color:var(--accent)}
 #app-icon svg{display:block;width:20px;height:20px}
-.node-row.has-kids{margin-top:0}
-.node-row.is-section{margin-top:0;position:relative}.node-row.is-section::before{content:'';position:absolute;left:1px;top:3px;bottom:3px;width:3px;border-radius:2px;background:color-mix(in srgb,var(--accent) 55%,transparent)}body.hide-section-markings .node-row.is-section::before{display:none}.node-emoji-icon{display:inline-flex;width:1.05em;height:1.05em;margin-right:.32em;vertical-align:-0.18em;color:inherit}
+.node-row.has-kids{margin-top:var(--head-gap)}
+.node-row.is-section{margin-top:var(--head-gap);position:relative}.node-row.is-section::before{content:'';position:absolute;left:1px;top:3px;bottom:3px;width:3px;border-radius:2px;background:color-mix(in srgb,var(--accent) 55%,transparent)}body.hide-section-markings .node-row.is-section::before{display:none}.node-emoji-icon{display:inline-flex;width:1.05em;height:1.05em;margin-right:.32em;vertical-align:-0.18em;color:inherit}
 #statusbar{border-top:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;padding:6px 12px;color:var(--muted);font-size:var(--fs-sm);font-family:'Inter',sans-serif} #status-left{display:flex;gap:10px;align-items:center;min-width:0}#status-right{display:flex;gap:10px;align-items:center;justify-content:flex-end;min-width:0}.status-chip{padding:2px 8px;border:1px solid var(--border);border-radius:999px;background:transparent;transition:background .12s,border-color .12s}.status-chip-icon{display:inline-flex;align-items:center;gap:4px}.status-chip-icon svg{flex-shrink:0}.status-divider{opacity:.4}.status-passive{padding:2px 0}.status-strong{color:var(--fg)}.status-author-empty{color:var(--hint);font-style:italic}#sb-author:hover{color:var(--accent)}
 .status-chip-btn{appearance:none;-webkit-appearance:none;font:inherit;color:var(--muted);cursor:pointer;transition:border-color .12s,color .12s}
 .status-chip-btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
