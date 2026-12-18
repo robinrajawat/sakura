@@ -20,8 +20,8 @@ test.beforeEach(async ({ page }) => {
 test('⋯ is the last icon of the quick row and unfolds More below it', async ({ page }) => {
   await page.locator('.node-row[data-id="2"]').click({ button: 'right' });
   const menu = page.locator('#context-menu');
-  // The menu is one strip: the quick row and nothing else.
-  expect(await menu.evaluate((m) => [...m.children].map((c) => c.id))).toEqual(['context-quickbar']);
+  // The menu is one strip, the quick row, and under it Turn into › (owner 2026-12-18).
+  expect(await menu.evaluate((m) => [...m.children].map((c) => c.id))).toEqual(['context-quickbar', 'context-turn-into']);
   const last = await page.locator('#context-quickbar > *').last().evaluate((b) => b.id);
   expect(last).toBe('context-more-toggle');
   const dots = page.locator('#context-more-toggle');

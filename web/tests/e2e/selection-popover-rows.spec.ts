@@ -285,12 +285,13 @@ test('Clear formatting in a note removes bold and highlight', async ({ page }) =
 
 // Owner, 2026-10-23: faint dividers group the bar, and the same bar formats whole rows when rows
 // (not words) are selected, instead of formatting buttons back in the toolbar.
-test('the bar is grouped by three faint dividers', async ({ page }) => {
+// Owner 2026-12-18: Text ▾ (Turn into) comes first in a row, with its own divider.
+test('the bar is grouped by four faint dividers', async ({ page }) => {
   await seed(page, [{ text: 'Call the vendor today' }]);
   await selectWord(page, 'Call the vendor today', 'vendor');
   const pop = page.locator('#selection-fmt-popover');
   await expect(pop).toHaveClass(/open/);
-  await expect(pop.locator('.sfmt-sep:visible')).toHaveCount(3);
+  await expect(pop.locator('.sfmt-sep:visible')).toHaveCount(4);
 });
 
 test('selecting whole rows shows the same bar; it formats every word of them, without Link', async ({ page }) => {

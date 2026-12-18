@@ -164,3 +164,27 @@ export function repairTypedNumbers(list: TypedNumberRow[]): number {
     run.forEach((i) => cutTypedNumber(list[i], found[i]![1]));
   });
 }
+
+/** What a Markdown-style marker typed at the start of a row turns the row into. */
+export type TypedRowFormat =
+  | { heading: 1 | 2 | 3 }
+  | { list: 'bulleted' }
+  | { list: 'checkbox'; checked: boolean };
+
+/**
+ * Formatting as you type (owner 2026-12-18: "basic editing has to follow standard practices", as
+ * in Google Docs and Notion). `before` is the row's text up to the caret, just after a typed
+ * space: `# `, `## `, `### ` make a heading; `- ` or `* ` a bulleted row; `[] `, `[ ] ` or `[x] `
+ * a checkbox (ticked for x). Only the marker itself, at the very start, counts, so "a - b" or a
+ * pasted "- item" never changes a row. `1. ` is handled by the editor (listFromTypedNumber),
+ * since a number only counts in an empty row.
+ */
+export function typedRowFormat(before: string): TypedRowFormat | null {
+  const t = String(before || '').replace(/\u00a0/g, ' ');
+  const h = /^(#{1,3}) $/.exec(t);
+  if (h) return { heading: h[1].length as 1 | 2 | 3 };
+  if (/^[-*] $/.test(t)) return { list: 'bulleted' };
+  const c = /^\[([ xX]?)\] $/.exec(t);
+  if (c) return { list: 'checkbox', checked: c[1] === 'x' || c[1] === 'X' };
+  return null;
+}
