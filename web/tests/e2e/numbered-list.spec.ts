@@ -219,3 +219,25 @@ test('Backspace at the start of a numbered row first gives it its dot back, then
   await page.keyboard.press('Backspace');
   expect(await page.evaluate(() => (window as any).eval('nodes.length'))).toBe(6);
 });
+
+test('numbered, bulleted and to-do rows start their words at one place, under the depth lines (owner 2026-12-18)', async ({ page }) => {
+  await page.evaluate(() => (window as any).eval(`
+    const n = (id, depth, text, extra) => normalizeNode(Object.assign({ id, depth, text, parentId: null, isCheckbox: false, checked: false, note: '', tags: [], styles: {} }, extra || {}));
+    nodes = [n(1, 0, 'Bulleted parent'), n(2, 1, 'child'), n(3, 0, 'Numbered parent', { numberedItem: true }), n(4, 1, 'child', { numberedItem: true }),
+      n(5, 1, 'child'), n(6, 0, 'To-do parent', { isCheckbox: true }), n(7, 1, 'child', { isCheckbox: true }), n(8, 0, 'Numbered to-do', { numberedItem: true, isCheckbox: true })];
+    rebuildParentIds(); nextId = 9; collapsedIds = new Set(); selectedId = null; editingId = null; render();`));
+  const m = await page.evaluate(() => Array.from(document.querySelectorAll('.node-row')).map((r) => {
+    const label = r.querySelector(':scope > .node-label')!.getBoundingClientRect();
+    const mark = r.querySelector(':scope > .node-cb, :scope > .node-dot:not(.is-num), :scope > .fold-dot:not(.is-num)');
+    const b = mark?.getBoundingClientRect();
+    const guide = r.querySelector(':scope > .node-vguide')?.getBoundingClientRect();
+    return { id: Number((r as HTMLElement).dataset.id), text: Math.round(label.left), mark: b ? Math.round(b.left + b.width / 2) : null, guide: guide ? Math.round(guide.left) : null };
+  }));
+  const at = (id: number) => m.find((x) => x.id === id)!;
+  for (const id of [3, 6, 8]) expect(at(id).text).toBe(at(1).text);
+  for (const id of [4, 5, 7]) expect(at(id).text).toBe(at(2).text);
+  // A dot or a box sits on the depth line of its parent's level; every child's line is at the same place.
+  expect(at(6).mark).toBe(at(1).mark);
+  expect(at(7).mark).toBe(at(2).mark);
+  for (const id of [4, 5, 7]) expect(Math.abs(at(id).guide! - at(1).mark!)).toBeLessThanOrEqual(1);
+});

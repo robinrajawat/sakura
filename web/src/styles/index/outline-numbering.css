@@ -3,13 +3,15 @@
 
 /* Numbered lists (owner 2026-11-26; per row since 2026-12-17): a numbered row shows "1." where its dot was. The
    dot element stays (it is the drag and fold handle); only what it draws changes. */
-.node-dot.is-num,.fold-dot.is-num{width:1.75em;min-width:0;height:var(--row-line);margin:0 .35em 0 0;font-size:inherit;font-weight:400;justify-content:flex-end}
-/* One fixed, right-aligned column (fits "10."), so 9. and 10. start their words at the same place;
-   the margin also replaces the phone's wider fold-dot target margins, which would overlap the words. */
-html.phone .fold-dot.is-num{width:1.75em;height:var(--row-line);margin:0 .35em 0 0}
+.node-dot.is-num,.fold-dot.is-num{width:1.75em;min-width:0;height:var(--row-line);margin:0 6px 0 calc(18px - 1.75em);font-size:inherit;font-weight:400;justify-content:flex-end}
+/* One fixed, right-aligned column (fits "10."), so 9. and 10. start their words at the same place.
+   It hangs to the left (owner 2026-12-18): its right edge is where a dot's right edge is, so a numbered
+   row's words start where a bulleted or to-do row's do, and the depth lines meet every row type alike.
+   The margin also replaces the phone's wider fold-dot target margins, which would overlap the words. */
+html.phone .fold-dot.is-num{width:1.75em;height:var(--row-line);margin:0 6px 0 calc(18px - 1.75em)}
 .node-dot.is-num::before,.fold-dot.is-num::before{content:attr(data-num);width:auto;height:auto;border-radius:0;background:none;opacity:1;font-variant-numeric:tabular-nums}
 .fold-dot.is-num.is-folded::before{width:auto;height:auto;font-weight:600}
 .fold-dot.is-num.is-folded::after{content:none}
 
-/* A checkbox row in a numbered list (owner 2026-12-15): the box sits at the right of the number's slot. */
-.node-row.cb-row.cb-in-num>.node-cb{margin-left:calc(1.75em - 14px * var(--editor-scale));margin-right:.35em}
+/* A checkbox row in a numbered list sits where any to-do row does (owner 2026-12-18): the number's
+   slot hangs left, so the box needs no offset of its own to line up with its numbered neighbours. */
