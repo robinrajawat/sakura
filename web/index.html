@@ -1518,6 +1518,9 @@ body:has(#diagram-viewer.open) .sb-context-menu,body:has(#node-image-viewer.open
 .sfmt-palette{display:flex;flex-direction:column;gap:5px;padding:2px 0}
 /* Text ▾ (Turn into, owner 2026-12-18): rows only, so hidden in notes, threads and To-Do titles. */
 .selection-fmt-popover:not([data-turn]) .sfmt-turn,.selection-fmt-popover:not([data-turn]) .sfmt-sep-turn{display:none}
+/* In a table cell (owner 2026-12-18): Bold, Italic, Underline, Strike, Clear and Rewrite. Colours are a column's
+   (Column type, heat map); a link's box would take the focus out of the cell and end its editing. */
+.selection-fmt-popover[data-cell] #sfmt-colors,.selection-fmt-popover[data-cell] #sfmt-link{display:none}
 .selection-fmt-btn.sfmt-turn{gap:4px;padding:5px 7px;font-weight:600;color:var(--fg)}
 .sfmt-turn svg{color:var(--muted)}
 .sfmt-turn-item{appearance:none;border:none;background:transparent;color:var(--fg);width:28px;height:26px;border-radius:6px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center}
@@ -11574,7 +11577,7 @@ function buildNodeTableObject(node,tIdx){
     // changes nothing and pushes nothing, and Ctrl/Cmd+Z afterwards restores the table (or the
     // chart/Cards it's rendered as) exactly as it was before the session started.
     // Serialize the table alone (not `wrap`): the grips overlay sits beside it in the same wrapper.
-    const serialize=()=>{ const box=document.createElement('div'); box.appendChild(liveTable.cloneNode(true)); return tidyTableHtml(sakuraSanitizeRichHtml(cleanEditorHtml(box))); };
+    const serialize=()=>{ const box=document.createElement('div'); box.appendChild(liveTable.cloneNode(true)); box.querySelectorAll('#'+TABLE_CELL_FMT_ID).forEach(c=>c.removeAttribute('id')); return tidyTableHtml(sakuraSanitizeRichHtml(cleanEditorHtml(box))); };
     let lastCommitted=serialize();
     let undoPushed=false;
     // Undo inside the editing session (owner request 2026-10-19): every change -- typing (runs of it
@@ -43280,6 +43283,16 @@ window.__sakuraMainDone=true;
 // edited), per-node notes, remarks, and inline Q&A — a quicker, more
 // discoverable way to format a highlighted phrase than reaching for a toolbar.
 let _selectionFmtEditorId=null;
+// The bar's commands find their field by id; a cell has none, so the one with the selection
+// borrows this one (taken off again when the table is saved).
+const TABLE_CELL_FMT_ID='tbl-cell-fmt';
+function tableCellFmtEditorId(cell){
+  const sel=window.getSelection();
+  if(sel&&sel.focusNode&&!cell.contains(sel.focusNode))return null; // words across two cells
+  const prev=document.getElementById(TABLE_CELL_FMT_ID); if(prev&&prev!==cell)prev.removeAttribute('id');
+  cell.id=TABLE_CELL_FMT_ID;
+  return TABLE_CELL_FMT_ID;
+}
 function selectionFmtEditorFor(node){
   let n=node;
   while(n){
@@ -43294,6 +43307,11 @@ function selectionFmtEditorFor(node){
       // chart/Cards/table rendering renderNoteDisplayHtml swaps in while unfocused (see there),
       // which has no <table>/<img> left in its own DOM at all for a chart or Cards grid, hence the
       // extra class check.
+      // A cell of a table being edited (owner 2026-12-18: "we don't have popover in table cell
+      // editing? Like rewrite/formatting options?"): its words keep bold, italic, underline and
+      // strike-through (stored in the table's HTML and shown in the display), so the bar offers
+      // those, Clear and Rewrite. Not a chart's data, which is read as plain text.
+      if((n.tagName==='TD'||n.tagName==='TH')&&n.isContentEditable&&n.closest('.node-table-line.editing:not(.editing-chart-data)'))return tableCellFmtEditorId(n);
       if(n.tagName==='TABLE'||n.tagName==='IMG')return null;
       // The row being edited: its words carry formatting ranges (src/utils/rowMarks.ts), so the
       // popover's buttons go through applyRowMarkToSelection instead of execCommand.
@@ -43571,7 +43589,7 @@ function openSelectionFmtUrlBox(){
 function linkShortcutAtSelection(){
   const sel=window.getSelection();
   const editorId=sel&&sel.rangeCount?selectionFmtEditorFor(sel.anchorNode):null;
-  if(editorId&&!sel.isCollapsed&&sel.toString().trim()){
+  if(editorId&&editorId!==TABLE_CELL_FMT_ID&&!sel.isCollapsed&&sel.toString().trim()){
     showSelectionFmtPopoverForRange(sel.getRangeAt(0),editorId);
     if(prepareSelectionFmtLinkTarget()){ openSelectionFmtUrlBox(); return true; }
     hideSelectionFmtPopover();
@@ -43609,6 +43627,7 @@ function showSelectionFmtPopoverForRange(range,editorId){
   const rect=range.getBoundingClientRect();
   if(!rect||(!rect.width&&!rect.height)){ hideSelectionFmtPopover(); return; }
   pop.dataset.mode=selectionFmtIsMarks()?'row':'rich';
+  pop.toggleAttribute('data-cell',editorId===TABLE_CELL_FMT_ID);
   pop.classList.add('open');
   updateSelectionFmtButtonStates();
   placeSelectionFmtPopover(rect);
@@ -43719,6 +43738,8 @@ async function runSelectionFmtRewrite(editorId,btn){
       showToast('This changed while rewriting — AI result discarded so it wouldn\'t overwrite it');
       return;
     }
+    // The field went away while waiting (a table cell's editing ended, a note closed): nothing to put it in.
+    if(!editor.isConnected){ showToast('This changed while rewriting — AI result discarded so it wouldn\'t overwrite it'); return; }
     editor.focus();
     const selRestore=window.getSelection();
     selRestore.removeAllRanges();
