@@ -80,7 +80,7 @@ test.describe('Export/Import (Share → Export as: PDF, Markdown, OPML; Import .
     await expect(page.locator('#appbar-more-toggle')).toHaveCount(0);
     // The Import ▾ button opens the same items.
     await page.evaluate(() => document.getElementById('import-toggle')?.click());
-    await expect(page.locator('#import-menu .sb-context-item')).toHaveText([/Markdown or OPML/]);
+    await expect(page.locator('#import-menu .sb-context-item')).toHaveText([/Markdown, OPML or backup/]);
     await page.keyboard.press('Escape');
 
     // Removed surfaces are really gone, not just hidden.

@@ -26,7 +26,7 @@ test('signed in, Data & backup is Download all data and Reset; signed out, Backu
     applySettingsCategory('data');
   });
   const rows = page.locator('#settings-panel .settings-section[data-cat="data"] .settings-list-row:visible .settings-switch-text');
-  await expect(rows).toHaveText(['Backup all data', 'Restore from backup', 'Undo last restore', 'Reset to default settings']);
+  await expect(rows).toHaveText(['Backup all data', 'Import documents from backup', 'Restore from backup', 'Undo last restore', 'Reset to default settings']);
 
   await page.evaluate(async () => {
     // @ts-expect-error -- bare globals from index.html
@@ -36,7 +36,9 @@ test('signed in, Data & backup is Download all data and Reset; signed out, Backu
     // @ts-expect-error -- bare global from index.html
     await updatePreRestoreSnapshotStatus();
   });
-  await expect(rows).toHaveText(['Download all data', 'Reset to default settings']);
+  await expect(rows).toHaveText(['Download all data', 'Import documents from backup', 'Reset to default settings']); // Import is additive, so it stays signed in (owner 2026-12-18)
+  // Downloading says what the file is for and how its documents come back (owner 2026-12-18).
+  await expect(page.locator('#sb-export-desc')).toContainText('Import documents from backup brings its documents back as copies');
   // Signed in, when a backup file was last downloaded says nothing useful (owner 2026-11-13).
   await expect(page.locator('#sb-export-status')).toBeHidden();
   await expect(page.locator('#sb-export-all-btn')).toHaveText('Download');
@@ -47,7 +49,7 @@ test('signed in, Data & backup is Download all data and Reset; signed out, Backu
     // @ts-expect-error -- bare global from index.html
     await updatePreRestoreSnapshotStatus();
   });
-  await expect(rows).toHaveText(['Backup all data', 'Restore from backup', 'Undo last restore', 'Reset to default settings']);
+  await expect(rows).toHaveText(['Backup all data', 'Import documents from backup', 'Restore from backup', 'Undo last restore', 'Reset to default settings']);
   await expect(page.locator('#sb-export-status')).toHaveText('No backup file saved yet');
 });
 

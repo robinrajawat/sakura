@@ -126,7 +126,7 @@ One task list for everything, separate from any document, on the rail on the lef
 
 ## Markdown
 
-**Share → Export as → Markdown** saves the document as a `.md` file that Obsidian, Logseq, Notion and other notes apps open, and **+ → Import (.md, .opml)…** in the File Explorer brings one in as a new document. Headings, nested rows, To-Dos, notes, tables and bold/italic/strikethrough/links go both ways. Pictures and diagrams stay in Sakura (export as PDF to keep them in a file).
+**Share → Export as → Markdown** saves the document as a `.md` file that Obsidian, Logseq, Notion and other notes apps open, and **+ → Import (.md, .opml, backup)…** in the File Explorer brings one in as a new document. Headings, nested rows, To-Dos, notes, tables and bold/italic/strikethrough/links go both ways. Pictures and diagrams stay in Sakura (export as PDF to keep them in a file).
 
 ## PDF
 
@@ -161,7 +161,7 @@ Two ways to run it:
 - **Sign in** (Google or email) and your documents, folders, To-Dos and settings are kept in your account, on every device, with version history.
 - **Try it without an account.** Everything then stays in your browser and works offline once loaded; signing in later brings it into your account. Sakura can also be installed as an app from the browser's address bar.
 - **Send a copy** of a document to another Sakura user. They preview it before adding it, and it becomes their own document; nothing stays linked.
-- **Download all data** saves everything to one file at any time. Without an account it's **Backup**, and **Restore** brings it back (with one-step undo).
+- **Download all data** saves everything to one file at any time. Without an account it's **Backup**, and **Restore** brings it back (with one-step undo). Signed in or not, **Import documents from backup** adds a file's documents as copies in a new folder, replacing nothing.
 - **Secure storage** locks your AI keys with a passphrase.
 - **No analytics or tracking.** Error reports (on by default, switch off in Settings → About) never include your content, account or IP address. Every font is served by Sakura itself.
 - **Delete your account** and everything it has in the cloud goes with it: documents, version history, settings and profile.
