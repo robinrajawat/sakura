@@ -4857,14 +4857,14 @@ html.calm-layout #sb-auto-rewrite-chip.is-quiet:hover,html.calm-layout #sb-auto-
 <li>Share → Export as → PDF saves the whole document as a PDF file, with notes, threads, tables and images (signed out or offline, or once the day's PDF files are used up, the print dialog opens: choose Save as PDF). Cover page and PDF mark are in Settings → Documents</li>
 <li>Share → Send a copy (signed in) gives another Sakura user their own copy to edit and keep: type the exact email their account uses (it must be verified). It arrives in their notifications with Preview and Decline; they see it before choosing Add to my documents, and nothing is added until they do. Decline can be undone for a few seconds</li>
 <li>Share → Export as → Markdown saves the document as a .md file other notes apps open: headings, nested rows, To-Dos, notes, tables, bold, italic, strikethrough and links. Pictures, diagrams, threads and remarks are listed by name only (PDF keeps them). OPML saves the outline for other outliners</li>
-<li>The File Explorer's + → Import (.md, .opml)… opens a Markdown or OPML file as a new document, or drop one on the File Explorer or the page. Headings nest, lists become rows, prose right under a heading becomes its note, and anything Markdown-only (math, HTML) comes in as plain text</li>
+<li>The File Explorer's + → Import (.md, .opml, backup)… opens a Markdown or OPML file as a new document, or drop one on the File Explorer or the page. Headings nest, lists become rows, prose right under a heading becomes its note, and anything Markdown-only (math, HTML) comes in as plain text</li>
 </ul>
 </div>
           <div class="help-section" data-cat="documents">
 <h4>Your account and backup</h4>
 <ul>
-<li>Signed in, your documents, folders, To-Dos and settings are kept in your account and on every device you sign in on, with version history. The top line says when something is still saving, offline or not synced</li>
-<li>If two devices change a document at the same time, the copy saved first is kept, thread entries from both are kept, and your other edits are in Version history (a message says so)</li>
+<li>Signed in, your documents, folders, To-Dos and settings are kept in your account and on every device you sign in on, with version history. The top line says when something is still saving, offline or not synced, and "Updating…" while it checks for changes from your other devices (they show when you stop typing)</li>
+<li>If two devices change a document at the same time, both sets of changes are merged; only where both changed the same thing is the other device's kept, with yours in Version history (a message says so)</li>
 <li>Without an account everything stays in this browser, and the top line says "Only on this device"</li>
 <li>Settings → Data &amp; backup → Download all data saves everything to one file. Without an account it's Backup all data, and Restore reads a backup back. Import documents from backup (also the File Explorer's + → Import) adds a backup's documents as copies in a new folder, replacing nothing</li>
 </ul>
@@ -21155,8 +21155,29 @@ function docSaveState(){
   if(navigator.onLine===false)return 'offline';
   if(_syncLastStatus==='error')return 'error';
   if(_syncInFlightKeys.has('doc:'+currentDocId)||_syncPushQueue.has('doc:'+currentDocId)||(typeof _docConflictWaitsForTyping!=='undefined'&&_docConflictWaitsForTyping.has(currentDocId)))return 'saving';
+  if(docCatchUpShowing())return 'updating';
   return 'saved';
 }
+// Checking the account for newer copies when the page opens or comes back (owner 2026-12-18:
+// "If the document is being synced... we should show it somehow"). The copy on this device shows
+// at once, as in Notion or Apple Notes, and the top line says "Updating…" while the check runs:
+// only after half a second (most checks find nothing, so it doesn't flicker) and for at most 20
+// seconds (a slow network doesn't leave it on). It also stays while another device's newer copy
+// waits for you to stop typing (applyIncomingToOpenDocNow), since the screen isn't current yet.
+let _docCatchUpSince=0;
+const DOC_CATCHUP_SHOW_AFTER_MS=500, DOC_CATCHUP_SHOW_MAX_MS=20000;
+function docCatchUpShowing(){
+  if(_incomingWaitsForTyping&&_incomingWaitsForTyping.id===currentDocId)return true;
+  if(!_docCatchUpSince)return false;
+  const t=Date.now()-_docCatchUpSince;
+  return t>=DOC_CATCHUP_SHOW_AFTER_MS&&t<DOC_CATCHUP_SHOW_MAX_MS;
+}
+function startDocCatchUp(){
+  _docCatchUpSince=Date.now();
+  setTimeout(renderDocSaveState,DOC_CATCHUP_SHOW_AFTER_MS+20);
+  setTimeout(renderDocSaveState,DOC_CATCHUP_SHOW_MAX_MS+20);
+}
+function endDocCatchUp(){ _docCatchUpSince=0; renderDocSaveState(); }
 function renderDocSaveState(){
   const b=el('doc-save-state'); if(!b)return;
   const st=docSaveState();
@@ -21166,6 +21187,7 @@ function renderDocSaveState(){
     offline:{icon:'offline',text:'Offline',tip:'Your edits are saved on this device and go to your account when you\u2019re back online'},
     error:{icon:'offline',text:'Not synced',tip:'Couldn\u2019t save to your account yet; trying again. Click to try now'},
     saving:{icon:'cloud',text:'Saving\u2026',tip:'Saving to your account'},
+    updating:{icon:'cloud',text:'Updating\u2026',tip:_incomingWaitsForTyping&&_incomingWaitsForTyping.id===currentDocId?'Changes from another device show when you stop typing':'Checking your account for changes from your other devices'},
     saved:{icon:'cloud',text:'',tip:'Saved to your account'}
   }[st];
   b.className='doc-save-state is-'+st;
@@ -21518,7 +21540,8 @@ async function applyIncomingToOpenDocNow(mod,db,ownerUid,id,cloud){
   try{
     // An older copy than the one already applied (they can arrive out of order): nothing to do.
     { const known=getDocBaseRev(id); if(known!==undefined&&readDocRev(cloud.rev)>0&&readDocRev(cloud.rev)<=known)return true; }
-    if(typingInOpenDoc()||activeTabDocId!==id)return false;
+    if(activeTabDocId!==id)return false;
+    if(typingInOpenDoc()){ applyIncomingWhenTypingStops(mod,db,ownerUid,id,cloud); return false; }
     const {updatedAt,rev,lastDevice,...raw}=cloud;
     const before=currentDocRevisionContent();
     const merged=await mergeDocCopies(id,before,raw);
@@ -21527,9 +21550,11 @@ async function applyIncomingToOpenDocNow(mod,db,ownerUid,id,cloud){
     // device's copy is kept in Version history first (as when a save collides).
     if(merged.conflicts&&!await recordDocRevision(id,before,'Your changes on this device',{dedupe:true}))return false;
     // Re-check after the awaits: typing may have started, or another document been opened.
-    if(typingInOpenDoc()||currentDocId!==id||activeTabDocId!==id)return false;
+    if(currentDocId!==id||activeTabDocId!==id)return false;
+    if(typingInOpenDoc()){ applyIncomingWhenTypingStops(mod,db,ownerUid,id,cloud); return false; }
     const theirs=merged.mineDiagrams?raw:await hydrateCloudDocBlobs(mod,db,ownerUid,id,raw);
-    if(typingInOpenDoc()||currentDocId!==id)return false;
+    if(currentDocId!==id)return false;
+    if(typingInOpenDoc()){ applyIncomingWhenTypingStops(mod,db,ownerUid,id,cloud); return false; }
     const docData={...merged.doc,diagrams:merged.mineDiagrams?merged.doc.diagrams:theirs.diagrams};
     const addedEntries=mergeMyThreadEntriesInto(id,docData,remapThreadAnchors({remarks:before.remarks,remarkTombstones:docRemarkTombstones(id)},merged.idRemap));
     // What changes on screen, to glow briefly.
@@ -21559,11 +21584,32 @@ async function applyIncomingToOpenDocNow(mod,db,ownerUid,id,cloud){
     ensureSelection(); render(); renderSidebar();
     if(pane)pane.scrollTop=scroll;
     changedIds.forEach(rid=>{ const row=pane&&pane.querySelector('[data-id="'+CSS.escape(rid)+'"]'); if(row){ row.classList.remove('row-updated'); void row.offsetWidth; row.classList.add('row-updated'); } });
+    if(_incomingWaitsForTyping&&_incomingWaitsForTyping.id===id&&readDocRev(_incomingWaitsForTyping.cloud.rev)<=readDocRev(rev)){ _incomingWaitsForTyping=null; renderDocSaveState(); }
     if(merged.changed||addedEntries)queueSync('doc',id); // this device's own unsent changes go up, merged
     if(merged.conflicts)showActionToast('Merged with changes from another device. Where you both changed the same thing, theirs was kept; yours is in Version history.','Version history',()=>openVersionHistory(id),8000);
     else if(changedIds.length&&Date.now()-(_liveUpdateToastAt[id]||0)>60000){ _liveUpdateToastAt[id]=Date.now(); showToast('Updated from '+(lastDevice||'another device')); } // at most once a minute
     return true;
   }catch(e){ console.warn('[sakura] could not apply the other device\'s changes live:',e); return false; }
+}
+// Another device's copy that arrived while you were typing: applied once you stop (leave the row,
+// note or title), rather than only at this device's next save (owner 2026-12-18: on an iPhone the
+// page often comes back with the caret still in a row, and the change never showed). Only the
+// newest waits; it goes if another document is opened (that one loads its own copy).
+var _incomingWaitsForTyping=null;
+let _incomingWaitTimer=null;
+function applyIncomingWhenTypingStops(mod,db,ownerUid,id,cloud){
+  const w=_incomingWaitsForTyping;
+  if(!w||w.id!==id||readDocRev(cloud.rev)>=readDocRev(w.cloud.rev))_incomingWaitsForTyping={mod,db,ownerUid,id,cloud};
+  renderDocSaveState();
+  if(_incomingWaitTimer)return;
+  _incomingWaitTimer=setInterval(()=>{
+    const w=_incomingWaitsForTyping;
+    if(w&&w.id===currentDocId&&w.id===activeTabDocId&&typingInOpenDoc())return;
+    clearInterval(_incomingWaitTimer); _incomingWaitTimer=null;
+    _incomingWaitsForTyping=null;
+    if(w&&w.id===currentDocId&&w.id===activeTabDocId)applyIncomingToOpenDoc(w.mod,w.db,w.ownerUid,w.id,w.cloud).finally(renderDocSaveState);
+    else renderDocSaveState();
+  },1000);
 }
 const _conflictNotKeptToastShown=new Set();
 // Documents whose push met another device's copy while you were typing in them. Settling it ends
@@ -22851,10 +22897,14 @@ function setFirstSyncInert(on){
 }
 window.addEventListener('offline',()=>{ if(_firstSync)renderFirstSync(); });
 window.addEventListener('online',()=>{ if(_firstSync){ _firstSync.lastProgressAt=Date.now(); renderFirstSync(); pullAndMergeFromCloud(true); } });
-async function pullAndMergeFromCloud(isInitial=false){
+async function pullAndMergeFromCloud(isInitial=false,catchUp=isInitial){
   if(!currentUser)return;
   const now=Date.now(); if(!isInitial&&now-_lastPullAt<15000)return; // throttle: focus-spam guard (initial sign-in pull always runs)
   _lastPullAt=now;
+  if(catchUp)startDocCatchUp(); // the page opening or coming back: "Updating…" while it checks
+  try{ return await pullAndMergeFromCloudNow(isInitial); }finally{ if(catchUp)endDocCatchUp(); }
+}
+async function pullAndMergeFromCloudNow(isInitial){
   // If a Restore-from-backup just happened (see importAllDataFromPayload), this device's local
   // storage was just wholesale-replaced by a backup file of unknown age. The very first pull
   // after that MUST be reconcile-only: pull whatever the cloud already has, but do NOT push
@@ -22978,7 +23028,7 @@ async function pullAndMergeFromCloud(isInitial=false){
   }
 }
 document.addEventListener('visibilitychange',()=>{
-  if(document.visibilityState==='visible'&&currentUser)pullAndMergeFromCloud();
+  if(document.visibilityState==='visible'&&currentUser)pullAndMergeFromCloud(false,true);
 });
 
 // === Phase 3: realtime cross-device sync ===
