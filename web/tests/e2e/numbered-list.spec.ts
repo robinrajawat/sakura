@@ -198,3 +198,24 @@ test('a pasted 1. 2. 3. list comes in numbered, as text or as formatted text', a
   expect(r.pasted).toEqual(['Plan', 'Build', 'Ship']);
   expect(await nums(page)).toContain('3.');
 });
+
+// Owner 2026-12-18: as in Google Docs and Word, the first Backspace at the start of a numbered row
+// gives it its dot back (as a checkbox row already lost its box); the next one merges as usual.
+test('Backspace at the start of a numbered row first gives it its dot back, then merges', async ({ page }) => {
+  await select(page, [5]);
+  await page.keyboard.press(MOD + '+Shift+7');
+  expect((await flags(page))[4]).toBe(true);
+  await page.locator('.node-row[data-id="5"] .node-label').click();
+  await page.keyboard.press('Home');
+  await page.keyboard.press('Backspace');
+  expect(await page.evaluate(() => (window as any).eval('[nodes.length, nodes[4].text, !!nodes[4].numberedItem, editingId]'))).toEqual([7, 'EWM determines the storage process', false, 5]);
+  // Ctrl/Cmd+Z brings the number back
+  await page.keyboard.press('Escape');
+  await page.keyboard.press(MOD + '+z');
+  expect((await flags(page))[4]).toBe(true);
+  // A plain row merges with the row above on the first Backspace, as before.
+  await page.locator('.node-row[data-id="6"] .node-label').click();
+  await page.keyboard.press('Home');
+  await page.keyboard.press('Backspace');
+  expect(await page.evaluate(() => (window as any).eval('nodes.length'))).toBe(6);
+});
