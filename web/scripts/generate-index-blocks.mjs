@@ -629,6 +629,15 @@ initAiProvidersState({
     footer: ''
   },
   {
+    // Register (Show as › Cards & records › Register): which rows are group headings and which
+    // columns are the ID, title, main text and notes. index.html's renderRegisterHtml draws it.
+    // No production wiring needed -- pure functions.
+    name: 'register',
+    sourceFile: 'src/utils/register.ts',
+    testFile: 'tests/unit/register.test.ts',
+    footer: ''
+  },
+  {
     // API request tables (Field | Value shown as a request card): reading the cells as a request,
     // the full URL, pretty JSON and Copy as cURL. index.html's renderApiRequestHtml draws the card.
     name: 'apiRequest',

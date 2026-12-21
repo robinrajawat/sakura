@@ -76,6 +76,7 @@ test('disabled displays show their reason; Lanes by Release / Phase groups the t
     ['# Cards & records', ''],
     ['Cards', 'Cards need numbers in the second column'],
     ['Row cards', ''],
+    ['Register', ''],
     ['# Track work', ''],
     ['Status board', 'A status board needs a Status column'],
     // Only the repeating column is offered, with a preview of its lanes.

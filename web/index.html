@@ -1853,6 +1853,21 @@ body:not(.theme-dark) [data-mx]{color:color-mix(in srgb,var(--mx) 75%,#000)}
 .pv-rc-label{font:600 10.5px 'Inter',sans-serif;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);margin-bottom:2px}
 .pv-rc-value{font:400 13px/1.45 'Inter',sans-serif;color:var(--fg);overflow-wrap:anywhere}
 .pv-rc-value b,.pv-rc-value strong{font-weight:600}
+/* Register (Show as › Register): numbered items read top to bottom, each a full-width block, with
+   group rows as small headings. Prints without columns, so nothing is squeezed on A4. */
+.pv-register{width:100%;display:flex;flex-direction:column;cursor:context-menu;font:400 14px/1.5 'Inter',sans-serif;color:var(--fg)}
+.pv-rg-group{display:flex;align-items:baseline;gap:6px;margin:18px 0 2px;padding-bottom:6px;border-bottom:1px solid color-mix(in srgb,var(--fg) 22%,var(--border));font:600 12px/1.35 'Inter',sans-serif;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);break-after:avoid;page-break-after:avoid}
+.pv-rg-group:first-child{margin-top:2px}
+.pv-rg-item{padding:11px 0 12px;border-bottom:1px solid color-mix(in srgb,var(--border) 70%,transparent);display:flex;flex-direction:column;gap:5px;min-width:0;break-inside:avoid;page-break-inside:avoid}
+.pv-rg-item:has(+ .pv-rg-group),.pv-rg-item:last-child{border-bottom:none}
+.pv-rg-head{display:flex;align-items:baseline;flex-wrap:wrap;column-gap:6px;font-weight:600;line-height:1.35}
+.pv-rg-id{white-space:nowrap;font-variant-numeric:tabular-nums;color:var(--accent)}
+.pv-rg-group .pv-rg-id{color:inherit}
+.pv-rg-sep{color:var(--hint);font-weight:400}
+.pv-rg-title,.pv-rg-body,.pv-rg-note-text{overflow-wrap:anywhere;min-width:0}
+.pv-rg-body b,.pv-rg-body strong,.pv-rg-note-text b,.pv-rg-note-text strong{font-weight:600}
+.pv-rg-note{margin-top:2px;padding:6px 10px;border-left:2px solid color-mix(in srgb,var(--accent) 35%,var(--border));background:color-mix(in srgb,var(--fg) 3%,transparent);border-radius:0 6px 6px 0;font-size:13px;color:color-mix(in srgb,var(--fg) 82%,var(--muted));-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.pv-rg-label{font:600 10.5px 'Inter',sans-serif;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);margin-bottom:2px}
 .pv-proscons{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;width:100%;align-items:start;cursor:context-menu;break-inside:avoid;page-break-inside:avoid}
 .pv-pc-col{--pc:var(--fc-green);border:1px solid color-mix(in srgb,var(--pc) 30%,var(--border));border-top:3px solid var(--pc);border-radius:12px;padding:10px 12px 12px;background:color-mix(in srgb,var(--pc) 5%,var(--bg));min-width:0;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .pv-pc-col.cons{--pc:var(--fc-red)}
@@ -7502,6 +7517,40 @@ function renderRowCardsHtml(table){
   const n=cards.length, cols=n<=4?n:(n%4===0?4:3);
   return `<div class="pv-rowcards-box"><div class="pv-rowcards" data-cols="${cols}">${cards.join('')}</div></div>`;
 }
+// Register (owner 2026-12-21): a table of requirements, risks or decisions read top to bottom like a
+// document: each row a full-width block (ID · title, the main text, labelled notes), and a row with
+// only its first two cells filled a group heading. Row cards' grid suits records compared side by
+// side; this suits numbered items read in order, and prints on A4 without squeezed columns.
+// Layout decisions in src/utils/register.ts (registerLayout).
+function tableRegisterEligible(table){ return !!table&&tableRegisterLayout(table).ok; }
+function isTableShownAsRegister(table){ return !!(table&&table.getAttribute('data-table-display')==='register'); }
+// Which rows' first two cells are bold: with every other cell empty, such a row is a group heading.
+function registerBoldRows(table){
+  // Every word in the cell is bold; an empty or missing cell doesn't count against the row.
+  const bold=c=>{ if(!c)return true; const w=document.createTreeWalker(c,NodeFilter.SHOW_TEXT); let n; while((n=w.nextNode())){ if(n.textContent.trim()&&!n.parentElement?.closest('b,strong'))return false; } return true; };
+  return [...table.rows].map(r=>{ const c=[...r.cells]; return !!c[0]&&tableCellText(c[0]).trim()!==''&&bold(c[0])&&bold(c[1]); });
+}
+function tableRegisterLayout(table){ return registerLayout(tableTextGrid(table),registerBoldRows(table)); }
+function renderRegisterHtml(table){
+  const lay=tableRegisterLayout(table);
+  if(!lay.ok)return null;
+  const head=tableHeaderRow(table)||table.rows[0];
+  const labels=[...head.cells].map(c=>tableCellText(c).trim());
+  const all=[...table.rows];
+  const cellHtml=c=>{ if(!c||registerBlank(tableCellText(c)))return ''; const k=c.cloneNode(true); k.querySelectorAll(TABLE_HANDLE_SEL).forEach(h=>h.remove()); return sakuraSanitizeRichHtml(k.innerHTML).trim(); };
+  const idTitle=(cells,withTitle)=>{
+    const id=cellHtml(cells[0]), title=withTitle?cellHtml(cells[1]):'';
+    return (id?`<span class="pv-rg-id">${id}</span>`:'')+(id&&title?'<span class="pv-rg-sep" aria-hidden="true">·</span>':'')+(title?`<span class="pv-rg-title">${title}</span>`:'');
+  };
+  const out=lay.rows.map(({kind,row})=>{
+    const cells=[...(all[row]?.cells||[])];
+    if(kind==='group')return `<div class="pv-rg-group" role="heading" aria-level="4">${idTitle(cells,true)}</div>`;
+    const body=lay.bodyCol>=0?cellHtml(cells[lay.bodyCol]):'';
+    const notes=lay.noteCols.map(ci=>{ const v=cellHtml(cells[ci]); return v?`<div class="pv-rg-note">${labels[ci]?`<div class="pv-rg-label">${esc(labels[ci])}</div>`:''}<div class="pv-rg-note-text">${v}</div></div>`:''; }).join('');
+    return `<div class="pv-rg-item"><div class="pv-rg-head">${idTitle(cells,lay.titleCol)}</div>${body?`<div class="pv-rg-body">${body}</div>`:''}${notes}</div>`;
+  });
+  return `<div class="pv-register">${out.join('')}</div>`;
+}
 function renderProsConsHtml(table){
   const info=tableProsConsInfo(table); if(!info)return null;
   const TICK='<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>';
@@ -7685,6 +7734,7 @@ function tableFeatureDisplayHtml(table){
   if(isTableShownAsProsCons(table)&&tableProsConsEligible(table))return renderProsConsHtml(table);
   if(isTableShownAsApi(table)&&tableApiEligible(table))return renderApiRequestHtml(table);
   if(isTableShownAsRowCards(table)&&tableRowCardsEligible(table))return renderRowCardsHtml(table);
+  if(isTableShownAsRegister(table)&&tableRegisterEligible(table))return renderRegisterHtml(table);
   if(isTableFeaturedAsChart(table)){
     // A Cards table edited out of shape (too many rows, text in the value column…) shows as a table.
     const ok=getTableChartType(table)==='cards'?cardsAvailability(tableTextGrid(table)).ok:tableChartability(table).ok;
@@ -7692,7 +7742,7 @@ function tableFeatureDisplayHtml(table){
   }
   return null;
 }
-function isTableFeatured(table){ return isTableShownAsRowCards(table)||isTableShownAsChips(table)||isTableShownAsInline(table)||isTableShownAsProgress(table)||isTableShownAsTimeline(table)||isTableShownAsGantt(table)||isTableShownAsMatrix(table)||isTableShownAsBoard(table)||isTableShownAsProsCons(table)||isTableShownAsApi(table)||isTableFeaturedAsChart(table); }
+function isTableFeatured(table){ return isTableShownAsRowCards(table)||isTableShownAsRegister(table)||isTableShownAsChips(table)||isTableShownAsInline(table)||isTableShownAsProgress(table)||isTableShownAsTimeline(table)||isTableShownAsGantt(table)||isTableShownAsMatrix(table)||isTableShownAsBoard(table)||isTableShownAsProsCons(table)||isTableShownAsApi(table)||isTableFeaturedAsChart(table); }
 function isTableFeaturedAsChart(table){
   return !!(table&&table.getAttribute('data-feature-chart')==='1');
 }
@@ -9109,6 +9159,63 @@ function matrixCellTone(info, value) {
 }
 
 /* GENERATED:matrix:END */
+/* GENERATED:register:START — DO NOT EDIT BY HAND. Source of truth: src/utils/register.ts (tests: tests/unit/register.test.ts). Regenerate with `npm run generate` after changing the source; CI fails if this block drifts from what the generator produces (see .github/workflows/ci.yml and scripts/generate-index-blocks.mjs). */
+/**
+ * Register (Show as › Cards & records › Register, owner 2026-12-21): a table of requirements,
+ * risks, decisions or any numbered items, read top to bottom as a document rather than across
+ * squeezed columns. The first column is the item's ID (DN-01), a short second column its title, the
+ * next column its main text, and any later columns labelled notes under it. A row whose cells after
+ * the first two are all empty and that stands out -- bold, or its title in capitals
+ * ("A | GETTING TO THE DELIVERY | – | –") -- is a group heading; an unfinished item with only an ID
+ * and title ("DN-05 | Returns") stays an item.
+ * Pure decisions only; index.html's renderRegisterHtml draws it.
+ */
+/** A title longer than this reads as text, so column 1 becomes the main text instead. */
+const REGISTER_MAX_TITLE_LENGTH = 100;
+const REGISTER_MAX_ROWS = 300;
+const regText = (c) => String(c ?? '').trim();
+/** Empty, or a dash standing for empty. */
+function registerBlank(c) {
+    return /^[-–—]?$/.test(regText(c));
+}
+/** A title written in capitals ("RECEIVING"): has letters, none of them lower case. */
+function registerCaps(c) {
+    const t = regText(c);
+    return /\p{L}/u.test(t) && t === t.toUpperCase() && t !== t.toLowerCase();
+}
+/**
+ * How a grid (header row first, as tableTextGrid gives it) shows as a register. `bold[i]` says
+ * whether grid row i's first two cells are bold (the app reads it from the cells' formatting).
+ */
+function registerLayout(grid, bold = []) {
+    const none = (reason) => ({ ok: false, reason, rows: [], titleCol: false, bodyCol: -1, noteCols: [] });
+    const cols = Math.max(0, ...grid.map((r) => r.length));
+    if (cols < 2)
+        return none('Needs at least two columns: an ID and its text.');
+    const body = grid.slice(1);
+    if (body.length > REGISTER_MAX_ROWS)
+        return none(`Fits up to ${REGISTER_MAX_ROWS} rows; this has ${body.length}.`);
+    // A group heading needs columns past the title to be empty, so only tables of 3+ columns have them.
+    const isGroup = (r, i) => cols >= 3 && !registerBlank(r[0]) && r.slice(2).every(registerBlank)
+        && (!!bold[i] || registerCaps(r[1]));
+    const rows = [];
+    body.forEach((r, i) => {
+        if (r.every(registerBlank))
+            return;
+        rows.push({ kind: isGroup(r, i + 1) ? 'group' : 'item', row: i + 1 });
+    });
+    const items = rows.filter((r) => r.kind === 'item').map((r) => grid[r.row]);
+    if (!items.length)
+        return none('Needs at least one row with text.');
+    const titleCol = cols >= 3 && items.every((r) => regText(r[1]).length <= REGISTER_MAX_TITLE_LENGTH);
+    const first = titleCol ? 2 : 1;
+    const noteCols = [];
+    for (let c = first + 1; c < cols; c++)
+        noteCols.push(c);
+    return { ok: true, reason: '', rows, titleCol, bodyCol: first < cols ? first : -1, noteCols };
+}
+
+/* GENERATED:register:END */
 /* GENERATED:apiRequest:START — DO NOT EDIT BY HAND. Source of truth: src/utils/apiRequest.ts (tests: tests/unit/apiRequest.test.ts). Regenerate with `npm run generate` after changing the source; CI fails if this block drifts from what the generator produces (see .github/workflows/ci.yml and scripts/generate-index-blocks.mjs). */
 /**
  * API request tables (owner, 2026-10-30: document API calls in specs, not run them).
@@ -10748,7 +10855,7 @@ function buildTableEditItems(table,cell,commit){
 // and the read-only display-mode menu (buildNodeTableObject) -- letting someone feature a table as
 // a chart or Cards without first having to enter edit mode at all.
 // The table's display: one "Show as ›" submenu grouped by purpose -- Table & lists (Table, Inline,
-// Chips), Cards & records (Cards, Row cards), Track work (Status board, Lanes by…, Progress bars), Timeline
+// Chips), Cards & records (Cards, Row cards, Register), Track work (Status board, Lanes by…, Progress bars), Timeline
 // (Vertical, Horizontal, Gantt), Compare & decide (Matrix, Pros & cons), Chart (the chart shapes) and
 // Technical (API request) -- then its options in a fixed order — Heat-map (a table), title
 // (a chart or Cards), size (a chart). Anything that doesn't apply is listed but disabled, with the
@@ -10761,6 +10868,7 @@ function currentTableDisplay(table){
   if(isTableShownAsProsCons(table))return 'proscons';
   if(isTableShownAsApi(table))return 'api';
   if(isTableShownAsRowCards(table))return 'rowcards';
+  if(isTableShownAsRegister(table))return 'register';
   if(isTableShownAsTimeline(table))return isTimelineHorizontal(table)?'timeline:horizontal':'timeline';
   if(isTableShownAsGantt(table))return 'gantt';
   if(isTableShownAsMatrix(table))return 'matrix';
@@ -10778,11 +10886,11 @@ function setTableDisplay(table,mode){
   else table.removeAttribute('data-timeline-layout');
   if(mode==='chips'){ setTableChips(table,true); return; }
   if(mode==='progress'){ setTableProgress(table,true); return; }
-  if(mode==='timeline'||mode==='timeline:horizontal'||mode==='gantt'||mode==='matrix'||mode==='board'||mode==='proscons'||mode==='api'||mode==='inline'||mode==='rowcards'){
+  if(mode==='timeline'||mode==='timeline:horizontal'||mode==='gantt'||mode==='matrix'||mode==='board'||mode==='proscons'||mode==='api'||mode==='inline'||mode==='rowcards'||mode==='register'){
     const attr=mode.startsWith('timeline')?'timeline':mode;
     table.setAttribute('data-table-display',attr); table.removeAttribute('data-feature-chart'); table.removeAttribute('data-chart-type');
     table.removeAttribute('data-heatmap'); table.removeAttribute('data-heatmap-reverse');
-    showToast({timeline:'Showing as timeline',gantt:'Showing as Gantt',matrix:'Showing as matrix',board:'Showing as status board',proscons:'Showing as pros & cons',api:'Showing as API request',inline:'Showing inline',rowcards:'Showing as row cards'}[attr]); return;
+    showToast({timeline:'Showing as timeline',gantt:'Showing as Gantt',matrix:'Showing as matrix',board:'Showing as status board',proscons:'Showing as pros & cons',api:'Showing as API request',inline:'Showing inline',rowcards:'Showing as row cards',register:'Showing as register'}[attr]); return;
   }
   table.removeAttribute('data-table-display');
   if(mode==='table'){ table.removeAttribute('data-feature-chart'); table.removeAttribute('data-chart-type'); showToast('Showing as table'); return; }
@@ -10828,6 +10936,7 @@ function buildChartFeatureItems(table,commit,figure){
     {heading:'Cards & records'},
     opt('cards','Cards',typeAvail.cards.ok,typeAvail.cards.reason),
     opt('rowcards','Row cards',tableRowCardsEligible(table),'Needs a header row and at least one row below it.'),
+    opt('register','Register',tableRegisterEligible(table),tableRegisterLayout(table).reason),
     {heading:'Track work'},
     opt('board','Status board',!!tableStatusBoardInfo(table,true),'A status board needs a Status column (e.g. Open, In progress, Blocked, Done) and at least two items.'),
     ...laneItems,
@@ -29765,6 +29874,7 @@ const TABLE_DISPLAY_HINTS = {
     inline: { label: 'Inline', attrs: { 'data-table-display': 'inline' } },
     cards: { label: 'Cards', attrs: { 'data-feature-chart': '1', 'data-chart-type': 'cards' } },
     rowcards: { label: 'Row cards', attrs: { 'data-table-display': 'rowcards' } },
+    register: { label: 'Register', attrs: { 'data-table-display': 'register' } },
     progress: { label: 'Progress bars', attrs: { 'data-table-display': 'progress' } },
     board: { label: 'Status board', attrs: { 'data-table-display': 'board' } },
     proscons: { label: 'Pros & cons', attrs: { 'data-table-display': 'proscons' } },
@@ -29786,7 +29896,7 @@ function tdhSquash(s) {
 }
 /** Other spellings people (and assistants) write. */
 const TABLE_DISPLAY_ALIASES = {
-    table: 'table', plaintable: 'table', card: 'cards', kpicards: 'cards', rowcard: 'rowcards',
+    table: 'table', plaintable: 'table', card: 'cards', kpicards: 'cards', rowcard: 'rowcards', requirements: 'register', requirementslist: 'register', registerlist: 'register',
     progress: 'progress', progressbar: 'progress', board: 'board', statusboard: 'board', kanban: 'board',
     prosandcons: 'proscons', proscons: 'proscons', api: 'api', apirequest: 'api', verticaltimeline: 'timeline',
     ganttchart: 'gantt', roadmap: 'gantt', raci: 'matrix', racimatrix: 'matrix', racichart: 'matrix', riskmatrix: 'matrix', comparison: 'matrix', comparisonmatrix: 'matrix',

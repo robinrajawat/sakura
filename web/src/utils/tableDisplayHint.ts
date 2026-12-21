@@ -17,6 +17,7 @@ const TABLE_DISPLAY_HINTS: Record<string, { label: string; attrs: Record<string,
   inline: { label: 'Inline', attrs: { 'data-table-display': 'inline' } },
   cards: { label: 'Cards', attrs: { 'data-feature-chart': '1', 'data-chart-type': 'cards' } },
   rowcards: { label: 'Row cards', attrs: { 'data-table-display': 'rowcards' } },
+  register: { label: 'Register', attrs: { 'data-table-display': 'register' } },
   progress: { label: 'Progress bars', attrs: { 'data-table-display': 'progress' } },
   board: { label: 'Status board', attrs: { 'data-table-display': 'board' } },
   proscons: { label: 'Pros & cons', attrs: { 'data-table-display': 'proscons' } },
@@ -41,7 +42,7 @@ function tdhSquash(s: string): string {
 
 /** Other spellings people (and assistants) write. */
 const TABLE_DISPLAY_ALIASES: Record<string, string> = {
-  table: 'table', plaintable: 'table', card: 'cards', kpicards: 'cards', rowcard: 'rowcards',
+  table: 'table', plaintable: 'table', card: 'cards', kpicards: 'cards', rowcard: 'rowcards', requirements: 'register', requirementslist: 'register', registerlist: 'register',
   progress: 'progress', progressbar: 'progress', board: 'board', statusboard: 'board', kanban: 'board',
   prosandcons: 'proscons', proscons: 'proscons', api: 'api', apirequest: 'api', verticaltimeline: 'timeline',
   ganttchart: 'gantt', roadmap: 'gantt', raci: 'matrix', racimatrix: 'matrix', racichart: 'matrix', riskmatrix: 'matrix', comparison: 'matrix', comparisonmatrix: 'matrix',
