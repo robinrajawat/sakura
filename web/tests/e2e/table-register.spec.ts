@@ -12,9 +12,9 @@ const KNOWN_NOISE = /ServiceWorker|cdnjs\.cloudflare\.com|cdn\.jsdelivr\.net|emb
 const T = '<table><tr><th>#</th><th>Requirement</th><th>What it means</th><th>Workshop notes</th></tr>'
   + '<tr><td><b>A</b></td><td><b>Getting to the delivery</b></td><td>–</td><td></td></tr>'
   + '<tr><td>DN-01</td><td>Deliveries to receive</td><td>The customer sees the deliveries waiting.</td><td></td></tr>'
-  + '<tr><td>DN-02</td><td>Open a delivery from the label</td><td>The QR opens that delivery note.</td><td><b>Workshop 2:</b> agreed.</td></tr>'
+  + '<tr><td>DN-02</td><td>Open a delivery from the label</td><td>The QR opens that delivery note.</td><td><b>Workshop 2:</b> agreed, web and app both.</td></tr>'
   + '<tr><td>B</td><td>RECEIVING</td><td></td><td></td></tr>'
-  + '<tr><td>DN-04</td><td>Receive line by line</td><td>Each line is marked received.</td><td>Serial numbers?</td></tr></table>';
+  + '<tr><td>DN-04</td><td>Receive line by line</td><td>Each line is marked received.</td><td>Serial numbers? Ask the warehouse.</td></tr></table>';
 
 test.beforeEach(async ({ page }) => {
   await page.addInitScript((t) => {
@@ -81,4 +81,26 @@ test('Register: an unfinished item with only an ID and title stays an item', asy
   // Bold (A) and capitals (B) make headings; DN-05 is plain, so it stays a requirement.
   await expect(page.locator('.pv-rg-group .pv-rg-id')).toHaveText(['A', 'B']);
   await expect(page.locator('.pv-rg-item .pv-rg-id')).toHaveText(['DN-01', 'DN-02', 'DN-04', 'DN-05']);
+});
+
+test('Register: short columns as a detail line; double-click edits the table, then it shows as Register again', async ({ page }) => {
+  const R = '<table data-table-display="register"><tr><th>Risk</th><th>Title</th><th>Impact</th><th>Owner</th><th>Mitigation</th></tr>'
+    + '<tr><td>R-1</td><td>Customer has no app</td><td>High</td><td>Jann</td><td>Web fallback for every QR code.</td></tr>'
+    + '<tr><td>R-2</td><td>Serial numbers missing</td><td>Medium</td><td></td><td>Ask the warehouse.</td></tr></table>';
+  await page.setViewportSize({ width: 1400, height: 900 });
+  await page.goto('file://' + indexPath);
+  // @ts-expect-error -- bare globals from index.html
+  await page.evaluate((t) => { nodes[0].tables[0] = t; render(); }, R);
+  const items = page.locator('.pv-register .pv-rg-item');
+  await expect(items.first().locator('.pv-rg-meta-label')).toHaveText(['Impact', 'Owner']);
+  await expect(items.first().locator('.pv-rg-meta')).toContainText('High');
+  await expect(items.first().locator('.pv-rg-body')).toHaveText('Web fallback for every QR code.');
+  // An empty detail is left out.
+  await expect(items.nth(1).locator('.pv-rg-meta-label')).toHaveText(['Impact']);
+
+  await page.locator('.pv-register').dblclick();
+  await expect(page.locator('.node-table-line.editing table td').first()).toBeVisible();
+  await page.keyboard.press('Escape');
+  await page.mouse.click(5, 5);
+  await expect(page.locator('.pv-register')).toHaveCount(1);
 });
