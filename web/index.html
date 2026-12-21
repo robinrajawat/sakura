@@ -1715,6 +1715,9 @@ body:has(#diagram-viewer.open) .sb-context-menu,body:has(#node-image-viewer.open
 .pv-table-figure table.tbl-polished td,.pv-table-figure table.tbl-polished th{border-left-color:transparent;border-right-color:transparent;border-top-color:transparent;border-bottom-color:color-mix(in srgb,var(--border) 70%,transparent)}
 .pv-table-figure table.tbl-polished th{background:transparent;color:var(--muted);border-bottom-color:color-mix(in srgb,var(--fg) 22%,var(--border))}
 .pv-table-figure table.tbl-polished td.tbl-empty::after{content:'\2013';color:var(--hint)}
+/* PDF only: a cell holding one short code (DN-01) keeps it on one line; its column takes the room.
+   Not on screen, where a dragged column width is the person's own choice. */
+@media print{.pv-table-figure table.tbl-polished td.tbl-token{white-space:nowrap}}
 .pv-table-figure table.tbl-grouped tr.tbl-group-start>td{border-top:1.5px solid var(--border)}
 .pv-table-figure table.tbl-grouped td.tbl-group-cell{vertical-align:top}
 .pv-table-figure .tbl-grp-code{display:block;font-weight:600}
@@ -7622,7 +7625,10 @@ function applyTableDisplayPolish(table){
   table.classList.add('tbl-polished');
   tableBodyRows(table).forEach(r=>[...r.cells].forEach(c=>{
     if(c.querySelector('img,svg,table'))return;
-    if(isBlankCellText(c.textContent)){ c.textContent=''; c.classList.add('tbl-empty'); }
+    if(isBlankCellText(c.textContent)){ c.textContent=''; c.classList.add('tbl-empty'); return; }
+    // A short code on its own (DN-01, REQ-12, v2.4) never splits across lines in the PDF, where a
+    // column is narrower than on screen and "DN-01" broke at its hyphen (owner 2026-12-21).
+    const t=(c.textContent||'').trim(); if(t&&t.length<=14&&!/\s/.test(t))c.classList.add('tbl-token');
   }));
   if(!isTableGroupRows(table))return;
   const body=tableDataRows(table); if(body.length<2)return;
