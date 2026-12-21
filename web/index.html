@@ -1857,7 +1857,7 @@ body:not(.theme-dark) [data-mx]{color:color-mix(in srgb,var(--mx) 75%,#000)}
    group rows as small headings. Prints without columns, so nothing is squeezed on A4. */
 .pv-register{width:100%;display:flex;flex-direction:column;cursor:context-menu;font:400 14px/1.5 'Inter',sans-serif;color:var(--fg)}
 .pv-rg-group{display:flex;align-items:baseline;gap:6px;margin:18px 0 2px;padding-bottom:6px;border-bottom:1px solid color-mix(in srgb,var(--fg) 22%,var(--border));font:600 12px/1.35 'Inter',sans-serif;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);break-after:avoid;page-break-after:avoid}
-.pv-rg-group:first-child{margin-top:2px}
+.pv-rg-group:first-child{margin-top:6px}
 .pv-rg-item{padding:11px 0 12px;border-bottom:1px solid color-mix(in srgb,var(--border) 70%,transparent);display:flex;flex-direction:column;gap:5px;min-width:0;break-inside:avoid;page-break-inside:avoid}
 .pv-rg-item:has(+ .pv-rg-group),.pv-rg-item:last-child{border-bottom:none}
 .pv-rg-head{display:flex;align-items:baseline;flex-wrap:wrap;column-gap:6px;font-weight:600;line-height:1.35}
@@ -1867,6 +1867,10 @@ body:not(.theme-dark) [data-mx]{color:color-mix(in srgb,var(--mx) 75%,#000)}
 .pv-rg-title,.pv-rg-body,.pv-rg-note-text{overflow-wrap:anywhere;min-width:0}
 .pv-rg-body b,.pv-rg-body strong,.pv-rg-note-text b,.pv-rg-note-text strong{font-weight:600}
 .pv-rg-note{margin-top:2px;padding:6px 10px;border-left:2px solid color-mix(in srgb,var(--accent) 35%,var(--border));background:color-mix(in srgb,var(--fg) 3%,transparent);border-radius:0 6px 6px 0;font-size:13px;color:color-mix(in srgb,var(--fg) 82%,var(--muted));-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.pv-rg-meta{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:6px;row-gap:2px;margin-top:-2px;font-size:12.5px;color:var(--muted)}
+.pv-rg-meta-item{min-width:0;overflow-wrap:anywhere}
+.pv-rg-meta-label{font:600 10.5px 'Inter',sans-serif;letter-spacing:.05em;text-transform:uppercase;color:var(--hint)}
+.pv-rg-meta-item b,.pv-rg-meta-item strong{font-weight:600}
 .pv-rg-label{font:600 10.5px 'Inter',sans-serif;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);margin-bottom:2px}
 .pv-proscons{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;width:100%;align-items:start;cursor:context-menu;break-inside:avoid;page-break-inside:avoid}
 .pv-pc-col{--pc:var(--fc-green);border:1px solid color-mix(in srgb,var(--pc) 30%,var(--border));border-top:3px solid var(--pc);border-radius:12px;padding:10px 12px 12px;background:color-mix(in srgb,var(--pc) 5%,var(--bg));min-width:0;-webkit-print-color-adjust:exact;print-color-adjust:exact}
@@ -7546,8 +7550,9 @@ function renderRegisterHtml(table){
     const cells=[...(all[row]?.cells||[])];
     if(kind==='group')return `<div class="pv-rg-group" role="heading" aria-level="4">${idTitle(cells,true)}</div>`;
     const body=lay.bodyCol>=0?cellHtml(cells[lay.bodyCol]):'';
+    const meta=lay.metaCols.map(ci=>{ const v=cellHtml(cells[ci]); return v?`<span class="pv-rg-meta-item">${labels[ci]?`<span class="pv-rg-meta-label">${esc(labels[ci])}</span> `:''}${v}</span>`:''; }).filter(Boolean).join('<span class="pv-rg-sep" aria-hidden="true">·</span>');
     const notes=lay.noteCols.map(ci=>{ const v=cellHtml(cells[ci]); return v?`<div class="pv-rg-note">${labels[ci]?`<div class="pv-rg-label">${esc(labels[ci])}</div>`:''}<div class="pv-rg-note-text">${v}</div></div>`:''; }).join('');
-    return `<div class="pv-rg-item"><div class="pv-rg-head">${idTitle(cells,lay.titleCol)}</div>${body?`<div class="pv-rg-body">${body}</div>`:''}${notes}</div>`;
+    return `<div class="pv-rg-item"><div class="pv-rg-head">${idTitle(cells,lay.titleCol)}</div>${meta?`<div class="pv-rg-meta">${meta}</div>`:''}${body?`<div class="pv-rg-body">${body}</div>`:''}${notes}</div>`;
   });
   return `<div class="pv-register">${out.join('')}</div>`;
 }
@@ -9164,7 +9169,8 @@ function matrixCellTone(info, value) {
  * Register (Show as › Cards & records › Register, owner 2026-12-21): a table of requirements,
  * risks, decisions or any numbered items, read top to bottom as a document rather than across
  * squeezed columns. The first column is the item's ID (DN-01), a short second column its title, the
- * next column its main text, and any later columns labelled notes under it. A row whose cells after
+ * first longer column its main text, any other longer columns labelled notes under it, and columns
+ * of short values (Impact: High, Owner: Ana) one quiet line of labelled values under the title. A row whose cells after
  * the first two are all empty and that stands out -- bold, or its title in capitals
  * ("A | GETTING TO THE DELIVERY | – | –") -- is a group heading; an unfinished item with only an ID
  * and title ("DN-05 | Returns") stays an item.
@@ -9172,6 +9178,9 @@ function matrixCellTone(info, value) {
  */
 /** A title longer than this reads as text, so column 1 becomes the main text instead. */
 const REGISTER_MAX_TITLE_LENGTH = 100;
+/** A column whose every value is this short is a detail (High, Ana Berg, 2026-03-01), not text. */
+const REGISTER_MAX_META_LENGTH = 24;
+const REGISTER_MAX_META_WORDS = 3;
 const REGISTER_MAX_ROWS = 300;
 const regText = (c) => String(c ?? '').trim();
 /** Empty, or a dash standing for empty. */
@@ -9188,7 +9197,7 @@ function registerCaps(c) {
  * whether grid row i's first two cells are bold (the app reads it from the cells' formatting).
  */
 function registerLayout(grid, bold = []) {
-    const none = (reason) => ({ ok: false, reason, rows: [], titleCol: false, bodyCol: -1, noteCols: [] });
+    const none = (reason) => ({ ok: false, reason, rows: [], titleCol: false, bodyCol: -1, noteCols: [], metaCols: [] });
     const cols = Math.max(0, ...grid.map((r) => r.length));
     if (cols < 2)
         return none('Needs at least two columns: an ID and its text.');
@@ -9209,10 +9218,16 @@ function registerLayout(grid, bold = []) {
         return none('Needs at least one row with text.');
     const titleCol = cols >= 3 && items.every((r) => regText(r[1]).length <= REGISTER_MAX_TITLE_LENGTH);
     const first = titleCol ? 2 : 1;
-    const noteCols = [];
-    for (let c = first + 1; c < cols; c++)
-        noteCols.push(c);
-    return { ok: true, reason: '', rows, titleCol, bodyCol: first < cols ? first : -1, noteCols };
+    // With a title, a column of short values reads as a detail of it, not as text of its own.
+    const shortValue = (v) => { const t = regText(v); return t.length <= REGISTER_MAX_META_LENGTH && t.split(/\s+/).length <= REGISTER_MAX_META_WORDS; };
+    const short = (c) => titleCol && items.every((r) => shortValue(r[c]));
+    const metaCols = [], textCols = [];
+    for (let c = first; c < cols; c++)
+        (short(c) ? metaCols : textCols).push(c);
+    // Every column short (a small draft): the first is still the main text, not a detail.
+    if (!textCols.length && metaCols.length)
+        textCols.push(metaCols.shift());
+    return { ok: true, reason: '', rows, titleCol, bodyCol: textCols.length ? textCols[0] : -1, noteCols: textCols.slice(1), metaCols };
 }
 
 /* GENERATED:register:END */

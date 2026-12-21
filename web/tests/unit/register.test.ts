@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { registerLayout, registerBlank, registerCaps, REGISTER_MAX_TITLE_LENGTH } from '../../src/utils/register';
+import { registerLayout, registerBlank, registerCaps, REGISTER_MAX_TITLE_LENGTH, REGISTER_MAX_META_LENGTH } from '../../src/utils/register';
 
 const REQS = [
   ['#', 'Requirement', 'What it means', 'Notes'],
@@ -28,6 +28,19 @@ describe('registerLayout', () => {
     expect(l.titleCol).toBe(true);
     expect(l.bodyCol).toBe(2);
     expect(l.noteCols).toEqual([3]);
+    expect(l.metaCols).toEqual([]);
+  });
+
+  it('columns of short values become one line under the title; the first long one is the text', () => {
+    const l = registerLayout([
+      ['Risk', 'Title', 'Impact', 'Owner', 'Mitigation', 'Notes'],
+      ['R-1', 'No app', 'High', 'Jann', 'Web fallback for every QR code we print.', ''],
+      ['R-2', 'Serials', 'Medium', '', 'Ask the warehouse.', 'x'.repeat(REGISTER_MAX_META_LENGTH + 1)],
+      ['R-3', 'Labels', 'Low', 'Ana Berg', 'Reprint them before go-live.', 'Check with logistics']
+    ]);
+    expect(l).toMatchObject({ ok: true, titleCol: true, bodyCol: 4, noteCols: [5], metaCols: [2, 3] });
+    // Four words is a short note, not a detail.
+    expect(registerLayout([['ID', 'T', 'Notes'], ['R1', 'A', 'Agreed: web and app.'], ['R2', 'B', 'Body text here please']]).metaCols).toEqual([]);
   });
 
   it('an item with only an ID and title stays an item unless it stands out', () => {
@@ -62,12 +75,14 @@ describe('registerLayout', () => {
     const l = registerLayout([['ID', 'Description', 'Owner'], ['R1', long, 'Ana'], ['R2', 'Short', 'Raj']]);
     expect(l.titleCol).toBe(false);
     expect(l.bodyCol).toBe(1);
+    // Without a title, short columns stay notes: there is no title line to sit under.
     expect(l.noteCols).toEqual([2]);
+    expect(l.metaCols).toEqual([]);
   });
 
-  it('three columns of ID, title and text have no notes', () => {
-    const l = registerLayout([['ID', 'Title', 'Text'], ['R1', 'One', 'Body']]);
-    expect(l).toMatchObject({ ok: true, titleCol: true, bodyCol: 2, noteCols: [] });
+  it('when every column is short, the first is still the main text', () => {
+    const l = registerLayout([['ID', 'Title', 'Text', 'Owner'], ['R1', 'One', 'Body', 'Ana']]);
+    expect(l).toMatchObject({ ok: true, titleCol: true, bodyCol: 2, noteCols: [], metaCols: [3] });
   });
 
   it('needs two columns and a row with text', () => {
