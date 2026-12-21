@@ -186,11 +186,11 @@ Not built: a Cancel for AI actions (the 90 s timeout, #938, bounds them for now)
 
 ### Latest changes
 
+- **PDF: short codes in table cells stay on one line (2026-12-21, owner: the # column of a requirements table printed "DN-/01").** The PDF page is narrower than the editor, so dragged column widths shrink and a code broke at its hyphen. `applyTableDisplayPolish` marks a cell whose whole text is one word of up to 14 characters `tbl-token`; `@media print` gives it `white-space:nowrap` (screen untouched: a dragged width there is the person's choice). Pinned in pdf-table-codes.spec.
+
 - **"Updating…" and catch-up after typing (2026-12-18, owner: "If the document is being synced... we should show it somehow").** The copy on the device still shows at once (as Notion/Apple Notes); `pullAndMergeFromCloud(isInitial,catchUp)` wraps the old body (now `pullAndMergeFromCloudNow`) and, on sign-in/reload and the visibility pull, sets `_docCatchUpSince`, so `docSaveState` returns `updating` after 500 ms and for at most 20 s. A copy refused by `applyIncomingToOpenDocNow` because you are typing is kept in `_incomingWaitsForTyping` (newest only) and applied once `typingInOpenDoc()` is false (1 s poll), instead of only at this device's next save; the label stays on meanwhile. Help: fixed the stale "Import (.md, .opml)…" and "copy saved first is kept" lines. Pinned in live-merge-open-doc.spec.
 
 - **Tables pasted into a note are cleaned too (2026-12-18, owner: "build the ... note paste clean-up").** The note paste handler records the note's tables before the browser's own rich paste, then in its existing `setTimeout` replaces each new top-level table with `sakuraSanitizeRichHtml(normalizePastedTable(t))`, so Word's borders, shading and widths go as in a row paste. Pinned in paste-table-clean.spec.
-
-- **Catch-up sync updates the open document (2026-12-18, owner: "I changed the title of my document and have updated the content of it. It's not reflected in the iphone safari browser").** `applyIncomingDocData` used to return early for the open document unless the change came live (`if(!viaRealtime)return false`). iPhone Safari drops the live connection in the background, so after coming back (the visibility pull, or a reload whose first snapshot counts as non-live) the open document, and its title in the File Explorer, stayed stale until another document was opened. Catch-up now goes through `applyIncomingToOpenDoc` too: merged on the shared copy, only while nothing is typed; anything else is left for the next save as before. Pinned in live-merge-open-doc.spec.
 
 
 ### In progress / not built
