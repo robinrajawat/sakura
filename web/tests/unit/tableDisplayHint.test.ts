@@ -26,6 +26,8 @@ describe('parseTableDisplayHint', () => {
     expect(parseTableDisplayHint('<!-- show as: Quadrant -->')).toBe('quadrant');
     expect(parseTableDisplayHint('<!-- show as: SWOT -->')).toBe('quadrant');
     expect(parseTableDisplayHint('<!-- show as: 2x2 -->')).toBe('quadrant');
+    expect(parseTableDisplayHint('<!-- show as: 2 by 2 -->')).toBe('quadrant');
+    expect(parseTableDisplayHint('<!-- show as: 3x3 -->')).toBeNull();
   });
   it('ignores other comments and unknown names', () => {
     expect(parseTableDisplayHint('<!-- a note -->')).toBeNull();
