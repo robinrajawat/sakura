@@ -1872,6 +1872,37 @@ body:not(.theme-dark) [data-mx]{color:color-mix(in srgb,var(--mx) 75%,#000)}
 .pv-rg-meta-label{font:600 10.5px 'Inter',sans-serif;letter-spacing:.05em;text-transform:uppercase;color:var(--hint)}
 .pv-rg-meta-item b,.pv-rg-meta-item strong{font-weight:600}
 .pv-rg-label{font:600 10.5px 'Inter',sans-serif;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);margin-bottom:2px}
+/* Quadrant (Show as › Quadrant): a 2×2 drawn as a "+" -- two crossing lines, no boxes (owner
+   2026-12-21: "+ quadrant"). A placed grid's lines are its axes, with arrows and names at the tips
+   (higher goes up and right); a SWOT's are plain. Each quarter holds its name and items. Stays 2×2
+   on a phone: stacking would lose it. */
+.pv-quadrant{width:100%;cursor:context-menu;break-inside:avoid;page-break-inside:avoid}
+.pv-qd-plane{position:relative;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:1fr 1fr;min-width:0}
+.pv-quadrant.mode-placed .pv-qd-plane{padding-top:20px}
+.pv-qd-cell{--qd:var(--fc-gray);padding:12px 18px 16px;min-width:0;min-height:72px}
+.pv-qd-cell:nth-child(n+3){padding-top:16px}
+.pv-qd-cell[data-tone="green"]{--qd:var(--fc-green)}.pv-qd-cell[data-tone="orange"]{--qd:var(--fc-orange)}.pv-qd-cell[data-tone="blue"]{--qd:var(--fc-blue)}.pv-qd-cell[data-tone="red"]{--qd:var(--fc-red)}.pv-qd-cell[data-tone="purple"]{--qd:var(--fc-purple)}
+.pv-qd-head{margin-bottom:6px}
+.pv-qd-title{font:600 13px/1.3 'Inter',sans-serif;color:var(--qd);overflow-wrap:anywhere;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.pv-qd-sub{font:400 11.5px/1.3 'Inter',sans-serif;color:var(--muted);margin-top:1px}
+.pv-qd-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px}
+.pv-qd-list li{position:relative;padding-left:12px;font:400 13px/1.4 'Inter',sans-serif;color:var(--fg);overflow-wrap:anywhere}
+.pv-qd-list li::before{content:'';position:absolute;left:1px;top:.6em;width:5px;height:5px;border-radius:50%;background:var(--qd);-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.pv-qd-list b,.pv-qd-list strong{font-weight:600}
+.pv-qd-empty{color:var(--hint);font-size:13px}
+/* The "+": a vertical and a horizontal line through the middle of the plane. */
+.pv-qd-v,.pv-qd-h{position:absolute;pointer-events:none;background:color-mix(in srgb,var(--fg) 30%,transparent);-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.pv-qd-v{left:50%;top:0;bottom:0;width:1.5px;transform:translateX(-50%)}
+.pv-qd-h{left:0;right:0;top:calc(50% + var(--qd-top,0px) / 2);height:1.5px;transform:translateY(-50%)}
+.pv-quadrant.mode-placed .pv-qd-h{--qd-top:20px;right:6px}
+.pv-quadrant.mode-placed .pv-qd-v{top:6px}
+/* Arrow heads at the high ends, and each axis's name beside its tip. */
+.pv-quadrant.mode-placed .pv-qd-v::before,.pv-quadrant.mode-placed .pv-qd-h::after{content:'';position:absolute;width:7px;height:7px;border:solid color-mix(in srgb,var(--fg) 45%,transparent);border-width:1.5px 1.5px 0 0}
+.pv-quadrant.mode-placed .pv-qd-v::before{left:50%;top:-1px;transform:translateX(-50%) rotate(-45deg)}
+.pv-quadrant.mode-placed .pv-qd-h::after{right:-1px;top:50%;transform:translateY(-50%) rotate(45deg)}
+.pv-qd-y,.pv-qd-x{position:absolute;font:600 10.5px 'Inter',sans-serif;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);white-space:nowrap;pointer-events:none}
+.pv-qd-y{top:0;left:calc(50% + 10px)}
+.pv-qd-x{right:4px;top:calc(50% + 10px - 19px)}
 .pv-proscons{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;width:100%;align-items:start;cursor:context-menu;break-inside:avoid;page-break-inside:avoid}
 .pv-pc-col{--pc:var(--fc-green);border:1px solid color-mix(in srgb,var(--pc) 30%,var(--border));border-top:3px solid var(--pc);border-radius:12px;padding:10px 12px 12px;background:color-mix(in srgb,var(--pc) 5%,var(--bg));min-width:0;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .pv-pc-col.cons{--pc:var(--fc-red)}
@@ -6962,6 +6993,25 @@ function renderGanttHtml(table){
 function tableMatrixEligible(table){ return !!matrixInfo(tableTextGrid(table)).info; }
 function tableMatrixReason(table){ return matrixInfo(tableTextGrid(table)).reason; }
 function isTableShownAsMatrix(table){ return !!(table&&table.getAttribute('data-table-display')==='matrix'); }
+// Quadrant (owner 2026-12-21): a 2×2 -- a SWOT from four list columns, or items placed by two
+// High/Low or number columns (Item | Impact | Effort, with Quick wins / Big bets / Fill-ins / Time
+// sinks). Decisions in src/utils/quadrant.ts (quadrantInfo); this only draws.
+function tableQuadrantEligible(table){ return !!table&&quadrantInfo(tableTextGrid(table)).ok; }
+function isTableShownAsQuadrant(table){ return !!(table&&table.getAttribute('data-table-display')==='quadrant'); }
+function renderQuadrantHtml(table){
+  const q=quadrantInfo(tableTextGrid(table));
+  if(!q.ok)return null;
+  const all=[...table.rows];
+  const cellHtml=c=>{ if(!c)return ''; const k=c.cloneNode(true); k.querySelectorAll(TABLE_HANDLE_SEL).forEach(h=>h.remove()); return sakuraSanitizeRichHtml(k.innerHTML).trim(); };
+  const cells=q.cells.map(c=>{
+    const items=c.items.map(({row,col})=>cellHtml(all[row]?.cells[col])).filter(Boolean);
+    return `<div class="pv-qd-cell" data-tone="${c.tone}"><div class="pv-qd-head"><div class="pv-qd-title">${esc(c.title)}</div>${c.sub?`<div class="pv-qd-sub">${esc(c.sub)}</div>`:''}</div>`
+      +(items.length?`<ul class="pv-qd-list">${items.map(h=>`<li>${h}</li>`).join('')}</ul>`:'<div class="pv-qd-empty">\u2013</div>')+`</div>`;
+  }).join('');
+  const lines='<span class="pv-qd-v" aria-hidden="true"></span><span class="pv-qd-h" aria-hidden="true"></span>';
+  if(q.mode!=='placed')return `<div class="pv-quadrant"><div class="pv-qd-plane">${cells}${lines}</div></div>`;
+  return `<div class="pv-quadrant mode-placed"><div class="pv-qd-plane">${cells}${lines}<span class="pv-qd-y">${esc(q.yLabel)}</span><span class="pv-qd-x">${esc(q.xLabel)}</span></div></div>`;
+}
 function renderMatrixHtml(table){
   const {info}=matrixInfo(tableTextGrid(table)); if(!info)return null;
   const clone=table.cloneNode(true);
@@ -7735,6 +7785,7 @@ function tableFeatureDisplayHtml(table){
   if(isTableShownAsTimeline(table)&&tableTimelineEligible(table))return renderTimelineHtml(table);
   if(isTableShownAsGantt(table)&&tableGanttEligible(table))return renderGanttHtml(table);
   if(isTableShownAsMatrix(table)&&tableMatrixEligible(table))return renderMatrixHtml(table);
+  if(isTableShownAsQuadrant(table)&&tableQuadrantEligible(table))return renderQuadrantHtml(table);
   if(isTableShownAsBoard(table)&&tableStatusBoardEligible(table))return renderStatusBoardHtml(table);
   if(isTableShownAsProsCons(table)&&tableProsConsEligible(table))return renderProsConsHtml(table);
   if(isTableShownAsApi(table)&&tableApiEligible(table))return renderApiRequestHtml(table);
@@ -7747,7 +7798,7 @@ function tableFeatureDisplayHtml(table){
   }
   return null;
 }
-function isTableFeatured(table){ return isTableShownAsRowCards(table)||isTableShownAsRegister(table)||isTableShownAsChips(table)||isTableShownAsInline(table)||isTableShownAsProgress(table)||isTableShownAsTimeline(table)||isTableShownAsGantt(table)||isTableShownAsMatrix(table)||isTableShownAsBoard(table)||isTableShownAsProsCons(table)||isTableShownAsApi(table)||isTableFeaturedAsChart(table); }
+function isTableFeatured(table){ return isTableShownAsRowCards(table)||isTableShownAsQuadrant(table)||isTableShownAsRegister(table)||isTableShownAsChips(table)||isTableShownAsInline(table)||isTableShownAsProgress(table)||isTableShownAsTimeline(table)||isTableShownAsGantt(table)||isTableShownAsMatrix(table)||isTableShownAsBoard(table)||isTableShownAsProsCons(table)||isTableShownAsApi(table)||isTableFeaturedAsChart(table); }
 function isTableFeaturedAsChart(table){
   return !!(table&&table.getAttribute('data-feature-chart')==='1');
 }
@@ -9231,6 +9282,101 @@ function registerLayout(grid, bold = []) {
 }
 
 /* GENERATED:register:END */
+/* GENERATED:quadrant:START — DO NOT EDIT BY HAND. Source of truth: src/utils/quadrant.ts (tests: tests/unit/quadrant.test.ts). Regenerate with `npm run generate` after changing the source; CI fails if this block drifts from what the generator produces (see .github/workflows/ci.yml and scripts/generate-index-blocks.mjs). */
+/**
+ * Quadrant (Show as › Compare & decide › Quadrant, owner 2026-12-21): a 2×2 grid, the shape
+ * consultants and product managers reach for -- a SWOT, an impact/effort grid, a likelihood/impact
+ * risk grid. Two table shapes fit:
+ *
+ * - Lists: exactly four columns, each header a quadrant's name and its cells the items
+ *   (Strengths | Weaknesses | Opportunities | Threats). Read left to right, top to bottom.
+ * - Placed: an item column, then two columns that place it -- the first up or down, the second left
+ *   or right (Item | Impact | Effort). Each holds two levels (High / Low, Yes / No, …) or numbers
+ *   (split halfway between the column's lowest and highest). Higher goes up and to the right.
+ *   Further columns are ignored.
+ *
+ * Pure decisions only; index.html's renderQuadrantHtml draws the grid.
+ */
+const MAX_ITEMS = 120;
+const qText = (c) => String(c ?? '').trim();
+const qBlank = (c) => /^[-–—]?$/.test(qText(c));
+const HIGH = /^(high|h|very high|critical|major|large|big|hard|difficult|yes|y|true|strong|important|urgent|likely|very likely|almost certain|severe)$/i;
+const LOW = /^(low|l|very low|minor|small|little|easy|simple|no|n|false|weak|unimportant|not urgent|unlikely|rare|very unlikely|negligible)$/i;
+/** 1 for a high value, 0 for a low one, or null when the column can't place items. */
+function axisLevels(values) {
+    if (!values.length)
+        return null;
+    if (values.every((v) => HIGH.test(v) || LOW.test(v)))
+        return values.map((v) => (HIGH.test(v) ? 1 : 0));
+    const nums = values.map((v) => Number(v.replace(/,/g, '.').replace(/%$/, '')));
+    if (nums.every((n) => Number.isFinite(n))) {
+        const lo = Math.min(...nums), hi = Math.max(...nums);
+        if (lo === hi)
+            return null;
+        const mid = (lo + hi) / 2;
+        return nums.map((n) => (n > mid ? 1 : 0));
+    }
+    return null;
+}
+const SWOT = [
+    [/^strengths?$/i, 'green'], [/^weakness(es)?$/i, 'orange'], [/^opportunit(y|ies)$/i, 'blue'], [/^threats?$/i, 'red']
+];
+const LIST_TONES = ['blue', 'purple', 'green', 'orange'];
+/** Well-known placed grids name their quadrants: [y word, x word, TL, TR, BL, BR]. */
+const NAMED = [
+    [/^(impact|value|benefit)$/i, /^(effort|cost|complexity)$/i, 'Quick wins', 'Big bets', 'Fill-ins', 'Time sinks'],
+    [/^(importance|important)$/i, /^(urgency|urgent)$/i, 'Schedule', 'Do first', 'Drop', 'Delegate'],
+    [/^(power|influence)$/i, /^(interest)$/i, 'Keep satisfied', 'Manage closely', 'Monitor', 'Keep informed']
+];
+/** How a grid (header row first, as tableTextGrid gives it) shows as a quadrant. */
+function quadrantInfo(grid) {
+    const none = (reason) => ({ ok: false, reason, mode: '', cells: [], yLabel: '', xLabel: '' });
+    const head = (grid[0] || []).map(qText);
+    const body = grid.slice(1);
+    const cols = Math.max(0, ...grid.map((r) => r.length));
+    if (cols < 3)
+        return none('Needs 4 list columns (a SWOT), or an item and two High / Low columns');
+    // Placed: item | y | x, every filled row placeable.
+    const rows = body.map((r, i) => ({ r, row: i + 1 })).filter(({ r }) => !qBlank(r[0]));
+    const y = axisLevels(rows.map(({ r }) => qText(r[1])));
+    const x = axisLevels(rows.map(({ r }) => qText(r[2])));
+    if (rows.length && y && x) {
+        if (rows.length > MAX_ITEMS)
+            return none(`Fits up to ${MAX_ITEMS} items; this has ${rows.length}.`);
+        const yName = head[1] || 'Y', xName = head[2] || 'X';
+        const named = NAMED.find(([ry, rx]) => ry.test(yName) && rx.test(xName));
+        const lc = (s) => s.toLowerCase();
+        const sub = (yHi, xHi) => `${yHi ? 'High' : 'Low'} ${lc(yName)} · ${xHi ? 'high' : 'low'} ${lc(xName)}`;
+        const cell = (i, yHi, xHi, tone) => ({
+            title: named ? named[2 + i] : sub(yHi, xHi), sub: named ? sub(yHi, xHi) : '', tone, items: []
+        });
+        const cells = [cell(0, true, false, 'green'), cell(1, true, true, 'blue'), cell(2, false, false, 'gray'), cell(3, false, true, 'red')];
+        if (!named)
+            cells.forEach((c) => { c.tone = 'gray'; });
+        rows.forEach(({ row }, i) => { cells[(1 - y[i]) * 2 + x[i]].items.push({ row, col: 0 }); });
+        return { ok: true, reason: '', mode: 'placed', cells, yLabel: yName, xLabel: xName };
+    }
+    // Lists: four columns, each a quadrant.
+    if (cols === 4) {
+        const cells = head.slice(0, 4).map((t, c) => ({
+            title: t, sub: '', tone: (SWOT.find(([re]) => re.test(t))?.[1]) || LIST_TONES[c], items: []
+        }));
+        while (cells.length < 4)
+            cells.push({ title: '', sub: '', tone: LIST_TONES[cells.length], items: [] });
+        body.forEach((r, i) => { for (let c = 0; c < 4; c++)
+            if (!qBlank(r[c]))
+                cells[c].items.push({ row: i + 1, col: c }); });
+        const n = cells.reduce((s, c) => s + c.items.length, 0);
+        if (!n)
+            return none('Needs at least one item.');
+        if (n > MAX_ITEMS)
+            return none(`Fits up to ${MAX_ITEMS} items; this has ${n}.`);
+        return { ok: true, reason: '', mode: 'lists', cells, yLabel: '', xLabel: '' };
+    }
+    return none('Needs 4 list columns (a SWOT), or an item and two High / Low columns');
+}
+
+/* GENERATED:quadrant:END */
 /* GENERATED:apiRequest:START — DO NOT EDIT BY HAND. Source of truth: src/utils/apiRequest.ts (tests: tests/unit/apiRequest.test.ts). Regenerate with `npm run generate` after changing the source; CI fails if this block drifts from what the generator produces (see .github/workflows/ci.yml and scripts/generate-index-blocks.mjs). */
 /**
  * API request tables (owner, 2026-10-30: document API calls in specs, not run them).
@@ -10871,7 +11017,7 @@ function buildTableEditItems(table,cell,commit){
 // a chart or Cards without first having to enter edit mode at all.
 // The table's display: one "Show as ›" submenu grouped by purpose -- Table & lists (Table, Inline,
 // Chips), Cards & records (Cards, Row cards, Register), Track work (Status board, Lanes by…, Progress bars), Timeline
-// (Vertical, Horizontal, Gantt), Compare & decide (Matrix, Pros & cons), Chart (the chart shapes) and
+// (Vertical, Horizontal, Gantt), Compare & decide (Matrix, Quadrant, Pros & cons), Chart (the chart shapes) and
 // Technical (API request) -- then its options in a fixed order — Heat-map (a table), title
 // (a chart or Cards), size (a chart). Anything that doesn't apply is listed but disabled, with the
 // reason on hover, so the menu never changes shape.
@@ -10887,6 +11033,7 @@ function currentTableDisplay(table){
   if(isTableShownAsTimeline(table))return isTimelineHorizontal(table)?'timeline:horizontal':'timeline';
   if(isTableShownAsGantt(table))return 'gantt';
   if(isTableShownAsMatrix(table))return 'matrix';
+  if(isTableShownAsQuadrant(table))return 'quadrant';
   if(isTableFeaturedAsChart(table)){ const t=getTableChartType(table); return t==='cards'?'cards':'chart:'+t; }
   return 'table';
 }
@@ -10901,11 +11048,11 @@ function setTableDisplay(table,mode){
   else table.removeAttribute('data-timeline-layout');
   if(mode==='chips'){ setTableChips(table,true); return; }
   if(mode==='progress'){ setTableProgress(table,true); return; }
-  if(mode==='timeline'||mode==='timeline:horizontal'||mode==='gantt'||mode==='matrix'||mode==='board'||mode==='proscons'||mode==='api'||mode==='inline'||mode==='rowcards'||mode==='register'){
+  if(mode==='timeline'||mode==='timeline:horizontal'||mode==='gantt'||mode==='matrix'||mode==='board'||mode==='proscons'||mode==='api'||mode==='inline'||mode==='rowcards'||mode==='register'||mode==='quadrant'){
     const attr=mode.startsWith('timeline')?'timeline':mode;
     table.setAttribute('data-table-display',attr); table.removeAttribute('data-feature-chart'); table.removeAttribute('data-chart-type');
     table.removeAttribute('data-heatmap'); table.removeAttribute('data-heatmap-reverse');
-    showToast({timeline:'Showing as timeline',gantt:'Showing as Gantt',matrix:'Showing as matrix',board:'Showing as status board',proscons:'Showing as pros & cons',api:'Showing as API request',inline:'Showing inline',rowcards:'Showing as row cards',register:'Showing as register'}[attr]); return;
+    showToast({timeline:'Showing as timeline',gantt:'Showing as Gantt',matrix:'Showing as matrix',board:'Showing as status board',proscons:'Showing as pros & cons',api:'Showing as API request',inline:'Showing inline',rowcards:'Showing as row cards',register:'Showing as register',quadrant:'Showing as quadrant'}[attr]); return;
   }
   table.removeAttribute('data-table-display');
   if(mode==='table'){ table.removeAttribute('data-feature-chart'); table.removeAttribute('data-chart-type'); showToast('Showing as table'); return; }
@@ -10964,6 +11111,7 @@ function buildChartFeatureItems(table,commit,figure){
     opt('gantt','Gantt',tableGanttEligible(table),tableGanttReason(table)),
     {heading:'Compare & decide'},
     opt('matrix','Matrix',tableMatrixEligible(table),tableMatrixReason(table)),
+    opt('quadrant','Quadrant',tableQuadrantEligible(table),quadrantInfo(tableTextGrid(table)).reason),
     opt('proscons','Pros & cons',tableProsConsEligible(table),colsReason(2,2,'Pros & cons needs headers like Pros / Cons (or Advantages / Disadvantages, For / Against).')),
     {heading:'Chart'},
     ...CHART_TYPES.filter(t=>t!=='cards').map(t=>{ const it=opt('chart:'+t,CHART_TYPE_LABELS[t].replace(/ chart$/,''),typeAvail[t].ok,typeAvail[t].reason); if(it.disabled&&/numbers to plot|numeric/i.test(typeAvail[t].reason||''))it.sub='Needs a column of numbers'; return it; }),
@@ -29898,6 +30046,7 @@ const TABLE_DISPLAY_HINTS = {
     'timeline:horizontal': { label: 'Horizontal timeline', attrs: { 'data-table-display': 'timeline', 'data-timeline-layout': 'horizontal' } },
     gantt: { label: 'Gantt', attrs: { 'data-table-display': 'gantt' } },
     matrix: { label: 'Matrix', attrs: { 'data-table-display': 'matrix' } },
+    quadrant: { label: 'Quadrant', attrs: { 'data-table-display': 'quadrant' } },
     'chart:bar': { label: 'Bar chart', attrs: { 'data-feature-chart': '1', 'data-chart-type': 'bar' } },
     'chart:stackedBar': { label: 'Stacked bar chart', attrs: { 'data-feature-chart': '1', 'data-chart-type': 'stackedBar' } },
     'chart:line': { label: 'Line chart', attrs: { 'data-feature-chart': '1', 'data-chart-type': 'line' } },
@@ -29914,7 +30063,7 @@ const TABLE_DISPLAY_ALIASES = {
     table: 'table', plaintable: 'table', card: 'cards', kpicards: 'cards', rowcard: 'rowcards', requirements: 'register', requirementslist: 'register', registerlist: 'register',
     progress: 'progress', progressbar: 'progress', board: 'board', statusboard: 'board', kanban: 'board',
     prosandcons: 'proscons', proscons: 'proscons', api: 'api', apirequest: 'api', verticaltimeline: 'timeline',
-    ganttchart: 'gantt', roadmap: 'gantt', raci: 'matrix', racimatrix: 'matrix', racichart: 'matrix', riskmatrix: 'matrix', comparison: 'matrix', comparisonmatrix: 'matrix',
+    ganttchart: 'gantt', roadmap: 'gantt', raci: 'matrix', racimatrix: 'matrix', racichart: 'matrix', riskmatrix: 'matrix', comparison: 'matrix', comparisonmatrix: 'matrix', swot: 'quadrant', twobytwo: 'quadrant', bytwo: 'quadrant', x: 'quadrant', quadrants: 'quadrant', impacteffort: 'quadrant', eisenhower: 'quadrant',
     bar: 'chart:bar', barchart: 'chart:bar', stackedbar: 'chart:stackedBar', line: 'chart:line', linechart: 'chart:line',
     pie: 'chart:pie', doughnut: 'chart:doughnut', donut: 'chart:doughnut', donutchart: 'chart:doughnut', codes: 'chips'
 };

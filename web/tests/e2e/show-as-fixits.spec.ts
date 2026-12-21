@@ -86,6 +86,7 @@ test('disabled displays show their reason; Lanes by Release / Phase groups the t
     ['Gantt', 'A Gantt needs a start date column'],
     ['# Compare & decide', ''],
     ['Matrix', 'A matrix needs values that repeat'],
+    ['Quadrant', 'Needs 4 list columns (a SWOT), or an item and two High / Low columns'],
     ['Pros & cons', 'Needs 2 columns; this has 3']
   ]);
   await expect(sub.locator('.sb-context-item', { hasText: 'Chips' }).first()).toBeDisabled();

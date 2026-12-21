@@ -179,6 +179,37 @@ body:not(.theme-dark) [data-mx]{color:color-mix(in srgb,var(--mx) 75%,#000)}
 .pv-rg-meta-label{font:600 10.5px 'Inter',sans-serif;letter-spacing:.05em;text-transform:uppercase;color:var(--hint)}
 .pv-rg-meta-item b,.pv-rg-meta-item strong{font-weight:600}
 .pv-rg-label{font:600 10.5px 'Inter',sans-serif;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);margin-bottom:2px}
+/* Quadrant (Show as › Quadrant): a 2×2 drawn as a "+" -- two crossing lines, no boxes (owner
+   2026-12-21: "+ quadrant"). A placed grid's lines are its axes, with arrows and names at the tips
+   (higher goes up and right); a SWOT's are plain. Each quarter holds its name and items. Stays 2×2
+   on a phone: stacking would lose it. */
+.pv-quadrant{width:100%;cursor:context-menu;break-inside:avoid;page-break-inside:avoid}
+.pv-qd-plane{position:relative;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:1fr 1fr;min-width:0}
+.pv-quadrant.mode-placed .pv-qd-plane{padding-top:20px}
+.pv-qd-cell{--qd:var(--fc-gray);padding:12px 18px 16px;min-width:0;min-height:72px}
+.pv-qd-cell:nth-child(n+3){padding-top:16px}
+.pv-qd-cell[data-tone="green"]{--qd:var(--fc-green)}.pv-qd-cell[data-tone="orange"]{--qd:var(--fc-orange)}.pv-qd-cell[data-tone="blue"]{--qd:var(--fc-blue)}.pv-qd-cell[data-tone="red"]{--qd:var(--fc-red)}.pv-qd-cell[data-tone="purple"]{--qd:var(--fc-purple)}
+.pv-qd-head{margin-bottom:6px}
+.pv-qd-title{font:600 13px/1.3 'Inter',sans-serif;color:var(--qd);overflow-wrap:anywhere;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.pv-qd-sub{font:400 11.5px/1.3 'Inter',sans-serif;color:var(--muted);margin-top:1px}
+.pv-qd-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px}
+.pv-qd-list li{position:relative;padding-left:12px;font:400 13px/1.4 'Inter',sans-serif;color:var(--fg);overflow-wrap:anywhere}
+.pv-qd-list li::before{content:'';position:absolute;left:1px;top:.6em;width:5px;height:5px;border-radius:50%;background:var(--qd);-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.pv-qd-list b,.pv-qd-list strong{font-weight:600}
+.pv-qd-empty{color:var(--hint);font-size:13px}
+/* The "+": a vertical and a horizontal line through the middle of the plane. */
+.pv-qd-v,.pv-qd-h{position:absolute;pointer-events:none;background:color-mix(in srgb,var(--fg) 30%,transparent);-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.pv-qd-v{left:50%;top:0;bottom:0;width:1.5px;transform:translateX(-50%)}
+.pv-qd-h{left:0;right:0;top:calc(50% + var(--qd-top,0px) / 2);height:1.5px;transform:translateY(-50%)}
+.pv-quadrant.mode-placed .pv-qd-h{--qd-top:20px;right:6px}
+.pv-quadrant.mode-placed .pv-qd-v{top:6px}
+/* Arrow heads at the high ends, and each axis's name beside its tip. */
+.pv-quadrant.mode-placed .pv-qd-v::before,.pv-quadrant.mode-placed .pv-qd-h::after{content:'';position:absolute;width:7px;height:7px;border:solid color-mix(in srgb,var(--fg) 45%,transparent);border-width:1.5px 1.5px 0 0}
+.pv-quadrant.mode-placed .pv-qd-v::before{left:50%;top:-1px;transform:translateX(-50%) rotate(-45deg)}
+.pv-quadrant.mode-placed .pv-qd-h::after{right:-1px;top:50%;transform:translateY(-50%) rotate(45deg)}
+.pv-qd-y,.pv-qd-x{position:absolute;font:600 10.5px 'Inter',sans-serif;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);white-space:nowrap;pointer-events:none}
+.pv-qd-y{top:0;left:calc(50% + 10px)}
+.pv-qd-x{right:4px;top:calc(50% + 10px - 19px)}
 .pv-proscons{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;width:100%;align-items:start;cursor:context-menu;break-inside:avoid;page-break-inside:avoid}
 .pv-pc-col{--pc:var(--fc-green);border:1px solid color-mix(in srgb,var(--pc) 30%,var(--border));border-top:3px solid var(--pc);border-radius:12px;padding:10px 12px 12px;background:color-mix(in srgb,var(--pc) 5%,var(--bg));min-width:0;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .pv-pc-col.cons{--pc:var(--fc-red)}

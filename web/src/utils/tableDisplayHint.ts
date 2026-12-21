@@ -26,6 +26,7 @@ const TABLE_DISPLAY_HINTS: Record<string, { label: string; attrs: Record<string,
   'timeline:horizontal': { label: 'Horizontal timeline', attrs: { 'data-table-display': 'timeline', 'data-timeline-layout': 'horizontal' } },
   gantt: { label: 'Gantt', attrs: { 'data-table-display': 'gantt' } },
   matrix: { label: 'Matrix', attrs: { 'data-table-display': 'matrix' } },
+  quadrant: { label: 'Quadrant', attrs: { 'data-table-display': 'quadrant' } },
   'chart:bar': { label: 'Bar chart', attrs: { 'data-feature-chart': '1', 'data-chart-type': 'bar' } },
   'chart:stackedBar': { label: 'Stacked bar chart', attrs: { 'data-feature-chart': '1', 'data-chart-type': 'stackedBar' } },
   'chart:line': { label: 'Line chart', attrs: { 'data-feature-chart': '1', 'data-chart-type': 'line' } },
@@ -45,7 +46,7 @@ const TABLE_DISPLAY_ALIASES: Record<string, string> = {
   table: 'table', plaintable: 'table', card: 'cards', kpicards: 'cards', rowcard: 'rowcards', requirements: 'register', requirementslist: 'register', registerlist: 'register',
   progress: 'progress', progressbar: 'progress', board: 'board', statusboard: 'board', kanban: 'board',
   prosandcons: 'proscons', proscons: 'proscons', api: 'api', apirequest: 'api', verticaltimeline: 'timeline',
-  ganttchart: 'gantt', roadmap: 'gantt', raci: 'matrix', racimatrix: 'matrix', racichart: 'matrix', riskmatrix: 'matrix', comparison: 'matrix', comparisonmatrix: 'matrix',
+  ganttchart: 'gantt', roadmap: 'gantt', raci: 'matrix', racimatrix: 'matrix', racichart: 'matrix', riskmatrix: 'matrix', comparison: 'matrix', comparisonmatrix: 'matrix', swot: 'quadrant', twobytwo: 'quadrant', bytwo: 'quadrant', x: 'quadrant', quadrants: 'quadrant', impacteffort: 'quadrant', eisenhower: 'quadrant',
   bar: 'chart:bar', barchart: 'chart:bar', stackedbar: 'chart:stackedBar', line: 'chart:line', linechart: 'chart:line',
   pie: 'chart:pie', doughnut: 'chart:doughnut', donut: 'chart:doughnut', donutchart: 'chart:doughnut', codes: 'chips'
 };
