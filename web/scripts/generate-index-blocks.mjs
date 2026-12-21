@@ -638,6 +638,15 @@ initAiProvidersState({
     footer: ''
   },
   {
+    // Quadrant (Show as › Compare & decide › Quadrant): a 2×2 from four list columns (a SWOT) or
+    // from an item column placed by two High/Low or number columns (impact/effort). index.html's
+    // renderQuadrantHtml draws the grid. No production wiring needed -- pure functions.
+    name: 'quadrant',
+    sourceFile: 'src/utils/quadrant.ts',
+    testFile: 'tests/unit/quadrant.test.ts',
+    footer: ''
+  },
+  {
     // API request tables (Field | Value shown as a request card): reading the cells as a request,
     // the full URL, pretty JSON and Copy as cURL. index.html's renderApiRequestHtml draws the card.
     name: 'apiRequest',
