@@ -26791,27 +26791,31 @@ function escapeRegExpLiteral(s){return s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')}
 function escapeRegExpLiteral(s) {
     return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
-/** Pure: the ids of every node whose text matches `query`, honoring the same three-way
- * matching mode the original inline logic used (whole-word regex / case-sensitive substring /
- * case-insensitive substring). An empty (post-trim) query always returns an empty array — the
- * original's early-return-on-blank behavior, preserved here as a normal case rather than a
- * special one since this function has no other state to reset. */
-function computeSearchMatchIds(nodes, query, matchCase, wholeWord) {
+/** Pure: a test for one string under Find's three-way matching mode (whole-word regex /
+ * case-sensitive substring / case-insensitive substring), or null for a blank query. */
+function searchTextMatcher(query, matchCase, wholeWord) {
     const raw = query.trim();
     if (!raw)
-        return [];
+        return null;
     if (wholeWord) {
         // No 'g' flag: .test() on a global-flag regex is stateful across calls (lastIndex), which
-        // would silently skip matches when reused across different node strings — same reasoning
-        // preserved from the original inline comment.
+        // would silently skip matches when reused across different node strings.
         const re = new RegExp('\\b' + escapeRegExpLiteral(raw) + '\\b', matchCase ? '' : 'i');
-        return nodes.filter((n) => re.test(getNodePlainText(n))).map((n) => n.id);
+        return (text) => re.test(text);
     }
-    if (matchCase) {
-        return nodes.filter((n) => getNodePlainText(n).includes(raw)).map((n) => n.id);
-    }
+    if (matchCase)
+        return (text) => text.includes(raw);
     const q = raw.toLowerCase();
-    return nodes.filter((n) => getNodePlainText(n).toLowerCase().includes(q)).map((n) => n.id);
+    return (text) => text.toLowerCase().includes(q);
+}
+/** Pure: the ids of every node whose text matches `query`, or -- when `extraText` is given --
+ * whose attached content (its note, tables, picture captions, threads…) does. An empty
+ * (post-trim) query always returns an empty array. */
+function computeSearchMatchIds(nodes, query, matchCase, wholeWord, extraText) {
+    const test = searchTextMatcher(query, matchCase, wholeWord);
+    if (!test)
+        return [];
+    return nodes.filter((n) => test(getNodePlainText(n)) || (!!extraText && test(extraText(n)))).map((n) => n.id);
 }
 /** Pure: the next `searchIndex` value given a (possibly stale) current index and the new match
  * count — matches the original's exact reset rule: -1 when there are no matches, otherwise the
@@ -26825,8 +26829,33 @@ function resolveSearchIndex(currentIndex, matchCount) {
 }
 
 /* GENERATED:nodeSearch:END */
+// Find (Ctrl/Cmd+F) also looks in what a row carries -- its note, tables, picture captions,
+// threads and diagram titles (owner 2026-12-21); a match there lands on the row and opens that
+// part. Replace still changes row text only. Built once per search, keyed by row id.
+let _findAttached=new Map();
+function findAttachedTexts(){
+  const by=new Map(); const add=(id,kind,t)=>{ t=String(t||'').trim(); if(!t)return; let m=by.get(id); if(!m)by.set(id,m={}); (m[kind]=m[kind]||[]).push(t); };
+  remarks.forEach(r=>{ if(r.anchorNodeId!=null)add(r.anchorNodeId,'thread',stripHtmlToText(r.text||'')+' '+(r.person||'')); });
+  diagrams.forEach(d=>{ if(d.anchorNodeId!=null)add(d.anchorNodeId,'diagram',d.title); });
+  nodes.forEach(n=>{
+    if(featureNoteEnabled&&n.note)add(n.id,'note',stripHtmlToText(n.note));
+    (Array.isArray(n.tables)?n.tables:[]).forEach(t=>add(n.id,'table',tableSearchRows(t).join('\n')));
+    (Array.isArray(n.images)?n.images:[]).forEach(im=>add(n.id,'image',im&&im.caption));
+  });
+  return by;
+}
+// The parts of a row a Find match sits in outside its own text: [] when the row text matches.
+function findMatchPlaces(id){
+  const test=searchTextMatcher(searchQuery,searchMatchCase,searchWholeWord); if(!test)return [];
+  const n=nodes[getIndex(nodes,id)]; if(!n||test(getNodePlainText(n)))return [];
+  const m=_findAttached.get(id)||{};
+  return Object.keys(m).filter(k=>m[k].some(test));
+}
+const FIND_REVEAL={note:id=>inlineExpandNoteNodeIds.add(id),table:id=>collapsedTableNodeIds.delete(id),image:id=>collapsedImageNodeIds.delete(id),thread:id=>inlineExpandRemarksNodeIds.add(id),diagram:id=>inlineExpandDiagramNodeIds.add(id)};
+function revealFindMatch(id){ findMatchPlaces(id).forEach(k=>FIND_REVEAL[k](id)); }
 function computeSearchMatches(){
-  searchMatches=computeSearchMatchIds(nodes,searchQuery,searchMatchCase,searchWholeWord);
+  _findAttached=searchQuery.trim()?findAttachedTexts():new Map();
+  searchMatches=computeSearchMatchIds(nodes,searchQuery,searchMatchCase,searchWholeWord,n=>{ const m=_findAttached.get(n.id); return m?Object.values(m).flat().join('\n'):''; });
   searchIndex=resolveSearchIndex(searchIndex,searchMatches.length);
   updateSearchCount();
 }
@@ -26843,11 +26872,11 @@ function setSearchWholeWord(on,persist=true){
   if(searchOpen){computeSearchMatches(); render()}
 }
 function updateSearchCount(){const c=el('search-count'); if(c)c.textContent=searchMatches.length?`${searchIndex+1}/${searchMatches.length}`:'0/0'}
-function jumpSearch(dir){if(!searchMatches.length)return; _editSpot=null; searchIndex=(searchIndex+dir+searchMatches.length)%searchMatches.length; const id=searchMatches[searchIndex]; exitFocusIfOutsideCurrent(id); expandAncestorsOf(id); setSingleSelection(id); render(); updateSearchCount(); scrollToNode(id)}
+function jumpSearch(dir){if(!searchMatches.length)return; _editSpot=null; searchIndex=(searchIndex+dir+searchMatches.length)%searchMatches.length; const id=searchMatches[searchIndex]; exitFocusIfOutsideCurrent(id); expandAncestorsOf(id); revealFindMatch(id); setSingleSelection(id); render(); updateSearchCount(); scrollToNode(id)}
 function toggleReplaceBar(){const bar=el('replace-bar'); const btn=el('search-toggle-replace'); if(!bar||!btn)return; const willOpen=!bar.classList.contains('open'); if(willOpen){bar.hidden=false; requestAnimationFrame(()=>bar.classList.add('open')); btn.setAttribute('aria-expanded','true'); const inp=el('replace-input'); if(inp)setTimeout(()=>inp.focus(),150)} else {bar.classList.remove('open'); btn.setAttribute('aria-expanded','false'); setTimeout(()=>{if(!bar.classList.contains('open'))bar.hidden=true},150)}}
 function replaceTextInNode(text,query,replacement){if(!query)return text; const escaped=escapeRegExpLiteral(query); const pattern=searchWholeWord?('\\b'+escaped+'\\b'):escaped; const re=new RegExp(pattern,searchMatchCase?'g':'gi'); return String(text||'').replace(re,replacement)}
-function replaceCurrentMatch(){if(!searchMatches.length||searchIndex<0)return; const q=searchQuery.trim(); if(!q)return; const replacement=el('replace-input')?.value??''; const id=searchMatches[searchIndex]; const idx=getIndex(nodes,id); if(idx<0)return; pushUndo(); nodes[idx].text=replaceTextInNode(nodes[idx].text,q,replacement); markDirty(); computeSearchMatches(); render(); if(searchMatches.length){if(searchIndex>=searchMatches.length)searchIndex=0; scrollToNode(searchMatches[searchIndex])} showToast('Replaced')}
-function replaceAllMatches(){const q=searchQuery.trim(); if(!q||!searchMatches.length)return; const replacement=el('replace-input')?.value??''; pushUndo(); let count=0; searchMatches.forEach(id=>{const idx=getIndex(nodes,id); if(idx<0)return; const before=nodes[idx].text; const after=replaceTextInNode(before,q,replacement); if(after!==before){nodes[idx].text=after; count++}}); markDirty(); computeSearchMatches(); render(); showToast(count?`Replaced ${count} match${count===1?'':'es'}`:'No matches replaced')}
+function replaceCurrentMatch(){if(!searchMatches.length||searchIndex<0)return; const q=searchQuery.trim(); if(!q)return; const replacement=el('replace-input')?.value??''; const id=searchMatches[searchIndex]; const idx=getIndex(nodes,id); if(idx<0)return; const places=findMatchPlaces(id); if(places.length){showToast('This match is in the row\'s '+places[0]+' — Replace changes row text only'); return} pushUndo(); nodes[idx].text=replaceTextInNode(nodes[idx].text,q,replacement); markDirty(); computeSearchMatches(); render(); if(searchMatches.length){if(searchIndex>=searchMatches.length)searchIndex=0; scrollToNode(searchMatches[searchIndex])} showToast('Replaced')}
+function replaceAllMatches(){const q=searchQuery.trim(); if(!q||!searchMatches.length)return; const replacement=el('replace-input')?.value??''; const skipped=searchMatches.filter(id=>findMatchPlaces(id).length).length; if(skipped===searchMatches.length){showToast('Every match is in a note, table or thread — Replace changes row text only'); return} pushUndo(); let count=0; searchMatches.forEach(id=>{const idx=getIndex(nodes,id); if(idx<0)return; const before=nodes[idx].text; const after=replaceTextInNode(before,q,replacement); if(after!==before){nodes[idx].text=after; count++}}); markDirty(); computeSearchMatches(); render(); const left=skipped?` · ${skipped} in notes, tables or threads left as is`:''; showToast((count?`Replaced ${count} match${count===1?'':'es'}`:'No matches replaced')+left)}
 function scrollToNode(id,block='center'){requestAnimationFrame(()=>{const row=document.querySelector(`.node-row[data-id="${id}"]`); if(row)row.scrollIntoView({block})})}
 // Where you were typing before Search (Quick Assist) or Find took the keyboard. Esc there brings
 // you back to the same row, note or thread entry with the same caret/selection (standard: closing
