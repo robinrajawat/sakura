@@ -160,6 +160,21 @@ body:not(.theme-dark) [data-mx]{color:color-mix(in srgb,var(--mx) 75%,#000)}
 .pv-rc-label{font:600 10.5px 'Inter',sans-serif;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);margin-bottom:2px}
 .pv-rc-value{font:400 13px/1.45 'Inter',sans-serif;color:var(--fg);overflow-wrap:anywhere}
 .pv-rc-value b,.pv-rc-value strong{font-weight:600}
+/* Register (Show as › Register): numbered items read top to bottom, each a full-width block, with
+   group rows as small headings. Prints without columns, so nothing is squeezed on A4. */
+.pv-register{width:100%;display:flex;flex-direction:column;cursor:context-menu;font:400 14px/1.5 'Inter',sans-serif;color:var(--fg)}
+.pv-rg-group{display:flex;align-items:baseline;gap:6px;margin:18px 0 2px;padding-bottom:6px;border-bottom:1px solid color-mix(in srgb,var(--fg) 22%,var(--border));font:600 12px/1.35 'Inter',sans-serif;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);break-after:avoid;page-break-after:avoid}
+.pv-rg-group:first-child{margin-top:2px}
+.pv-rg-item{padding:11px 0 12px;border-bottom:1px solid color-mix(in srgb,var(--border) 70%,transparent);display:flex;flex-direction:column;gap:5px;min-width:0;break-inside:avoid;page-break-inside:avoid}
+.pv-rg-item:has(+ .pv-rg-group),.pv-rg-item:last-child{border-bottom:none}
+.pv-rg-head{display:flex;align-items:baseline;flex-wrap:wrap;column-gap:6px;font-weight:600;line-height:1.35}
+.pv-rg-id{white-space:nowrap;font-variant-numeric:tabular-nums;color:var(--accent)}
+.pv-rg-group .pv-rg-id{color:inherit}
+.pv-rg-sep{color:var(--hint);font-weight:400}
+.pv-rg-title,.pv-rg-body,.pv-rg-note-text{overflow-wrap:anywhere;min-width:0}
+.pv-rg-body b,.pv-rg-body strong,.pv-rg-note-text b,.pv-rg-note-text strong{font-weight:600}
+.pv-rg-note{margin-top:2px;padding:6px 10px;border-left:2px solid color-mix(in srgb,var(--accent) 35%,var(--border));background:color-mix(in srgb,var(--fg) 3%,transparent);border-radius:0 6px 6px 0;font-size:13px;color:color-mix(in srgb,var(--fg) 82%,var(--muted));-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.pv-rg-label{font:600 10.5px 'Inter',sans-serif;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);margin-bottom:2px}
 .pv-proscons{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;width:100%;align-items:start;cursor:context-menu;break-inside:avoid;page-break-inside:avoid}
 .pv-pc-col{--pc:var(--fc-green);border:1px solid color-mix(in srgb,var(--pc) 30%,var(--border));border-top:3px solid var(--pc);border-radius:12px;padding:10px 12px 12px;background:color-mix(in srgb,var(--pc) 5%,var(--bg));min-width:0;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .pv-pc-col.cons{--pc:var(--fc-red)}

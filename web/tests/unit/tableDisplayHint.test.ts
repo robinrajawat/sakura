@@ -21,6 +21,8 @@ describe('parseTableDisplayHint', () => {
     expect(parseTableDisplayHint('<!-- show as: RACI -->')).toBe('matrix');
     expect(parseTableDisplayHint('<!-- show as: kanban -->')).toBe('board');
     expect(parseTableDisplayHint('<!-- show as: table -->')).toBe('table');
+    expect(parseTableDisplayHint('<!-- show as: Register -->')).toBe('register');
+    expect(parseTableDisplayHint('<!-- show as: Requirements -->')).toBe('register');
   });
   it('ignores other comments and unknown names', () => {
     expect(parseTableDisplayHint('<!-- a note -->')).toBeNull();
