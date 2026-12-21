@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { computeSearchMatchIds, resolveSearchIndex } from '../../src/core/nodeSearch';
+import { computeSearchMatchIds, resolveSearchIndex, searchTextMatcher } from '../../src/core/nodeSearch';
 
 interface TestNode {
   id: number;
@@ -129,5 +129,26 @@ describe('resolveSearchIndex', () => {
 
   it('keeps the current index when it exactly equals the last valid index', () => {
     expect(resolveSearchIndex(2, 3)).toBe(2);
+  });
+});
+
+describe('computeSearchMatchIds with attached content', () => {
+  const rows = [{ id: 1, depth: 0, text: 'Plan' }, { id: 2, depth: 0, text: 'Risks' }];
+  const extra = (n: { id: number }) => (n.id === 2 ? 'DN-01 · Delivery note' : '');
+  it('matches a row by its tables, notes or threads when asked', () => {
+    expect(computeSearchMatchIds(rows, 'delivery', false, false)).toEqual([]);
+    expect(computeSearchMatchIds(rows, 'delivery', false, false, extra)).toEqual([2]);
+    expect(computeSearchMatchIds(rows, 'Delivery', true, true, extra)).toEqual([2]);
+    expect(computeSearchMatchIds(rows, 'deliver', false, true, extra)).toEqual([]);
+  });
+});
+
+describe('searchTextMatcher', () => {
+  it('is null for a blank query and honours case and whole word', () => {
+    expect(searchTextMatcher('  ', false, false)).toBeNull();
+    expect(searchTextMatcher('ab', false, false)!('xABy')).toBe(true);
+    expect(searchTextMatcher('ab', true, false)!('xABy')).toBe(false);
+    expect(searchTextMatcher('ab', false, true)!('xaby')).toBe(false);
+    expect(searchTextMatcher('ab', false, true)!('x ab y')).toBe(true);
   });
 });

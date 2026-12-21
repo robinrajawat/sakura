@@ -40,7 +40,7 @@ const doc1 = {
   title: 'Auth design', author: 'Robin', docStatus: 'review', updatedAt: 2000,
   nodes: [
     { id: 1, text: 'Decisions', depth: 0, styles: { heading: 1 } },
-    { id: 2, text: 'Use OAuth 2.1 with PKCE', depth: 1, marker: 'confirmed', note: '<p>Because the <b>MCP spec</b> asks for it</p>', tables: ['<table><tr><th>A</th><th>B</th></tr><tr><td>1</td><td>2</td></tr></table>'], images: [{ src: 'data:x', caption: 'Flow' }] },
+    { id: 2, text: 'Use OAuth 2.1 with PKCE', depth: 1, marker: 'confirmed', note: '<p>Because the <b>MCP spec</b> asks for it</p>', tables: ['<table><tr><th>A</th><th>B</th></tr><tr><td>1</td><td>Keycloak</td></tr></table>'], images: [{ src: 'data:x', caption: 'Flow' }] },
     { id: 3, text: 'Hidden', depth: 1, noExport: true }
   ],
   remarks: [{ id: 'r1', anchorNodeId: 2, person: 'Ana', text: '<p>What about refresh tokens?</p>' }],
@@ -77,6 +77,13 @@ describe('mcpNotes', () => {
     expect(searchDocument(entry, doc1, 'refresh tokens')?.matches[0]).toMatch(/^Decisions › Use OAuth 2.1 with PKCE — .*refresh tokens/);
     expect(searchDocument(entry, doc1, 'design')?.matches).toEqual([]);
     expect(searchDocument(entry, doc1, 'nowhere')).toBeNull();
+  });
+
+  it('search also reads tables, picture captions and diagram titles', () => {
+    const entry = { id: 'd1', title: 'Auth design', folder: '', updated: '' };
+    expect(searchDocument(entry, doc1, 'keycloak')?.matches[0]).toMatch(/PKCE — .*1 · Keycloak/);
+    expect(searchDocument(entry, doc1, 'flow')?.matches[0]).toMatch(/PKCE — .*Picture: Flow/);
+    expect(searchDocument(entry, doc1, 'sequence')?.matches[0]).toMatch(/PKCE — .*Diagram: Sequence/);
   });
 
   const fakeDb: FirestoreReader = {

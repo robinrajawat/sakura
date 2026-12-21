@@ -39,7 +39,7 @@ export const TOOLS = [
   {
     name: 'search',
     title: 'Search documents',
-    description: 'Finds Sakura documents containing all the given words, in titles, rows, notes or thread entries. Returns each document\'s id and title with the matching rows (and the rows above them). Use get_document to read one in full.',
+    description: 'Finds Sakura documents containing all the given words, in titles, rows, notes, thread entries, tables, picture captions or diagram titles. Returns each document\'s id and title with the matching rows (and the rows above them). Use get_document to read one in full.',
     inputSchema: { type: 'object', properties: { query: { type: 'string', description: 'Words to look for.' } }, required: ['query'], additionalProperties: false },
     annotations: READ_ONLY
   },

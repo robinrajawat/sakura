@@ -133,12 +133,14 @@ export interface SearchHit {
   matches: string[];
 }
 
-/** Where `query`'s words all appear in a document: its title, or a row with its note and threads. */
+/** Where `query`'s words all appear in a document: its title, or a row with its note, threads,
+ * tables, picture captions and diagram titles. */
 export function searchDocument(entry: DocListEntry, doc: Rec, query: string): SearchHit | null {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
   if (!words.length) return null;
   const has = (s: string) => { const l = s.toLowerCase(); return words.every((w) => l.includes(w)); };
   const remarks = arr(doc.remarks);
+  const diagrams = arr(doc.diagrams);
   const nodes = arr(doc.nodes);
   const matches: string[] = [];
   const path: string[] = [];
@@ -147,7 +149,13 @@ export function searchDocument(entry: DocListEntry, doc: Rec, query: string): Se
     path.length = depth;
     const text = str(n.text).trim();
     path[depth] = text;
-    const extra = [htmlToText(str(n.note)), ...threadLines(remarks.filter((r) => r.anchorNodeId != null && String(r.anchorNodeId) === String(n.id)))].filter(Boolean).join('\n');
+    const extra = [
+      htmlToText(str(n.note)),
+      ...threadLines(remarks.filter((r) => r.anchorNodeId != null && String(r.anchorNodeId) === String(n.id))),
+      ...tableLines(n.tables),
+      ...arr(n.images).map((im) => str(im.caption).trim()).filter(Boolean).map((c) => 'Picture: ' + c),
+      ...diagrams.filter((d) => d.anchorNodeId != null && String(d.anchorNodeId) === String(n.id) && str(d.title).trim()).map((d) => 'Diagram: ' + str(d.title).trim())
+    ].filter(Boolean).join('\n');
     if (has(text + '\n' + extra)) {
       const trail = path.slice(0, depth).filter(Boolean).join(' › ');
       const snippet = (text || '(empty row)') + (has(text) ? '' : ' — ' + snippetAround(extra, words[0]));
@@ -157,6 +165,14 @@ export function searchDocument(entry: DocListEntry, doc: Rec, query: string): Se
   }
   if (!matches.length && !has(entry.title)) return null;
   return { ...entry, matches };
+}
+
+/** A row's tables as searchable lines: each table row's cells joined with ' · '. */
+function tableLines(tables: unknown): string[] {
+  return (Array.isArray(tables) ? tables : []).flatMap((t) => {
+    const tb = findFirst(parseHtmlFragment(str(t)), 'TABLE');
+    return tb ? mdTableToGrid(tb).map((r) => r.map((c) => c.trim()).filter(Boolean).join(' · ')).filter(Boolean) : [];
+  });
 }
 
 function snippetAround(text: string, word: string): string {

@@ -33,32 +33,35 @@ function escapeRegExpLiteral(s: string): string {
   return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
-/** Pure: the ids of every node whose text matches `query`, honoring the same three-way
- * matching mode the original inline logic used (whole-word regex / case-sensitive substring /
- * case-insensitive substring). An empty (post-trim) query always returns an empty array — the
- * original's early-return-on-blank behavior, preserved here as a normal case rather than a
- * special one since this function has no other state to reset. */
+/** Pure: a test for one string under Find's three-way matching mode (whole-word regex /
+ * case-sensitive substring / case-insensitive substring), or null for a blank query. */
+export function searchTextMatcher(query: string, matchCase: boolean, wholeWord: boolean): ((text: string) => boolean) | null {
+  const raw = query.trim();
+  if (!raw) return null;
+  if (wholeWord) {
+    // No 'g' flag: .test() on a global-flag regex is stateful across calls (lastIndex), which
+    // would silently skip matches when reused across different node strings.
+    const re = new RegExp('\\b' + escapeRegExpLiteral(raw) + '\\b', matchCase ? '' : 'i');
+    return (text) => re.test(text);
+  }
+  if (matchCase) return (text) => text.includes(raw);
+  const q = raw.toLowerCase();
+  return (text) => text.toLowerCase().includes(q);
+}
+
+/** Pure: the ids of every node whose text matches `query`, or -- when `extraText` is given --
+ * whose attached content (its note, tables, picture captions, threads…) does. An empty
+ * (post-trim) query always returns an empty array. */
 export function computeSearchMatchIds(
   nodes: SearchableNode[],
   query: string,
   matchCase: boolean,
-  wholeWord: boolean
+  wholeWord: boolean,
+  extraText?: (n: SearchableNode) => string
 ): SearchableNode['id'][] {
-  const raw = query.trim();
-  if (!raw) return [];
-
-  if (wholeWord) {
-    // No 'g' flag: .test() on a global-flag regex is stateful across calls (lastIndex), which
-    // would silently skip matches when reused across different node strings — same reasoning
-    // preserved from the original inline comment.
-    const re = new RegExp('\\b' + escapeRegExpLiteral(raw) + '\\b', matchCase ? '' : 'i');
-    return nodes.filter((n) => re.test(getNodePlainText(n))).map((n) => n.id);
-  }
-  if (matchCase) {
-    return nodes.filter((n) => getNodePlainText(n).includes(raw)).map((n) => n.id);
-  }
-  const q = raw.toLowerCase();
-  return nodes.filter((n) => getNodePlainText(n).toLowerCase().includes(q)).map((n) => n.id);
+  const test = searchTextMatcher(query, matchCase, wholeWord);
+  if (!test) return [];
+  return nodes.filter((n) => test(getNodePlainText(n)) || (!!extraText && test(extraText(n)))).map((n) => n.id);
 }
 
 /** Pure: the next `searchIndex` value given a (possibly stale) current index and the new match
