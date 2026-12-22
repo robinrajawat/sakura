@@ -36,7 +36,9 @@ test('Add table opens Table ›: Blank table… then starters with their columns
   expect(rows).toEqual([
     'Blank table… | Pick a size', '# Start from',
     'Status board | Item · Status · Owner · Due', 'Timeline | Date · Milestone · Note', 'Gantt | Task · Start · End · Owner', 'Cards | Metric · Value · Change',
-    'Progress bars | Workstream · Done %', 'RACI matrix | Task · one column per person', 'Pros & cons | Pros · Cons', 'API request | Method · URL · Headers · Body · Response', 'Codes (chips) | Code · Meaning', 'Bar chart | Label · Value'
+    'Row cards | Name · Role · Team · Email', 'Risk register | ID · Risk · Description · Impact · Owner',
+    'Progress bars | Workstream · Done %', 'RACI matrix | Task · one column per person',
+    'Priority 2×2 | Item · Impact · Effort (High / Low)', 'SWOT | Strengths · Weaknesses · Opportunities · Threats', 'Pros & cons | Pros · Cons', 'API request | Method · URL · Headers · Body · Response', 'Codes (chips) | Code · Meaning', 'Bar chart | Label · Value'
   ]);
   // Blank table… is the size grid, as before; the new table opens into editing.
   await page.locator('.sb-context-menu').getByText('Blank table…').click();
@@ -54,8 +56,12 @@ test('every starter shows as its display right away, and Undo removes it', async
     'Timeline': '.pv-timeline .pv-tl-item',
     'Gantt': '.pv-gantt .pv-gantt-bar',
     'Cards': '.pv-table-cards-grid',
+    'Row cards': '.pv-rowcards',
+    'Risk register': '.pv-register .pv-rg-item',
     'Progress bars': '.pv-table-progress',
     'RACI matrix': '.pv-matrix td[data-mx]',
+    'Priority 2×2': '.pv-qd-plane',
+    'SWOT': '.pv-qd-cell',
     'Pros & cons': '.pv-proscons',
     'API request': '.pv-api',
     'Codes (chips)': '.pv-table-chips',
@@ -72,10 +78,10 @@ test('every starter shows as its display right away, and Undo removes it', async
     }
     await expect(page.locator('.node-table-line').last().locator(sel).first(), label).toBeVisible();
   }
-  expect(await page.evaluate('nodes[0].tables.length')).toBe(10);
+  expect(await page.evaluate('nodes[0].tables.length')).toBe(14);
   // Not opened for editing: the starter shows as its display.
   expect(await page.evaluate('!!document.querySelector(".node-table-line [contenteditable=true]")')).toBe(false);
   await page.keyboard.press('ControlOrMeta+Z');
-  expect(await page.evaluate('nodes[0].tables.length')).toBe(9);
+  expect(await page.evaluate('nodes[0].tables.length')).toBe(13);
   expect(errors).toEqual([]);
 });
