@@ -1449,8 +1449,13 @@ body.theme-light .segmented-btn.active{background:color-mix(in srgb,var(--accent
 .link-card-btn:hover{background:var(--hover);color:var(--fg)}
 .link-card-btn.danger:hover{color:var(--danger);background:color-mix(in srgb,var(--danger) 10%,transparent)}
 .sb-context-check{flex:0 0 auto;margin-left:12px;color:var(--accent)}
-/* Choices with a shortcut and a tick (Turn into ›): unticked ones keep the tick's room, so the shortcuts line up. */
+/* Choices with a shortcut and a tick: unticked ones keep the tick's room, so the shortcuts line up. */
 .sb-context-item[role="menuitemradio"][aria-checked="false"] .sb-context-meta{margin-right:calc(25px + var(--gap-menu-item, 8px))}
+/* Turn into ›: each text style is written as it will look, as in Google Docs' style list (owner
+   2026-12-22: "H1/2/3 should basically be written as if like a preview"); the shortcut is in the tooltip. */
+.sb-context-item[data-turn="h1"] .sb-context-label{font-size:var(--fs-xl);font-weight:600;letter-spacing:-.01em}
+.sb-context-item[data-turn="h2"] .sb-context-label{font-size:var(--fs-lg);font-weight:600}
+.sb-context-item[data-turn="h3"] .sb-context-label{font-size:var(--fs-md);font-weight:600}
 .sb-context-item.sb-context-submenu-open{background:var(--hover)}
 /* Menus opened from inside a preview (Stamp, Download) sit above it. */
 body:has(#diagram-viewer.open) .sb-context-menu,body:has(#node-image-viewer.open) .sb-context-menu{z-index:2700}
@@ -1802,7 +1807,7 @@ body:has(#diagram-viewer.open) .sb-context-menu,body:has(#node-image-viewer.open
 .pv-gantt-row.upcoming .pv-gantt-milestone{background:var(--bg);border:2px solid var(--accent);box-sizing:border-box}
 .pv-gantt-today{position:absolute;top:0;bottom:-1px;width:0;border-left:1.5px dashed var(--warning);z-index:1;pointer-events:none}
 .pv-gantt-undated{grid-column:1/-1;padding-top:6px;font:400 12px 'Inter',sans-serif;color:var(--muted)}
-/* Matrix: the polished table with value cells tinted by the theme's named colours, and a legend. */
+/* Matrix: the polished table with each value coloured by the theme's named colours (no cell fill), and a legend. */
 .pv-matrix{width:100%;cursor:context-menu}
 .pv-table-figure.pos-center .pv-matrix{width:max-content;max-width:100%;margin-left:auto;margin-right:auto}
 .pv-matrix-table .pv-mx-col{text-align:center;min-width:3.5em}
@@ -7884,7 +7889,7 @@ function getTableChartType(table){
 function tableChartTypeAvailability(table){
   const base=tableChartability(table);
   // Cards have their own rules (src/utils/tableDisplay.ts): 2-5 columns, 2-12 rows, numbers in the
-  // value column; a later column is a change pill or a detail line.
+  // value column; a later column is a change (▲/▼) or a detail line.
   const cardsAvail=cardsAvailability(tableTextGrid(table));
   if(!base.ok){
     const off={ok:false,reason:base.reason};
@@ -8808,10 +8813,10 @@ function cardsChangeColumn(grid) {
     return -1;
 }
 /**
- * Whether a table can show as Cards. A card is label · value, then an optional change pill and
+ * Whether a table can show as Cards. A card is label · value, then an optional change (▲/▼) and
  * detail lines, so the table needs: 2–5 columns; 2–12 rows (a typed total row is not counted toward
  * the 12); and numbers in the second column (at least half its filled cells, see cardValueNumber).
- * Columns after the value need nothing: one written as changes (cardsChangeColumn) becomes the pill,
+ * Columns after the value need nothing: one written as changes (cardsChangeColumn) becomes the ▲/▼ change,
  * any other (a note, an owner, a quantity) a detail line under the value.
  */
 function cardsAvailability(grid) {
@@ -9164,7 +9169,7 @@ function ganttLayout(grid, now = Date.now()) {
  * Matrix (Show as › Compare & decide › Matrix, owner 2026-12-16): a table whose cells hold a few
  * short repeated values -- a RACI chart (R / A / C / I), a risk or priority grid (High / Medium /
  * Low), a feature comparison (Yes / No / Partial, ✓ / ✗) or any small set of labels -- shown with
- * each cell tinted by its value and a legend underneath. The first column names the rows; every
+ * each value coloured by its meaning (no cell fill) and a legend underneath. The first column names the rows; every
  * other column whose cells are all short values is coloured (a free-text column, such as Notes,
  * stays plain). Pure decisions only; index.html's renderMatrixHtml draws the table.
  *
@@ -12234,7 +12239,7 @@ function chartSeriesFromTable(table){
 // comes last; neighbours are always clearly different hues.
 const CHART_SERIES_COLOR_VARS=['--accent','--fc-blue','--fc-orange','--fc-purple','--fc-red','--fc-green'];
 // Optional title above a chart or Cards grid (data-chart-title) and a display width for charts
-// (data-chart-size: small/medium/full; absent = Auto, full width capped by height). Both are set
+// (data-chart-size: small/medium/full; absent = Auto, the canvas's own width at most). Both are set
 // from the chart's right-click menu (buildChartFeatureItems) and apply everywhere the figure
 // renders, the PDF included.
 // Small and Medium draw on a narrower canvas (w) shown at that pixel width, so their text stays
@@ -27592,7 +27597,10 @@ function turnIntoMenuItems(){
   const items=[]; let last=null;
   turnIntoChoices().forEach(ch=>{
     if(last&&ch.group!==last)items.push({divider:true}); last=ch.group;
-    items.push({label:ch.label, icon:ch.icon, checked:ch.current, meta:shortcutLabelFor(ch.shortcut), data:{turn:ch.key}, onClick:()=>turnSelectionInto(ch.key)});
+    // The shortcut sits in the tooltip, as in the floating bar's Text ▾, not in a column of its own
+    // (owner 2026-12-22: "could be more elegant, keep the shortcuts in the tooltip").
+    const sc=shortcutLabelFor(ch.shortcut);
+    items.push({label:ch.label, icon:ch.icon, checked:ch.current, title:sc?ch.label+' ('+sc+')':'', data:{turn:ch.key}, onClick:()=>turnSelectionInto(ch.key)});
   });
   return items;
 }
