@@ -34,11 +34,15 @@ test('Add table opens Table ›: Blank table… then starters with their columns
     ? '# ' + el.textContent
     : (el.querySelector('.sb-context-label')?.firstChild?.textContent || '').trim() + ' | ' + (el.querySelector('.sb-context-sub')?.textContent || '')));
   expect(rows).toEqual([
-    'Blank table… | Pick a size', '# Start from',
-    'Status board | Item · Status · Owner · Due', 'Timeline | Date · Milestone · Note', 'Gantt | Task · Start · End · Owner', 'Cards | Metric · Value · Change',
-    'Row cards | Name · Role · Team · Email', 'Risk register | ID · Risk · Description · Impact · Owner',
-    'Progress bars | Workstream · Done %', 'RACI matrix | Task · one column per person',
-    'Priority 2×2 | Item · Impact · Effort (High / Low)', 'SWOT | Strengths · Weaknesses · Opportunities · Threats', 'Pros & cons | Pros · Cons', 'API request | Method · URL · Headers · Body · Response', 'Codes (chips) | Code · Meaning', 'Bar chart | Label · Value'
+    'Blank table… | Pick a size',
+    '# Table & lists', 'Codes (chips) | Code · Meaning',
+    '# Cards & records', 'Cards | Metric · Value · Change', 'Row cards | Name · Role · Team · Email', 'Risk register | ID · Risk · Description · Impact · Owner',
+    '# Track work', 'Status board | Item · Status · Owner · Due', 'Progress bars | Workstream · Done %',
+    '# Timeline', 'Timeline | Date · Milestone · Note', 'Gantt | Task · Start · End · Owner',
+    '# Compare & decide', 'RACI matrix | Task · one column per person', 'Priority 2×2 | Item · Impact · Effort (High / Low)',
+    'SWOT | Strengths · Weaknesses · Opportunities · Threats', 'Pros & cons | Pros · Cons',
+    '# Chart', 'Bar chart | Label · Value',
+    '# Technical', 'API request | Method · URL · Headers · Body · Response'
   ]);
   // Blank table… is the size grid, as before; the new table opens into editing.
   await page.locator('.sb-context-menu').getByText('Blank table…').click();
