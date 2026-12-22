@@ -101,7 +101,9 @@
 .pv-table-figure.pos-center .pv-matrix{width:max-content;max-width:100%;margin-left:auto;margin-right:auto}
 .pv-matrix-table .pv-mx-col{text-align:center;min-width:3.5em}
 .pv-matrix-table td[data-mx]{font-weight:600}
-[data-mx]{--mx:var(--fc-gray);color:var(--mx);background:color-mix(in srgb,var(--mx) 14%,transparent);-webkit-print-color-adjust:exact;print-color-adjust:exact}
+/* Calm (owner 2026-12-22, "elegant… calm and quieter"): the letter carries the colour, the cell only
+   a faint wash, so the grid reads as a table rather than a heat map. */
+[data-mx]{--mx:var(--fc-gray);color:var(--mx);background:color-mix(in srgb,var(--mx) 6%,transparent);-webkit-print-color-adjust:exact;print-color-adjust:exact}
 [data-mx="blue"]{--mx:var(--fc-blue)}[data-mx="purple"]{--mx:var(--fc-purple)}[data-mx="green"]{--mx:var(--fc-green)}
 [data-mx="orange"]{--mx:var(--fc-orange)}[data-mx="red"]{--mx:var(--fc-red)}
 /* Light mode: the tint's text darkened so it reads at WCAG AA (4.5:1) on its own tint; dark mode
@@ -109,20 +111,22 @@
 body:not(.theme-dark) [data-mx]{color:color-mix(in srgb,var(--mx) 75%,#000)}
 .pv-mx-legend{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:8px;font:400 12px 'Inter',sans-serif;color:var(--muted)}
 .pv-mx-key{display:inline-flex;align-items:center;gap:6px}
-.pv-mx-swatch{display:inline-block;min-width:18px;padding:1px 6px;border-radius:4px;text-align:center;font-weight:600}
+.pv-mx-swatch{display:inline-block;min-width:10px;text-align:center;font-weight:600;background:none}
 .pv-board{display:grid;grid-template-columns:repeat(var(--board-cols,4),minmax(0,1fr));gap:12px;width:100%;align-items:start;cursor:context-menu;--lane:var(--fc-gray)}
-.pv-board-lane{display:flex;flex-direction:column;gap:8px;min-width:0;padding:10px;border-radius:12px;background:color-mix(in srgb,var(--fg) 3.5%,var(--bg));-webkit-print-color-adjust:exact;print-color-adjust:exact}
+/* Calm (owner 2026-12-22): lanes are columns under a small heading, not grey boxes; a card is a
+   hairline box. The lane's dot is the one place its status colour shows. */
+.pv-board-lane{display:flex;flex-direction:column;gap:8px;min-width:0}
 .pv-board-lane[data-group="progress"]{--lane:var(--fc-orange)}
 .pv-board-lane[data-group="blocked"]{--lane:var(--fc-red)}
 .pv-board-lane[data-group="done"]{--lane:var(--fc-green)}
 .pv-board-lane[data-group="other"]{--lane:var(--fc-purple)}
 /* Lanes by a column (not statuses): neutral, so they don't read as a status. */
 .pv-board-lane[data-group="lane"]{--lane:var(--fc-gray)}
-.pv-board-head{display:flex;align-items:center;gap:7px;font:600 12px 'Inter',sans-serif;color:var(--fg);padding:0 2px 2px}
-.pv-board-dot{width:8px;height:8px;border-radius:50%;background:var(--lane);flex:none;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.pv-board-head{display:flex;align-items:center;gap:7px;font:600 10.5px 'Inter',sans-serif;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);padding:0 2px 4px;border-bottom:1px solid var(--border);margin-bottom:2px}
+.pv-board-dot{width:7px;height:7px;border-radius:50%;background:var(--lane);flex:none;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .pv-board-label{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.pv-board-count{margin-left:auto;font:600 11px 'Inter',sans-serif;color:var(--muted);font-variant-numeric:tabular-nums}
-.pv-board-card{padding:8px 10px;border-radius:8px;background:var(--bg);border:1px solid var(--border);border-left:3px solid var(--lane);break-inside:avoid;page-break-inside:avoid;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.pv-board-count{margin-left:auto;font:500 11px 'Inter',sans-serif;color:var(--hint);letter-spacing:0;font-variant-numeric:tabular-nums}
+.pv-board-card{padding:8px 10px;border-radius:8px;background:transparent;border:1px solid var(--border);break-inside:avoid;page-break-inside:avoid;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .pv-board-item{font:500 13px 'Inter',sans-serif;color:var(--fg);line-height:1.35;overflow-wrap:anywhere}
 .pv-board-lane[data-group="done"] .pv-board-item{color:var(--muted)}
 .pv-board-meta{display:flex;flex-wrap:wrap;gap:4px 10px;margin-top:4px;font:500 11.5px 'Inter',sans-serif;color:var(--muted)}
@@ -158,7 +162,7 @@ td>.tbl-status-pill,th>.tbl-status-pill{transform:scale(.8);transform-origin:lef
 @container (max-width:1000px){.pv-rowcards[data-cols="4"]{--rc-cols:2}}
 @container (max-width:720px){.pv-rowcards[data-cols="3"]{--rc-cols:2}}
 @container (max-width:480px){.pv-rowcards{--rc-cols:1}}
-.pv-rc-card{border:1px solid var(--border);border-radius:12px;padding:12px 14px 13px;background:var(--bg);min-width:0;display:flex;flex-direction:column;gap:9px;break-inside:avoid;page-break-inside:avoid}
+.pv-rc-card{border:1px solid var(--border);border-radius:8px;padding:12px 14px 13px;background:transparent;min-width:0;display:flex;flex-direction:column;gap:9px;break-inside:avoid;page-break-inside:avoid}
 .pv-rc-head{display:flex;flex-direction:column;gap:2px;padding-bottom:9px;border-bottom:1px solid var(--border)}
 .pv-rc-title{font:600 14px/1.35 'Inter',sans-serif;color:var(--fg);overflow-wrap:anywhere}
 .pv-rc-sub{font:500 12.5px/1.35 'Inter',sans-serif;color:var(--accent);overflow-wrap:anywhere}
@@ -349,11 +353,11 @@ table [data-heat="5"]{background:color-mix(in srgb,var(--accent) 50%,transparent
 .pv-table-chip-desc{overflow-wrap:anywhere}
 .pv-table-cards-grid{display:grid;grid-template-columns:repeat(var(--cards-cols,3),minmax(0,1fr));gap:12px;width:100%;cursor:context-menu}
 @media (max-width:640px){.pv-table-cards-grid{grid-template-columns:repeat(var(--cards-cols-narrow,2),minmax(0,1fr))}}
-.pv-table-card-change{font:600 11.5px 'Inter',sans-serif;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap;padding:2px 7px;border-radius:999px;background:color-mix(in srgb,currentColor 12%,transparent);-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.pv-table-card-change{font:600 11.5px 'Inter',sans-serif;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .pv-table-card-change.up{color:var(--fc-green)}
 .pv-table-card-change.down{color:var(--fc-red)}
 .pv-table-chart-title{flex:1 1 100%;font:600 13px 'Inter',sans-serif;color:var(--fg);margin:0 0 8px}
-.pv-table-card{display:flex;flex-direction:column;gap:6px;min-width:0;padding:14px 16px;border-radius:12px;background:var(--canvas-bg);border:1px solid var(--border)}
+.pv-table-card{display:flex;flex-direction:column;gap:6px;min-width:0;padding:14px 16px;border-radius:8px;background:transparent;border:1px solid var(--border)}
 .pv-table-card-label{display:flex;align-items:flex-start;gap:7px;min-width:0;font:500 12.5px/16px 'Inter',sans-serif;color:var(--muted)}
 .pv-table-card-label-text{min-width:0;overflow-wrap:break-word}
 .pv-table-card-swatch{flex:0 0 auto;width:8px;height:8px;margin-top:4px;border-radius:2px;background:var(--card-color);-webkit-print-color-adjust:exact;print-color-adjust:exact}
