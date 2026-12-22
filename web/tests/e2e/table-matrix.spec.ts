@@ -66,5 +66,6 @@ test('a RACI chart from Markdown shows as a matrix with the letters spelled out'
   await page.evaluate(() => (window as any).importMarkdownText('# Plan\n\n- Who does what\n\n<!-- show as: RACI -->\n| Task | Ana | Raj |\n| --- | --- | --- |\n| Scope | A | R |\n| Build | C | A/R |\n| Launch | A | R |\n', 'plan.md'));
   await expect(page.locator('.pv-matrix td[data-mx]')).toHaveCount(6);
   const legend = await page.locator('.pv-mx-key').evaluateAll((els) => els.map((e) => e.textContent));
-  expect(legend).toEqual(['AAccountable', 'RResponsible', 'CConsulted', 'A/RAccountable and Responsible']);
+  // Role order (A, R, S, C, I), a combined cell after its strongest letter -- not first-seen order.
+  expect(legend).toEqual(['AAccountable', 'A/RAccountable and Responsible', 'RResponsible', 'CConsulted']);
 });
