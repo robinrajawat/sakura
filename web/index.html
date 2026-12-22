@@ -12248,12 +12248,13 @@ function setTableChartTitle(table,title){
 }
 // Position (owner request): a table, chart, chips, inline list or vertical timeline can sit centred
 // instead of at the left, in the outline and the PDF (data-position="center" on the table; absent =
-// left). Cards, Status board, Pros & cons, Progress bars, a horizontal timeline and a Gantt fill the width, so
-// Position doesn't apply to them -- the menu says so instead of hiding it.
+// left). Cards, Status board, Progress bars and a Gantt fill the width, so Position doesn't apply to them
+// -- the menu says so instead of hiding it. Pros & cons and a horizontal timeline size to their content
+// since #1042, so they centre like a table.
 function isTablePositionCenter(table){ return table?.getAttribute('data-position')==='center'; }
 function tablePositionReason(table){
   const cur=currentTableDisplay(table);
-  if(cur==='cards'||cur.startsWith('board')||cur==='proscons'||cur==='api'||cur==='progress'||cur==='timeline:horizontal'||cur==='gantt')return 'Fills the full width';
+  if(cur==='cards'||cur.startsWith('board')||cur==='api'||cur==='progress'||cur==='gantt')return 'Fills the full width';
   return '';
 }
 function tableShowsCentered(table){ return isTablePositionCenter(table)&&!tablePositionReason(table); }
@@ -12281,6 +12282,11 @@ function renderTableChartSvg(table){
     if(body&&size){
       const px=size==='full'?'':`width:${type==='pie'||type==='doughnut'?Math.round(420*dims.w/560):dims.w}px;`;
       body=body.replace('<svg class="pv-table-chart-svg"',`<svg class="pv-table-chart-svg pv-chart-size-${size}" style="${px}max-width:100%"`);
+    } else if(body){
+      // Auto draws at the canvas's own width at most (owner 2026-12-22, "same calm style"): stretched
+      // to the column, a chart scaled its 11px labels and bars up with it and outweighed the text
+      // around it. Full (above) still stretches.
+      body=body.replace('<svg class="pv-table-chart-svg"',`<svg class="pv-table-chart-svg" style="max-width:${type==='pie'||type==='doughnut'?420:dims.w}px"`);
     }
   }
   if(!body)return null;
@@ -12454,7 +12460,7 @@ function renderCartesianChartSvg(series,kind,W=560,H=250){
     labels.forEach((label,i)=>{ catLabels+=catLabel(xAt(i),label); });
   } else if(kind==='stackedBar'){
     const groupW=plotW/n;
-    const barW=Math.min(groupW*0.62,56);
+    const barW=Math.min(groupW*0.62,44);
     labels.forEach((label,i)=>{
       let acc=0; // segments stack upward from the baseline
       series.forEach((s,si)=>{
