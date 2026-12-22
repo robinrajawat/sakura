@@ -1712,6 +1712,7 @@ body:has(#diagram-viewer.open) .sb-context-menu,body:has(#node-image-viewer.open
 .pv-table-figure.pos-center .pv-table-chips{justify-content:center}
 .pv-table-figure.pos-center .pv-table-inline{text-align:center;margin-left:auto;margin-right:auto}
 .pv-table-figure.pos-center .pv-timeline{width:max-content;max-width:100%;margin-left:auto;margin-right:auto}
+.pv-table-figure.pos-center :is(.pv-quadrant,.pv-proscons){margin-left:auto;margin-right:auto}
 .pv-table-figure table{width:100%;border-collapse:collapse;font:400 14px 'Inter',sans-serif;color:var(--fg)}
 .pv-table-figure td,.pv-table-figure th{border:1px solid var(--border);padding:7px 12px;text-align:left;position:relative}
 .pv-table-figure th{background:color-mix(in srgb,var(--accent) 8%,transparent);font-weight:600;font-size:.82em;letter-spacing:.03em;text-transform:uppercase}
@@ -1743,7 +1744,8 @@ body:has(#diagram-viewer.open) .sb-context-menu,body:has(#node-image-viewer.open
 .pv-table-progress{display:grid;grid-template-columns:minmax(0,max-content) minmax(120px,1fr) auto;column-gap:12px;row-gap:9px;align-items:center;width:100%;cursor:context-menu}
 .pv-progress-row{display:contents}
 .pv-progress-label{font:500 13px 'Inter',sans-serif;color:var(--fg);max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.pv-progress-track{position:relative;height:10px;border-radius:999px;background:color-mix(in srgb,var(--fg) 9%,var(--bg));overflow:hidden}
+/* 6px (was 10): a hairline-weight bar, like the rest of the calm displays (owner 2026-12-22). */
+.pv-progress-track{position:relative;height:6px;border-radius:999px;background:color-mix(in srgb,var(--fg) 9%,var(--bg));overflow:hidden}
 .pv-progress-fill{position:absolute;left:0;top:0;bottom:0;border-radius:999px;background:var(--accent);-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .pv-progress-fill.done{background:var(--fc-green)}
 .pv-progress-value{font:600 12px 'Inter',sans-serif;color:var(--muted);font-variant-numeric:tabular-nums;text-align:right;min-width:36px}
@@ -1764,16 +1766,19 @@ body:has(#diagram-viewer.open) .sb-context-menu,body:has(#node-image-viewer.open
 .pv-tl-item.done .pv-tl-event{color:var(--muted)}
 .pv-tl-detail{font:400 12px 'Inter',sans-serif;color:var(--muted);margin-top:2px;line-height:1.4}
 .pv-tl-next{display:inline-block;margin-left:8px;padding:1px 7px;border-radius:999px;font:700 9.5px 'Inter',sans-serif;letter-spacing:.06em;text-transform:uppercase;color:var(--accent);background:color-mix(in srgb,var(--accent) 13%,transparent);vertical-align:1px;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-.pv-timeline.horizontal{grid-template-columns:repeat(var(--tl-cols,4),minmax(0,1fr));grid-template-rows:auto 14px auto;grid-auto-flow:column;column-gap:0;text-align:center;break-inside:avoid;page-break-inside:avoid}
-.pv-timeline.horizontal .pv-tl-date{text-align:center;white-space:normal;align-self:end;padding:0 6px 8px}
-.pv-timeline.horizontal .pv-tl-rail{height:14px;align-items:center}
+/* Starts at the row's text like every other display (owner 2026-12-22: "shouldn't it start from the left?"):
+   each milestone's date, dot and text sit at its column's left edge, the rail runs from the first dot to
+   the last, and the columns size to the widest milestone (floor 140px) instead of spreading across. */
+.pv-timeline.horizontal{grid-template-columns:repeat(var(--tl-cols,4),minmax(min(140px,calc((100vw - 64px) / var(--tl-cols,4))),1fr));width:fit-content;max-width:100%;grid-template-rows:auto 14px auto;grid-auto-flow:column;column-gap:0;text-align:left;break-inside:avoid;page-break-inside:avoid}
+.pv-timeline.horizontal .pv-tl-date{text-align:left;white-space:normal;align-self:end;padding:0 16px 8px 0}
+.pv-timeline.horizontal .pv-tl-rail{height:14px;align-items:center;justify-content:flex-start}
 .pv-timeline.horizontal .pv-tl-rail::before{top:50%;bottom:auto;left:0;right:0;width:auto;height:2px;margin:-1px 0 0}
-.pv-timeline.horizontal .pv-tl-item:first-child .pv-tl-rail::before{left:50%}
-.pv-timeline.horizontal .pv-tl-item:last-child .pv-tl-rail::before{right:50%;height:2px}
+.pv-timeline.horizontal .pv-tl-item:first-child .pv-tl-rail::before{left:5px}
+.pv-timeline.horizontal .pv-tl-item:last-child .pv-tl-rail::before{display:none}
 .pv-timeline.horizontal .pv-tl-item:only-child .pv-tl-rail::before{display:none}
 .pv-timeline.horizontal .pv-tl-dot,.pv-timeline.horizontal .pv-tl-item.next .pv-tl-dot{margin-top:0}
-.pv-timeline.horizontal .pv-tl-body{padding:8px 6px 0;min-width:0}
-.pv-timeline.horizontal .pv-tl-next{display:table;margin:4px auto 0}
+.pv-timeline.horizontal .pv-tl-body{padding:8px 16px 0 0;min-width:0}
+.pv-timeline.horizontal .pv-tl-next{display:table;margin:4px 0 0}
 /* Gantt: task names on the left, one shared time axis on the right; bars are done (faded accent),
    in progress (accent), upcoming (outlined); a one-day row is a milestone diamond. */
 /* No sideways scroll: the task column takes at most 40% (names wrap), an end milestone has room in
@@ -1802,13 +1807,12 @@ body:has(#diagram-viewer.open) .sb-context-menu,body:has(#node-image-viewer.open
 .pv-table-figure.pos-center .pv-matrix{width:max-content;max-width:100%;margin-left:auto;margin-right:auto}
 .pv-matrix-table .pv-mx-col{text-align:center;min-width:3.5em}
 .pv-matrix-table td[data-mx]{font-weight:600}
-/* Calm (owner 2026-12-22, "elegant… calm and quieter"): the letter carries the colour, the cell only
-   a faint wash, so the grid reads as a table rather than a heat map. */
-[data-mx]{--mx:var(--fc-gray);color:var(--mx);background:color-mix(in srgb,var(--mx) 6%,transparent);-webkit-print-color-adjust:exact;print-color-adjust:exact}
+/* Calm (owner 2026-12-22, "elegant… calm and quieter"; "they still seem like heatmaps"): only the
+   letter carries the colour. A cell fill, even a 6% wash, turned a full grid into a heat map. */
+[data-mx]{--mx:var(--fc-gray);color:var(--mx);-webkit-print-color-adjust:exact;print-color-adjust:exact}
 [data-mx="blue"]{--mx:var(--fc-blue)}[data-mx="purple"]{--mx:var(--fc-purple)}[data-mx="green"]{--mx:var(--fc-green)}
 [data-mx="orange"]{--mx:var(--fc-orange)}[data-mx="red"]{--mx:var(--fc-red)}
-/* Light mode: the tint's text darkened so it reads at WCAG AA (4.5:1) on its own tint; dark mode
-   already does. */
+/* Light mode: the letter darkened so it reads at WCAG AA (4.5:1) on the page; dark mode already does. */
 body:not(.theme-dark) [data-mx]{color:color-mix(in srgb,var(--mx) 75%,#000)}
 .pv-mx-legend{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:8px;font:400 12px 'Inter',sans-serif;color:var(--muted)}
 .pv-mx-key{display:inline-flex;align-items:center;gap:6px}
@@ -1897,8 +1901,11 @@ td>.tbl-status-pill,th>.tbl-status-pill{transform:scale(.8);transform-origin:lef
    2026-12-21: "+ quadrant"). A placed grid's lines are its axes, with arrows and names at the tips
    (higher goes up and right); a SWOT's are plain. Each quarter holds its name and items. Stays 2×2
    on a phone: stacking would lose it. */
-.pv-quadrant{width:100%;cursor:context-menu;break-inside:avoid;page-break-inside:avoid}
-.pv-qd-plane{position:relative;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:1fr 1fr;min-width:0}
+/* Sized to its content, not the column (owner 2026-12-22: "using the full width, does that seem logical?").
+   The halves stay equal (1fr) at the widest quadrant's width, with a floor so a sparse one isn't cramped;
+   long items still wrap at the column edge. Position › Center centres it (below). */
+.pv-quadrant{width:fit-content;max-width:100%;cursor:context-menu;break-inside:avoid;page-break-inside:avoid}
+.pv-qd-plane{position:relative;display:grid;grid-template-columns:repeat(2,minmax(min(200px,40vw),1fr));grid-template-rows:1fr 1fr;min-width:0}
 .pv-qd-cell{--qd:var(--fc-gray);padding:12px 18px 16px;min-width:0;min-height:72px}
 .pv-qd-cell:nth-child(n+3){padding-top:16px}
 .pv-qd-cell[data-tone="green"]{--qd:var(--fc-green)}.pv-qd-cell[data-tone="orange"]{--qd:var(--fc-orange)}.pv-qd-cell[data-tone="blue"]{--qd:var(--fc-blue)}.pv-qd-cell[data-tone="red"]{--qd:var(--fc-red)}.pv-qd-cell[data-tone="purple"]{--qd:var(--fc-purple)}
@@ -1930,7 +1937,8 @@ td>.tbl-status-pill,th>.tbl-status-pill{transform:scale(.8);transform-origin:lef
 /* Pros & cons, quiet (owner 2026-12-22: "subtle and elegant is better"): no boxes, fills or
    badges -- two columns split by a hairline, each under a small coloured heading with its count,
    items marked with a small tick or cross. The colour is said once, as SWOT's quarters do. */
-.pv-proscons{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:100%;cursor:context-menu;break-inside:avoid;page-break-inside:avoid}
+/* Sized to its content like the quadrant: equal columns at the longer side's width. */
+.pv-proscons{display:grid;grid-template-columns:repeat(2,minmax(min(200px,40vw),1fr));width:fit-content;max-width:100%;cursor:context-menu;break-inside:avoid;page-break-inside:avoid}
 .pv-pc-col{--pc:var(--fc-green);padding:2px 20px 4px 0;min-width:0}
 .pv-pc-col.cons{--pc:var(--fc-red);padding:2px 0 4px 20px;border-left:1px solid var(--border)}
 .pv-pc-head{display:flex;align-items:baseline;gap:6px;margin-bottom:8px;font:600 10.5px 'Inter',sans-serif;letter-spacing:.05em;text-transform:uppercase;color:var(--pc);-webkit-print-color-adjust:exact;print-color-adjust:exact}
@@ -7064,7 +7072,11 @@ function renderMatrixHtml(table){
   applyTablePersonChips(clone);
   applyTableDisplayPolish(clone);
   clone.classList.add('pv-matrix-table');
-  const legend=info.values.map(v=>`<span class="pv-mx-key"><span class="pv-mx-swatch" data-mx="${v.tone}">${esc(v.value)}</span>`
+  // A RACI key reads in role order (A, R, S, C, I; a combined "A/R" after its strongest letter),
+  // not in the order the letters first appear in the grid (owner 2026-12-22 matrix check).
+  const keyed=info.raci?[...info.values].sort((a,b)=>{const la=raciLetters(a.value),lb=raciLetters(b.value);
+    return RACI_RANK.indexOf(la[0])-RACI_RANK.indexOf(lb[0])||la.length-lb.length;}):info.values;
+  const legend=keyed.map(v=>`<span class="pv-mx-key"><span class="pv-mx-swatch" data-mx="${v.tone}">${esc(v.value)}</span>`
     +`<span class="pv-mx-meaning">${esc(v.meaning||String(counts.get(v.value.toLowerCase())||0))}</span></span>`).join('');
   return `<div class="pv-matrix">${clone.outerHTML}<div class="pv-mx-legend">${legend}</div></div>`;
 }
