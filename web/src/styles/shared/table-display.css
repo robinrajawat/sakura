@@ -96,11 +96,13 @@
 .pv-gantt-track{position:relative;min-height:30px;border-bottom:1px solid var(--border)}
 .pv-gantt-axis .pv-gantt-task,.pv-gantt-axis .pv-gantt-track{border-bottom:1px solid var(--border);min-height:22px;padding:0}
 .pv-gantt-tick{position:absolute;bottom:4px;box-sizing:border-box;height:14px;overflow:hidden;padding-left:4px;border-left:1px solid var(--border);font:600 11px/14px 'Inter',sans-serif;color:var(--muted);white-space:normal;overflow-wrap:normal;font-variant-numeric:tabular-nums}
-.pv-gantt-bar{position:absolute;top:50%;height:12px;margin-top:-6px;min-width:4px;border-radius:4px;box-sizing:border-box;background:var(--accent);-webkit-print-color-adjust:exact;print-color-adjust:exact}
+/* 8px and fully rounded, a step heavier than the 6px progress bar because a Gantt bar also carries its
+   dates and the outlined "upcoming" style (owner 2026-12-22: "what about gantt?"). */
+.pv-gantt-bar{position:absolute;top:50%;height:8px;margin-top:-4px;min-width:4px;border-radius:999px;box-sizing:border-box;background:var(--accent);-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .pv-gantt-row.done .pv-gantt-bar{background:color-mix(in srgb,var(--accent) 35%,transparent)}
-.pv-gantt-row.upcoming .pv-gantt-bar{background:color-mix(in srgb,var(--accent) 12%,transparent);border:1.5px solid var(--accent)}
-.pv-gantt-milestone{position:absolute;top:50%;width:11px;height:11px;margin:-6px 0 0 -6px;transform:rotate(45deg);background:var(--accent);-webkit-print-color-adjust:exact;print-color-adjust:exact}
-.pv-gantt-row.upcoming .pv-gantt-milestone{background:var(--bg);border:2px solid var(--accent);box-sizing:border-box}
+.pv-gantt-row.upcoming .pv-gantt-bar{background:color-mix(in srgb,var(--accent) 12%,transparent);border:1px solid var(--accent)}
+.pv-gantt-milestone{position:absolute;top:50%;width:9px;height:9px;margin:-5px 0 0 -5px;transform:rotate(45deg);background:var(--accent);-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.pv-gantt-row.upcoming .pv-gantt-milestone{background:var(--bg);border:1.5px solid var(--accent);box-sizing:border-box}
 .pv-gantt-today{position:absolute;top:0;bottom:-1px;width:0;border-left:1.5px dashed var(--warning);z-index:1;pointer-events:none}
 .pv-gantt-undated{grid-column:1/-1;padding-top:6px;font:400 12px 'Inter',sans-serif;color:var(--muted)}
 /* Matrix: the polished table with each value coloured by the theme's named colours (no cell fill), and a legend. */
