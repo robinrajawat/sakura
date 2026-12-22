@@ -2,7 +2,7 @@
  * Matrix (Show as › Compare & decide › Matrix, owner 2026-12-16): a table whose cells hold a few
  * short repeated values -- a RACI chart (R / A / C / I), a risk or priority grid (High / Medium /
  * Low), a feature comparison (Yes / No / Partial, ✓ / ✗) or any small set of labels -- shown with
- * each cell tinted by its value and a legend underneath. The first column names the rows; every
+ * each value coloured by its meaning (no cell fill) and a legend underneath. The first column names the rows; every
  * other column whose cells are all short values is coloured (a free-text column, such as Notes,
  * stays plain). Pure decisions only; index.html's renderMatrixHtml draws the table.
  *
