@@ -1827,12 +1827,13 @@ body:not(.theme-dark) [data-mx]{color:color-mix(in srgb,var(--mx) 75%,#000)}
 .pv-board-note{font:400 12px 'Inter',sans-serif;color:var(--muted);margin-top:3px;line-height:1.4;overflow-wrap:anywhere}
 @media (max-width:640px){.pv-board{grid-template-columns:minmax(0,1fr)}}
 @media print{.pv-board.many{display:block}.pv-board.many .pv-board-lane{margin-bottom:10px;break-inside:auto;page-break-inside:auto}}
-/* A small tag, not a button (owner 2026-12-22: the pills looked "odd and big"): 12px words on a soft
-   tint with a 5px corner, as in Linear or Notion. In a cell the padding is taken back with a
-   negative margin, so the words line up with the column's heading and the cell is never wider
-   than in edit mode, where the tag isn't shown. */
-.tbl-status-pill{padding:2px 7px;border-radius:5px;font-size:12px;font-weight:500;vertical-align:1px;-webkit-box-decoration-break:clone;box-decoration-break:clone;color:var(--pill,var(--fc-gray));background:color-mix(in srgb,var(--pill,var(--fc-gray)) 13%,transparent);-webkit-print-color-adjust:exact;print-color-adjust:exact}
-td>.tbl-status-pill,th>.tbl-status-pill{margin:0 -7px}
+/* A small tag, not a button (owner 2026-12-22: the pills looked "odd and big"): smaller words on a
+   soft tint with a 5px corner, as in Linear or Notion. Layout-neutral on purpose: the words keep
+   their full size in the layout and are scaled down where drawn, and the tint is a ::before layer,
+   so the cell has exactly the size it has in edit mode, where the tag isn't shown. Scaled from
+   the left, the words stay in line with the column's heading. */
+.tbl-status-pill{position:relative;display:inline-block;transform:scale(.8);transform-origin:left center;font-weight:500;color:var(--pill,var(--fc-gray));-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.tbl-status-pill::before{content:'';position:absolute;inset:-1px -8px;z-index:-1;border-radius:6px;background:color-mix(in srgb,var(--pill,var(--fc-gray)) 13%,transparent);-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .tbl-status-pill[data-group="progress"]{--pill:var(--fc-orange)}
 .tbl-status-pill[data-group="blocked"]{--pill:var(--fc-red)}
 .tbl-status-pill[data-group="done"]{--pill:var(--fc-green)}
@@ -2003,8 +2004,8 @@ td>.tbl-status-pill,th>.tbl-status-pill{margin:0 -7px}
 .tbl-check[data-check="no"]{color:var(--fc-red)}
 .tbl-check[data-check="partial"]{color:var(--fc-orange)}
 .tbl-cell-picker{position:absolute;z-index:30;display:flex;flex-wrap:wrap;align-items:center;gap:6px;max-width:320px;padding:var(--pad-pop);border-radius:var(--radius-menu);background:var(--surface-raised);border:1px solid var(--border);box-shadow:var(--shadow-menu);font:500 12px 'Inter',sans-serif;cursor:default;--hover:var(--hover-raised)}
-.tbl-picker-status{border:0;cursor:pointer;margin:3px}
-.tbl-picker-status.current{outline:1.5px solid var(--pill,var(--fc-gray));outline-offset:1px}
+.tbl-picker-status{border:0;cursor:pointer;margin:3px 10px;padding:0;background:none;font:500 12px 'Inter',sans-serif;transform:none}
+.tbl-picker-status.current::before{box-shadow:0 0 0 1.5px var(--pill,var(--fc-gray))}
 .tbl-picker-date{font:500 12px 'Inter',sans-serif;color:var(--fg);background:var(--bg);border:1px solid var(--border);border-radius:6px;padding:3px 6px}
 .tbl-picker-btn{font:500 12px 'Inter',sans-serif;color:var(--fg);background:transparent;border:1px solid var(--border);border-radius:6px;padding:3px 9px;cursor:pointer}
 .tbl-picker-btn:hover{background:var(--hover)}
