@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { computeSearchMatchIds, resolveSearchIndex, searchTextMatcher } from '../../src/core/nodeSearch';
+import { computeSearchMatchIds, resolveSearchIndex, searchTextMatcher, searchRegExp } from '../../src/core/nodeSearch';
 
 interface TestNode {
   id: number;
@@ -150,5 +150,14 @@ describe('searchTextMatcher', () => {
     expect(searchTextMatcher('ab', true, false)!('xABy')).toBe(false);
     expect(searchTextMatcher('ab', false, true)!('xaby')).toBe(false);
     expect(searchTextMatcher('ab', false, true)!('x ab y')).toBe(true);
+  });
+});
+
+describe('searchRegExp', () => {
+  it('is the one regex for Find, its marks and Replace', () => {
+    expect(searchRegExp(' ', false, false)).toBeNull();
+    expect('a.b A.B'.match(searchRegExp('a.b', false, false, true)!)).toEqual(['a.b', 'A.B']);
+    expect('Key keys'.match(searchRegExp('key', false, true, true)!)).toEqual(['Key']);
+    expect(searchRegExp('x', true, false)!.flags).toBe('');
   });
 });
