@@ -1261,7 +1261,7 @@ body.theme-light .segmented-btn.active{background:color-mix(in srgb,var(--accent
   .node-cb{border:1.5px solid #888 !important;background:transparent !important}
   .node-cb.cb-checked{background:transparent !important;border-color:#888 !important}
   .node-cb.cb-checked::after{background:#888 !important}
-  .cb-progress{background:transparent !important;border:0 !important;color:#666 !important}
+  .cb-progress{color:#666 !important}
   .node-tag-chip{background:transparent !important;border:1px solid #bbb !important;color:#555 !important}
   .bl-link{background:transparent !important;color:var(--accent) !important;font-weight:500 !important}
   .bl-link.bl-unresolved{color:#888 !important}
@@ -1832,8 +1832,9 @@ body:not(.theme-dark) [data-mx]{color:color-mix(in srgb,var(--mx) 75%,#000)}
    their full size in the layout and are scaled down where drawn, and the tint is a ::before layer,
    so the cell has exactly the size it has in edit mode, where the tag isn't shown. Scaled from
    the left, the words stay in line with the column's heading. */
-.tbl-status-pill{position:relative;display:inline-block;transform:scale(.8);transform-origin:left center;font-weight:500;color:var(--pill,var(--fc-gray));-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.tbl-status-pill{position:relative;display:inline-block;font-weight:500;color:var(--pill,var(--fc-gray));-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .tbl-status-pill::before{content:'';position:absolute;inset:-1px -8px;z-index:-1;border-radius:6px;background:color-mix(in srgb,var(--pill,var(--fc-gray)) 13%,transparent);-webkit-print-color-adjust:exact;print-color-adjust:exact}
+td>.tbl-status-pill,th>.tbl-status-pill{transform:scale(.8);transform-origin:left center}
 .tbl-status-pill[data-group="progress"]{--pill:var(--fc-orange)}
 .tbl-status-pill[data-group="blocked"]{--pill:var(--fc-red)}
 .tbl-status-pill[data-group="done"]{--pill:var(--fc-green)}
@@ -1993,7 +1994,7 @@ body:not(.theme-dark) [data-mx]{color:color-mix(in srgb,var(--mx) 75%,#000)}
 /* Names in a table read as plain text (owner 2026-12-22: a grey bubble per name, "Raj, Mo" as two
    bubbles and a comma, looked like a glitch). Cards and the Board keep a small initials avatar. */
 .tbl-person{color:inherit}
-.tbl-person.with-av{display:inline-flex;align-items:center;gap:5px;max-width:100%;margin:1px 4px 1px 0;padding:1px 8px 1px 2px;box-shadow:none;color:var(--fg);font-size:.92em;line-height:1.45;white-space:nowrap;vertical-align:middle}
+.tbl-person.with-av{display:inline-flex;align-items:center;gap:5px;max-width:100%;margin:1px 12px 1px 0;padding:1px 0;color:var(--fg);font-size:.92em;line-height:1.45;white-space:nowrap;vertical-align:middle}
 .tbl-person-av{display:inline-flex;align-items:center;justify-content:center;min-width:18px;height:18px;padding:0 3px;box-sizing:border-box;border-radius:999px;background:color-mix(in srgb,var(--fg) 14%,transparent);color:var(--fg);font:700 9.5px 'Inter',sans-serif;letter-spacing:.02em;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .pv-board-owner .tbl-person{font-size:var(--fs-sm);margin:0}
 .tbl-picker-person{border:0;border-radius:999px;background:color-mix(in srgb,var(--fg) 6%,transparent);color:var(--fg);padding:1px 0;margin:2px;cursor:pointer;font:500 12px 'Inter',sans-serif}
@@ -2004,7 +2005,7 @@ body:not(.theme-dark) [data-mx]{color:color-mix(in srgb,var(--mx) 75%,#000)}
 .tbl-check[data-check="no"]{color:var(--fc-red)}
 .tbl-check[data-check="partial"]{color:var(--fc-orange)}
 .tbl-cell-picker{position:absolute;z-index:30;display:flex;flex-wrap:wrap;align-items:center;gap:6px;max-width:320px;padding:var(--pad-pop);border-radius:var(--radius-menu);background:var(--surface-raised);border:1px solid var(--border);box-shadow:var(--shadow-menu);font:500 12px 'Inter',sans-serif;cursor:default;--hover:var(--hover-raised)}
-.tbl-picker-status{border:0;cursor:pointer;margin:3px 10px;padding:0;background:none;font:500 12px 'Inter',sans-serif;transform:none}
+.tbl-picker-status{border:0;cursor:pointer;margin:3px 10px;padding:0;background:none;font:500 12px 'Inter',sans-serif}
 .tbl-picker-status.current::before{box-shadow:0 0 0 1.5px var(--pill,var(--fc-gray))}
 .tbl-picker-date{font:500 12px 'Inter',sans-serif;color:var(--fg);background:var(--bg);border:1px solid var(--border);border-radius:6px;padding:3px 6px}
 .tbl-picker-btn{font:500 12px 'Inter',sans-serif;color:var(--fg);background:transparent;border:1px solid var(--border);border-radius:6px;padding:3px 9px;cursor:pointer}
@@ -26801,22 +26802,20 @@ function escapeRegExpLiteral(s){return s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')}
 function escapeRegExpLiteral(s) {
     return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
-/** Pure: a test for one string under Find's three-way matching mode (whole-word regex /
- * case-sensitive substring / case-insensitive substring), or null for a blank query. */
-function searchTextMatcher(query, matchCase, wholeWord) {
+/** Pure: Find's regex for a query under its three-way matching mode (whole word / match case),
+ * or null for a blank query. `global` adds the 'g' flag, for marking or replacing every
+ * occurrence; a test must not use it (.test() on a 'g' regex keeps lastIndex between strings). */
+function searchRegExp(query, matchCase, wholeWord, global = false) {
     const raw = query.trim();
     if (!raw)
         return null;
-    if (wholeWord) {
-        // No 'g' flag: .test() on a global-flag regex is stateful across calls (lastIndex), which
-        // would silently skip matches when reused across different node strings.
-        const re = new RegExp('\\b' + escapeRegExpLiteral(raw) + '\\b', matchCase ? '' : 'i');
-        return (text) => re.test(text);
-    }
-    if (matchCase)
-        return (text) => text.includes(raw);
-    const q = raw.toLowerCase();
-    return (text) => text.toLowerCase().includes(q);
+    const body = escapeRegExpLiteral(raw);
+    return new RegExp(wholeWord ? '\\b' + body + '\\b' : body, (global ? 'g' : '') + (matchCase ? '' : 'i'));
+}
+/** Pure: a test for one string under Find's matching mode, or null for a blank query. */
+function searchTextMatcher(query, matchCase, wholeWord) {
+    const re = searchRegExp(query, matchCase, wholeWord);
+    return re ? (text) => re.test(text) : null;
 }
 /** Pure: the ids of every node whose text matches `query`, or -- when `extraText` is given --
  * whose attached content (its note, tables, picture captions, threads…) does. An empty
@@ -26841,43 +26840,17 @@ function resolveSearchIndex(currentIndex, matchCount) {
 /* GENERATED:nodeSearch:END */
 // Find (Ctrl/Cmd+F) also looks in what a row carries -- its note, tables, picture captions,
 // threads and diagram titles (owner 2026-12-21); a match there lands on the row and opens that
-// part. Replace still changes row text only. Built once per search, keyed by row id.
-let _findAttached=new Map();
-// Matches whose words are only in the row's note, table…, not its text: their row isn't tinted.
-let _findOutsideRow=new Set();
-// Marks the matched words where they're drawn -- a table cell, a note, a caption, a thread entry
-// (owner 2026-12-22: Find "highlights the row instead of the actual content in a table cell").
-// The CSS Custom Highlight API paints ranges over the rendered text, so plain tables, Cards,
-// Register and Quadrant all show it without changing how each is drawn. A row's note, table and
-// the rest render as the siblings after its .node-row. The current match's first such hit gets
-// the stronger colour. Row text keeps its <mark class="search-highlight">.
-function findHighlightRanges(){
-  const q=searchQuery.trim(); const out={hit:[],current:[]};
-  if(!searchOpen||!q||!searchMatches.length)return out;
-  const re=new RegExp(searchWholeWord?'\\b'+escapeRegExpLiteral(q)+'\\b':escapeRegExpLiteral(q),searchMatchCase?'g':'gi');
-  const curId=searchMatches[searchIndex];
-  searchMatches.forEach(id=>{
-    const row=document.querySelector(`#editor-pane .node-row[data-id="${id}"]`); if(!row)return;
-    for(let e=row.nextElementSibling;e&&!e.classList.contains('node-row');e=e.nextElementSibling){
-      const w=document.createTreeWalker(e,NodeFilter.SHOW_TEXT); let t;
-      while((t=w.nextNode())){
-        re.lastIndex=0; let m;
-        while((m=re.exec(t.data))){ if(!m[0]){re.lastIndex++; continue} const r=new Range(); r.setStart(t,m.index); r.setEnd(t,m.index+m[0].length); (id===curId&&_findOutsideRow.has(id)&&!out.current.length?out.current:out.hit).push(r); }
-      }
-    }
-  });
-  return out;
-}
-function paintFindHighlights(){
-  if(typeof CSS==='undefined'||!CSS.highlights||typeof Highlight==='undefined')return;
-  const {hit,current}=findHighlightRanges();
-  CSS.highlights.set('find-hit',new Highlight(...hit)); CSS.highlights.set('find-current',new Highlight(...current));
-}
-// The current match's marked words, to scroll to (null when it's in the row text).
-function findCurrentHitElement(){ const h=typeof CSS!=='undefined'&&CSS.highlights&&CSS.highlights.get('find-current'); const r=h&&[...h][0]; return r?r.startContainer.parentElement:null; }
+// part. Replace still changes row text only. All built once per search:
+// _findAttached: row id -> {note|table|image|thread|diagram: [texts]}.
+// _findPlaces: row id -> the kinds a match sits in, for rows whose own text doesn't match (their
+//   row isn't tinted, Replace leaves them, and landing there opens those parts).
+// _findMatchSet: searchMatches as a Set, for render's per-row check.
+let _findAttached=new Map(), _findPlaces=new Map(), _findMatchSet=new Set(), _findPainted=false;
+// A thread entry's searchable text: its words, author and an answer's Yes / No (as Search does).
+function remarkSearchText(r){ return stripHtmlToText(r.text||'')+' '+(r.person||'')+' '+(r.context||''); }
 function findAttachedTexts(){
   const by=new Map(); const add=(id,kind,t)=>{ t=String(t||'').trim(); if(!t)return; let m=by.get(id); if(!m)by.set(id,m={}); (m[kind]=m[kind]||[]).push(t); };
-  remarks.forEach(r=>{ if(r.anchorNodeId!=null)add(r.anchorNodeId,'thread',stripHtmlToText(r.text||'')+' '+(r.person||'')); });
+  remarks.forEach(r=>{ if(r.anchorNodeId!=null)add(r.anchorNodeId,'thread',remarkSearchText(r)); });
   diagrams.forEach(d=>{ if(d.anchorNodeId!=null)add(d.anchorNodeId,'diagram',d.title); });
   nodes.forEach(n=>{
     if(featureNoteEnabled&&n.note)add(n.id,'note',stripHtmlToText(n.note));
@@ -26886,22 +26859,56 @@ function findAttachedTexts(){
   });
   return by;
 }
-// The parts of a row a Find match sits in outside its own text: [] when the row text matches.
-function findMatchPlaces(id){
-  const test=searchTextMatcher(searchQuery,searchMatchCase,searchWholeWord); if(!test)return [];
-  const n=nodes[getIndex(nodes,id)]; if(!n||test(getNodePlainText(n)))return [];
-  const m=_findAttached.get(id)||{};
-  return Object.keys(m).filter(k=>m[k].some(test));
-}
-const FIND_REVEAL={note:id=>inlineExpandNoteNodeIds.add(id),table:id=>collapsedTableNodeIds.delete(id),image:id=>collapsedImageNodeIds.delete(id),thread:id=>inlineExpandRemarksNodeIds.add(id),diagram:id=>inlineExpandDiagramNodeIds.add(id)};
-function revealFindMatch(id){ findMatchPlaces(id).forEach(k=>FIND_REVEAL[k](id)); }
+// Opening the part a match sits in, as Search's results do (revealInlineObject for threads).
+const FIND_REVEAL={note:id=>forceInlineItemExpanded(inlineExpandNoteNodeIds,id),table:id=>collapsedTableNodeIds.delete(id),image:id=>collapsedImageNodeIds.delete(id),thread:id=>{forceInlineItemExpanded(inlineExpandRemarksNodeIds,id); showAllRemarksNodeIds.add(id);},diagram:id=>forceInlineItemExpanded(inlineExpandDiagramNodeIds,id)};
+function revealFindMatch(id){ (_findPlaces.get(id)||[]).forEach(k=>FIND_REVEAL[k](id)); }
 function computeSearchMatches(){
-  _findAttached=searchQuery.trim()?findAttachedTexts():new Map();
-  searchMatches=computeSearchMatchIds(nodes,searchQuery,searchMatchCase,searchWholeWord,n=>{ const m=_findAttached.get(n.id); return m?Object.values(m).flat().join('\n'):''; });
-  _findOutsideRow=new Set(searchMatches.filter(id=>findMatchPlaces(id).length));
+  const test=searchTextMatcher(searchQuery,searchMatchCase,searchWholeWord);
+  _findAttached=test?findAttachedTexts():new Map(); _findPlaces=new Map();
+  // Asked only for rows whose own text didn't match: note which parts do, and hand back their text.
+  searchMatches=computeSearchMatchIds(nodes,searchQuery,searchMatchCase,searchWholeWord,n=>{
+    const m=_findAttached.get(n.id); if(!m)return '';
+    const kinds=Object.keys(m).filter(k=>m[k].some(test)); if(!kinds.length)return '';
+    _findPlaces.set(n.id,kinds); return kinds.map(k=>m[k].join('\n')).join('\n');
+  });
+  _findMatchSet=new Set(searchMatches);
   searchIndex=resolveSearchIndex(searchIndex,searchMatches.length);
   updateSearchCount();
 }
+// Marks the matched words where they're drawn -- a table cell, a note, a caption, a thread entry
+// (owner 2026-12-22: Find "highlights the row instead of the actual content in a table cell").
+// The CSS Custom Highlight API paints ranges over the rendered text, so plain tables, Cards,
+// Register and Quadrant all show it without changing how each is drawn. render() tags each row's
+// note, table, pictures, diagram and thread lines with data-find-owner. The current match's first
+// hit there is darker. Row text keeps its <mark class="search-highlight">.
+function findHighlightRanges(){
+  const out={hit:[],current:[]};
+  const re=searchOpen&&searchMatches.length&&searchRegExp(searchQuery,searchMatchCase,searchWholeWord,true);
+  if(!re)return out;
+  const curId=searchMatches[searchIndex]; const byKey=new Map(searchMatches.map(m=>[String(m),m]));
+  document.querySelectorAll('#editor-pane [data-find-owner]').forEach(block=>{
+    const id=byKey.get(block.dataset.findOwner);
+    if(id===undefined||!_findAttached.has(id))return;
+    const w=document.createTreeWalker(block,NodeFilter.SHOW_TEXT); let t;
+    while((t=w.nextNode())){
+      re.lastIndex=0; let m;
+      while((m=re.exec(t.data))){
+        const r=new Range(); r.setStart(t,m.index); r.setEnd(t,m.index+m[0].length);
+        (id===curId&&_findPlaces.has(id)&&!out.current.length?out.current:out.hit).push(r);
+      }
+    }
+  });
+  return out;
+}
+function paintFindHighlights(){
+  if(typeof CSS==='undefined'||!CSS.highlights||typeof Highlight==='undefined')return;
+  if(!searchOpen&&!_findPainted)return;
+  const {hit,current}=findHighlightRanges();
+  CSS.highlights.set('find-hit',new Highlight(...hit)); CSS.highlights.set('find-current',new Highlight(...current));
+  _findPainted=hit.length+current.length>0;
+}
+// The current match's marked words, to scroll to (null when it's in the row text).
+function findCurrentHitElement(){ const h=typeof CSS!=='undefined'&&CSS.highlights&&CSS.highlights.get('find-current'); const r=h&&[...h][0]; return r?r.startContainer.parentElement:null; }
 function setSearchMatchCase(on,persist=true){
   searchMatchCase=!!on;
   const btn=el('search-match-case'); if(btn)btn.setAttribute('aria-pressed',String(searchMatchCase));
@@ -26915,11 +26922,11 @@ function setSearchWholeWord(on,persist=true){
   if(searchOpen){computeSearchMatches(); render()}
 }
 function updateSearchCount(){const c=el('search-count'); if(c)c.textContent=searchMatches.length?`${searchIndex+1}/${searchMatches.length}`:'0/0'}
-function jumpSearch(dir){if(!searchMatches.length)return; _editSpot=null; searchIndex=(searchIndex+dir+searchMatches.length)%searchMatches.length; const id=searchMatches[searchIndex]; exitFocusIfOutsideCurrent(id); expandAncestorsOf(id); revealFindMatch(id); setSingleSelection(id); render(); updateSearchCount(); const hitEl=findCurrentHitElement(); if(hitEl)requestAnimationFrame(()=>hitEl.scrollIntoView({block:'center'})); else scrollToNode(id)}
+function jumpSearch(dir){if(!searchMatches.length)return; _editSpot=null; searchIndex=(searchIndex+dir+searchMatches.length)%searchMatches.length; const id=searchMatches[searchIndex]; exitFocusIfOutsideCurrent(id); expandAncestorsOf(id); revealFindMatch(id); setSingleSelection(id); render(); updateSearchCount(); const hitEl=findCurrentHitElement(); if(!hitEl)scrollToNode(id); else if(!isInEditorView(hitEl))requestAnimationFrame(()=>hitEl.scrollIntoView({block:'center'}))}
 function toggleReplaceBar(){const bar=el('replace-bar'); const btn=el('search-toggle-replace'); if(!bar||!btn)return; const willOpen=!bar.classList.contains('open'); if(willOpen){bar.hidden=false; requestAnimationFrame(()=>bar.classList.add('open')); btn.setAttribute('aria-expanded','true'); const inp=el('replace-input'); if(inp)setTimeout(()=>inp.focus(),150)} else {bar.classList.remove('open'); btn.setAttribute('aria-expanded','false'); setTimeout(()=>{if(!bar.classList.contains('open'))bar.hidden=true},150)}}
-function replaceTextInNode(text,query,replacement){if(!query)return text; const escaped=escapeRegExpLiteral(query); const pattern=searchWholeWord?('\\b'+escaped+'\\b'):escaped; const re=new RegExp(pattern,searchMatchCase?'g':'gi'); return String(text||'').replace(re,replacement)}
-function replaceCurrentMatch(){if(!searchMatches.length||searchIndex<0)return; const q=searchQuery.trim(); if(!q)return; const replacement=el('replace-input')?.value??''; const id=searchMatches[searchIndex]; const idx=getIndex(nodes,id); if(idx<0)return; const places=findMatchPlaces(id); if(places.length){showToast('This match is in the row\'s '+places[0]+' — Replace changes row text only'); return} pushUndo(); nodes[idx].text=replaceTextInNode(nodes[idx].text,q,replacement); markDirty(); computeSearchMatches(); render(); if(searchMatches.length){if(searchIndex>=searchMatches.length)searchIndex=0; scrollToNode(searchMatches[searchIndex])} showToast('Replaced')}
-function replaceAllMatches(){const q=searchQuery.trim(); if(!q||!searchMatches.length)return; const replacement=el('replace-input')?.value??''; const skipped=searchMatches.filter(id=>findMatchPlaces(id).length).length; if(skipped===searchMatches.length){showToast('Every match is in a note, table or thread — Replace changes row text only'); return} pushUndo(); let count=0; searchMatches.forEach(id=>{const idx=getIndex(nodes,id); if(idx<0)return; const before=nodes[idx].text; const after=replaceTextInNode(before,q,replacement); if(after!==before){nodes[idx].text=after; count++}}); markDirty(); computeSearchMatches(); render(); const left=skipped?` · ${skipped} in notes, tables or threads left as is`:''; showToast((count?`Replaced ${count} match${count===1?'':'es'}`:'No matches replaced')+left)}
+function replaceTextInNode(text,query,replacement){const re=searchRegExp(query,searchMatchCase,searchWholeWord,true); return re?String(text||'').replace(re,replacement):text}
+function replaceCurrentMatch(){if(!searchMatches.length||searchIndex<0)return; const q=searchQuery.trim(); if(!q)return; const replacement=el('replace-input')?.value??''; const id=searchMatches[searchIndex]; const idx=getIndex(nodes,id); if(idx<0)return; const places=_findPlaces.get(id); if(places){showToast('This match is in the row\'s '+places[0]+' — Replace changes row text only'); return} pushUndo(); nodes[idx].text=replaceTextInNode(nodes[idx].text,q,replacement); markDirty(); computeSearchMatches(); render(); if(searchMatches.length){if(searchIndex>=searchMatches.length)searchIndex=0; scrollToNode(searchMatches[searchIndex])} showToast('Replaced')}
+function replaceAllMatches(){const q=searchQuery.trim(); if(!q||!searchMatches.length)return; const replacement=el('replace-input')?.value??''; const skipped=_findPlaces.size; if(skipped===searchMatches.length){showToast('Every match is in a note, table or thread — Replace changes row text only'); return} pushUndo(); let count=0; searchMatches.forEach(id=>{const idx=getIndex(nodes,id); if(idx<0)return; const before=nodes[idx].text; const after=replaceTextInNode(before,q,replacement); if(after!==before){nodes[idx].text=after; count++}}); markDirty(); computeSearchMatches(); render(); const left=skipped?` · ${skipped} in notes, tables or threads left as is`:''; showToast((count?`Replaced ${count} match${count===1?'':'es'}`:'No matches replaced')+left)}
 function scrollToNode(id,block='center'){requestAnimationFrame(()=>{const row=document.querySelector(`.node-row[data-id="${id}"]`); if(row)row.scrollIntoView({block})})}
 // Where you were typing before Search (Quick Assist) or Find took the keyboard. Esc there brings
 // you back to the same row, note or thread entry with the same caret/selection (standard: closing
@@ -28053,7 +28060,7 @@ function render(){hydrateOpenDocPictures(); updateSuggestionBanner(); const _kep
   // row): its caret comes back after the redraw without scrolling the screen back to it (owner 2026-12-15).
   const _editRowOffscreen=(()=>{ if(editingId==null)return false; const sc=el('editor-pane'); const r=sc?.querySelector(`.node-row[data-id="${editingId}"]`); if(!sc||!r)return false; const b=sc.getBoundingClientRect(),rb=r.getBoundingClientRect(); return rb.bottom<=b.top||rb.top>=b.bottom; })();
   const pane=el('editor-pane-inner'); pane.innerHTML=''; const focusIdx=focusedId!==null?getIndex(nodes,focusedId):-1; const focusActive=focusIdx>=0; const focusBaseDepth=focusActive?nodes[focusIdx].depth:0; const focusEnd=focusActive?getSubtreeEnd(nodes,focusIdx):-1; if(focusActive)pane.appendChild(buildFocusBar(focusIdx)); let focusEmptyEl=null; if(focusActive && focusEnd<=focusIdx+1){const empty=document.createElement('div'); empty.className='empty-state focus-empty-state'; empty.innerHTML='<div style="font-size:.92em;opacity:.7;line-height:1.6;cursor:text">No sub-items yet. Press <kbd style="font-family:inherit;font-size:.85em;padding:1px 6px;border:1px solid var(--border);border-radius:5px;background:color-mix(in srgb,var(--bg) 80%,var(--tb-bg) 20%)">Enter</kbd> or just start typing to add one.</div>'; empty.addEventListener('click',()=>{if(focusedId!==null)insertChildFirst(focusedId,true)}); focusEmptyEl=empty;} if(!focusActive&&!nodes.length){const empty=document.createElement('div'); empty.className='empty-state doc-empty'; const hint='Press <kbd style="font-family:inherit;font-size:.85em;padding:1px 6px;border:1px solid var(--border);border-radius:5px;background:color-mix(in srgb,var(--bg) 80%,var(--tb-bg) 20%)">Enter</kbd> or just type — or paste a tree.'; const greetName=getGreetingName(); const esTitle=greetName?`${esc(getGreetingTimePrefix())}, ${esc(greetName)}`:'Nothing here yet'; const esSubtitle=greetName?`Nothing here yet. ${hint}`:hint; empty.innerHTML=`<div><div class="empty-state-illustration"><svg width="72" height="72" viewBox="0 0 72 72" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><g opacity="0.9" filter="url(#sakura-mark-lift)"><ellipse cx="36" cy="18" rx="9" ry="9" fill="color-mix(in srgb,var(--fg) 38%,transparent)" stroke="color-mix(in srgb,var(--fg) 55%,transparent)" stroke-width="1"/><ellipse cx="18" cy="30" rx="9" ry="9" fill="color-mix(in srgb,var(--fg) 30%,transparent)" stroke="color-mix(in srgb,var(--fg) 45%,transparent)" stroke-width="1"/><ellipse cx="54" cy="30" rx="9" ry="9" fill="color-mix(in srgb,var(--fg) 30%,transparent)" stroke="color-mix(in srgb,var(--fg) 45%,transparent)" stroke-width="1"/><ellipse cx="24" cy="46" rx="9" ry="9" fill="color-mix(in srgb,var(--fg) 22%,transparent)" stroke="color-mix(in srgb,var(--fg) 38%,transparent)" stroke-width="1"/><ellipse cx="48" cy="46" rx="9" ry="9" fill="color-mix(in srgb,var(--fg) 22%,transparent)" stroke="color-mix(in srgb,var(--fg) 38%,transparent)" stroke-width="1"/><circle cx="36" cy="32" r="5.5" fill="color-mix(in srgb,var(--fg) 18%,transparent)" stroke="color-mix(in srgb,var(--fg) 48%,transparent)" stroke-width="1.2"/></g><g fill="url(#sakura-mark-light)"><circle cx="36" cy="18" r="9"/><circle cx="18" cy="30" r="9"/><circle cx="54" cy="30" r="9"/><circle cx="24" cy="46" r="9"/><circle cx="48" cy="46" r="9"/><circle cx="36" cy="32" r="5.5"/></g></svg></div><div style="font-size:1.1em;margin-bottom:6px;color:var(--fg)">${esTitle}</div><div style="font-size:.88em;opacity:.7;line-height:1.6">${esSubtitle}</div><div class="empty-state-actions"><button class="btn primary" id="es-first-row-btn">Add first row</button><button class="btn" id="es-ai-outline-btn">Generate with AI ✦</button></div></div>`; pane.appendChild(empty); const firstRowBtn=document.getElementById('es-first-row-btn'); if(firstRowBtn)firstRowBtn.addEventListener('click',()=>createRootAndEdit());
-const aiOutlineBtn=document.getElementById('es-ai-outline-btn'); if(aiOutlineBtn)aiOutlineBtn.addEventListener('click',()=>generateOutlineWithAi(aiOutlineBtn));} else {const frag=document.createDocumentFragment(); const counters=[]; const listLayout=outlineNumbering?null:computeListLayout(nodes); const listNums=listLayout&&listLayout.numbers; let skipDepth=null; nodes.forEach((node,idx)=>{ if(focusActive&&(idx<focusIdx||idx>=focusEnd)){ return } if(skipDepth!==null){ if(node.depth>skipDepth){ return } else { skipDepth=null } } const folded=collapsedIds.has(node.id); const hasChildren=nodeHasChildren(nodes,idx); if(folded&&hasChildren) skipDepth=node.depth; let numberStr=''; if(outlineNumbering){ const depth=(node.depth||0)-(focusActive?focusBaseDepth:0); counters.length=depth+1; counters[depth]=(counters[depth]||0)+1; numberStr=counters.slice(0,depth+1).join('.') } else if(!hideTreeLines&&listNums&&listNums[idx]) numberStr=listNums[idx]+'.'; const row=document.createElement('div'); const isSectionNode=nodeIsSection(node,sectionMarkersDepthZero); const isMatch=searchMatches.includes(node.id)&&!_findOutsideRow.has(node.id); const isCurrentMatch=isMatch&&searchMatches[searchIndex]===node.id; row.className='node-row'+(isIdSelected(node.id,selectAllMode,multiSelectedIds,selectedId)?' selected':'')+(node.id===selectedId?' primary-selection':'')+(node.id===flashNodeId?' flash-new':'')+(isSectionNode?' is-section':'')+(hasChildren&&!isSectionNode?' has-kids':'')+(isMatch?' search-match':'')+(isCurrentMatch?' search-current':''); row.dataset.id=String(node.id); /* A checkbox row's box takes the dot's place, as in Docs and Notion (owner 2026-12-15). */ const cbRow=hideTreeLines&&isCheckboxNode(node); if(cbRow){ row.classList.add('cb-row'); /* In a numbered list the box takes the number's wider slot, so the words line up. */ if(listLayout&&listLayout.inRun[idx])row.classList.add('cb-in-num'); } /* The one way to move a row: the handle that shows in the margin on hover (owner 2026-12-15, Notion-style). */ if(!isPhoneLayout()){ const hDepth=(node.depth||0)-(focusActive?focusBaseDepth:0); const handle=document.createElement('span'); handle.className='node-handle'+(cbRow&&hasChildren?' beside-chev':''); handle.dataset.tip='Drag to move'; handle.innerHTML=NODE_HANDLE_SVG; handle.style.left=((hideTreeLines?hDepth*32:0)-22)+'px'; handle.addEventListener('mousedown',e=>{e.stopPropagation(); e.preventDefault(); armNodeDrag(e,row,node,()=>selectRowFromPointer(node.id,e),true,true)}); row.appendChild(handle) } if(hideTreeLines){ const vDepth=focusActive?((node.depth||0)-focusBaseDepth):(node.depth||0); row.style.paddingLeft=(vDepth*32+0*editorScale)+'px'; if(depthGuideLines){ const vFlags=focusActive?buildVertFlags(nodes.slice(focusIdx,focusEnd),idx-focusIdx,-focusBaseDepth):buildVertFlags(nodes,idx,0); vFlags.forEach((hasSib,d)=>{ if(hasSib){ const vg=document.createElement('span'); vg.className='node-vguide'; vg.style.left=(d*32+0*editorScale+9)+'px'; row.appendChild(vg) } }) } } else { const prefix=focusActive?buildPrefix(nodes.slice(focusIdx,focusEnd),idx-focusIdx,treeIndentWidth,-focusBaseDepth):buildPrefix(nodes,idx,treeIndentWidth,0); const pfx=document.createElement('span'); pfx.className='node-prefix'; pfx.innerHTML=(prefix.vert?`<span>${esc(prefix.vert)}</span>`:'')+(prefix.conn?`<span class="node-conn">${esc(prefix.conn)}</span>`:''); row.appendChild(pfx) } if(hasChildren&&hideTreeLines&&!cbRow){ const foldBtn=document.createElement('span'); foldBtn.className='fold-dot'+(folded?' is-folded':''); if(listNums&&listNums[idx]){foldBtn.classList.add('is-num'); foldBtn.dataset.num=listNums[idx]+'.'} foldBtn.addEventListener('mouseenter',()=>{foldBtn.classList.add('is-hover'); foldBtn.textContent=folded?'+':'−'}); foldBtn.addEventListener('mouseleave',()=>{foldBtn.classList.remove('is-hover'); foldBtn.textContent=''}); foldBtn.addEventListener('mousedown',e=>{e.stopPropagation(); e.preventDefault(); armNodeDrag(e,row,node,()=>{if(e.shiftKey||e.ctrlKey||e.metaKey)selectRowFromPointer(node.id,e); else toggleCollapse(node.id)},false)}); row.appendChild(foldBtn) } else if(hasChildren&&cbRow){ /* A checkbox row with rows under it folds with a chevron left of its box, shown on hover (and always while folded). */ const chev=document.createElement('span'); chev.className='fold-chev'+(folded?' is-folded':''); chev.dataset.tip=folded?'Expand subtree':'Collapse subtree'; chev.addEventListener('mousedown',e=>{e.stopPropagation(); e.preventDefault()}); chev.addEventListener('click',e=>{e.stopPropagation(); e.preventDefault(); toggleCollapse(node.id)}); row.appendChild(chev) } else if(hasChildren){ const foldBtn=document.createElement('span'); foldBtn.className='fold-toggle'; foldBtn.textContent=folded?'▸':'▾'; foldBtn.dataset.tip=folded?'Expand subtree':'Collapse subtree'; foldBtn.addEventListener('mouseenter',()=>{foldBtn.classList.add('is-hover'); foldBtn.textContent=folded?'+':'−'}); foldBtn.addEventListener('mouseleave',()=>{foldBtn.classList.remove('is-hover'); foldBtn.textContent=folded?'▸':'▾'}); foldBtn.addEventListener('mousedown',e=>{e.stopPropagation(); e.preventDefault(); toggleCollapse(node.id)}); row.appendChild(foldBtn) } else if(hideTreeLines&&!cbRow){ const dot=document.createElement('span'); dot.className='node-dot'; if(listNums&&listNums[idx]){dot.classList.add('is-num'); dot.dataset.num=listNums[idx]+'.'} dot.addEventListener('mousedown',e=>{e.stopPropagation(); e.preventDefault(); armNodeDrag(e,row,node,()=>selectRowFromPointer(node.id,e),false)}); row.appendChild(dot) } if(numberStr){ const numEl=document.createElement('span'); numEl.className='node-number'; numEl.textContent=numberStr; row.appendChild(numEl) } if(node.id===editingId){
+const aiOutlineBtn=document.getElementById('es-ai-outline-btn'); if(aiOutlineBtn)aiOutlineBtn.addEventListener('click',()=>generateOutlineWithAi(aiOutlineBtn));} else {const frag=document.createDocumentFragment(); const counters=[]; const listLayout=outlineNumbering?null:computeListLayout(nodes); const listNums=listLayout&&listLayout.numbers; let skipDepth=null; nodes.forEach((node,idx)=>{ if(focusActive&&(idx<focusIdx||idx>=focusEnd)){ return } if(skipDepth!==null){ if(node.depth>skipDepth){ return } else { skipDepth=null } } const folded=collapsedIds.has(node.id); const hasChildren=nodeHasChildren(nodes,idx); if(folded&&hasChildren) skipDepth=node.depth; let numberStr=''; if(outlineNumbering){ const depth=(node.depth||0)-(focusActive?focusBaseDepth:0); counters.length=depth+1; counters[depth]=(counters[depth]||0)+1; numberStr=counters.slice(0,depth+1).join('.') } else if(!hideTreeLines&&listNums&&listNums[idx]) numberStr=listNums[idx]+'.'; const row=document.createElement('div'); const isSectionNode=nodeIsSection(node,sectionMarkersDepthZero); const isMatch=_findMatchSet.has(node.id)&&!_findPlaces.has(node.id); const isCurrentMatch=isMatch&&searchMatches[searchIndex]===node.id; row.className='node-row'+(isIdSelected(node.id,selectAllMode,multiSelectedIds,selectedId)?' selected':'')+(node.id===selectedId?' primary-selection':'')+(node.id===flashNodeId?' flash-new':'')+(isSectionNode?' is-section':'')+(hasChildren&&!isSectionNode?' has-kids':'')+(isMatch?' search-match':'')+(isCurrentMatch?' search-current':''); row.dataset.id=String(node.id); /* A checkbox row's box takes the dot's place, as in Docs and Notion (owner 2026-12-15). */ const cbRow=hideTreeLines&&isCheckboxNode(node); if(cbRow){ row.classList.add('cb-row'); /* In a numbered list the box takes the number's wider slot, so the words line up. */ if(listLayout&&listLayout.inRun[idx])row.classList.add('cb-in-num'); } /* The one way to move a row: the handle that shows in the margin on hover (owner 2026-12-15, Notion-style). */ if(!isPhoneLayout()){ const hDepth=(node.depth||0)-(focusActive?focusBaseDepth:0); const handle=document.createElement('span'); handle.className='node-handle'+(cbRow&&hasChildren?' beside-chev':''); handle.dataset.tip='Drag to move'; handle.innerHTML=NODE_HANDLE_SVG; handle.style.left=((hideTreeLines?hDepth*32:0)-22)+'px'; handle.addEventListener('mousedown',e=>{e.stopPropagation(); e.preventDefault(); armNodeDrag(e,row,node,()=>selectRowFromPointer(node.id,e),true,true)}); row.appendChild(handle) } if(hideTreeLines){ const vDepth=focusActive?((node.depth||0)-focusBaseDepth):(node.depth||0); row.style.paddingLeft=(vDepth*32+0*editorScale)+'px'; if(depthGuideLines){ const vFlags=focusActive?buildVertFlags(nodes.slice(focusIdx,focusEnd),idx-focusIdx,-focusBaseDepth):buildVertFlags(nodes,idx,0); vFlags.forEach((hasSib,d)=>{ if(hasSib){ const vg=document.createElement('span'); vg.className='node-vguide'; vg.style.left=(d*32+0*editorScale+9)+'px'; row.appendChild(vg) } }) } } else { const prefix=focusActive?buildPrefix(nodes.slice(focusIdx,focusEnd),idx-focusIdx,treeIndentWidth,-focusBaseDepth):buildPrefix(nodes,idx,treeIndentWidth,0); const pfx=document.createElement('span'); pfx.className='node-prefix'; pfx.innerHTML=(prefix.vert?`<span>${esc(prefix.vert)}</span>`:'')+(prefix.conn?`<span class="node-conn">${esc(prefix.conn)}</span>`:''); row.appendChild(pfx) } if(hasChildren&&hideTreeLines&&!cbRow){ const foldBtn=document.createElement('span'); foldBtn.className='fold-dot'+(folded?' is-folded':''); if(listNums&&listNums[idx]){foldBtn.classList.add('is-num'); foldBtn.dataset.num=listNums[idx]+'.'} foldBtn.addEventListener('mouseenter',()=>{foldBtn.classList.add('is-hover'); foldBtn.textContent=folded?'+':'−'}); foldBtn.addEventListener('mouseleave',()=>{foldBtn.classList.remove('is-hover'); foldBtn.textContent=''}); foldBtn.addEventListener('mousedown',e=>{e.stopPropagation(); e.preventDefault(); armNodeDrag(e,row,node,()=>{if(e.shiftKey||e.ctrlKey||e.metaKey)selectRowFromPointer(node.id,e); else toggleCollapse(node.id)},false)}); row.appendChild(foldBtn) } else if(hasChildren&&cbRow){ /* A checkbox row with rows under it folds with a chevron left of its box, shown on hover (and always while folded). */ const chev=document.createElement('span'); chev.className='fold-chev'+(folded?' is-folded':''); chev.dataset.tip=folded?'Expand subtree':'Collapse subtree'; chev.addEventListener('mousedown',e=>{e.stopPropagation(); e.preventDefault()}); chev.addEventListener('click',e=>{e.stopPropagation(); e.preventDefault(); toggleCollapse(node.id)}); row.appendChild(chev) } else if(hasChildren){ const foldBtn=document.createElement('span'); foldBtn.className='fold-toggle'; foldBtn.textContent=folded?'▸':'▾'; foldBtn.dataset.tip=folded?'Expand subtree':'Collapse subtree'; foldBtn.addEventListener('mouseenter',()=>{foldBtn.classList.add('is-hover'); foldBtn.textContent=folded?'+':'−'}); foldBtn.addEventListener('mouseleave',()=>{foldBtn.classList.remove('is-hover'); foldBtn.textContent=folded?'▸':'▾'}); foldBtn.addEventListener('mousedown',e=>{e.stopPropagation(); e.preventDefault(); toggleCollapse(node.id)}); row.appendChild(foldBtn) } else if(hideTreeLines&&!cbRow){ const dot=document.createElement('span'); dot.className='node-dot'; if(listNums&&listNums[idx]){dot.classList.add('is-num'); dot.dataset.num=listNums[idx]+'.'} dot.addEventListener('mousedown',e=>{e.stopPropagation(); e.preventDefault(); armNodeDrag(e,row,node,()=>selectRowFromPointer(node.id,e),false)}); row.appendChild(dot) } if(numberStr){ const numEl=document.createElement('span'); numEl.className='node-number'; numEl.textContent=numberStr; row.appendChild(numEl) } if(node.id===editingId){
   const stCls=(node.styles.bold?' style-bold':'')+(node.styles.italic?' style-italic':'')+(node.styles.underline?' style-underline':'')+(node.styles.strike?' style-strike':'')+(node.styles.heading?' style-heading-'+node.styles.heading:'');
   const iColor=node.styles.color?`var(--fc-${node.styles.color})`:'var(--node-fg)';
   // Phone: a checkbox row keeps its box while typed in, so the words don't jump left on every tap
@@ -28415,7 +28422,7 @@ const aiOutlineBtn=document.getElementById('es-ai-outline-btn'); if(aiOutlineBtn
     });
     noteWrap.appendChild(noteLine);
     if(hideTreeLines&&depthGuideLines){ const nVFlags=focusActive?buildVertFlags(nodes.slice(focusIdx,focusEnd),idx-focusIdx,-focusBaseDepth):buildVertFlags(nodes,idx,0); nVFlags.forEach((hasSib,d)=>{ if(hasSib){ const vg=document.createElement('span'); vg.className='node-vguide'; vg.style.left=(d*32+0*editorScale+9)+'px'; noteWrap.appendChild(vg) } }); if(hasChildren){ const vgOwn=document.createElement('span'); vgOwn.className='node-vguide'; vgOwn.style.left=(noteDepth*32+0*editorScale+9)+'px'; noteWrap.appendChild(vgOwn) } }
-    frag.appendChild(noteWrap)
+    noteWrap.dataset.findOwner=node.id; frag.appendChild(noteWrap)
   }
   if(!collapsedTableNodeIds.has(node.id)&&Array.isArray(node.tables)&&node.tables.length){
     // Independent of whether the note itself is inline-expanded above -- a table/chart/Cards
@@ -28432,7 +28439,7 @@ const aiOutlineBtn=document.getElementById('es-ai-outline-btn'); if(aiOutlineBtn
       // never carried the line through its own height.
       if(hideTreeLines&&depthGuideLines){ const tVFlags=focusActive?buildVertFlags(nodes.slice(focusIdx,focusEnd),idx-focusIdx,-focusBaseDepth):buildVertFlags(nodes,idx,0); tVFlags.forEach((hasSib,d)=>{ if(hasSib){ const vg=document.createElement('span'); vg.className='node-vguide'; vg.style.left=(d*32+0*editorScale+9)+'px'; tWrap.appendChild(vg) } }); if(hasChildren){ const vgOwn=document.createElement('span'); vgOwn.className='node-vguide'; vgOwn.style.left=(tablesDepth*32+0*editorScale+9)+'px'; tWrap.appendChild(vgOwn) } }
       tWrap.appendChild(buildNodeTableObject(node,tIdx));
-      frag.appendChild(tWrap);
+      tWrap.dataset.findOwner=node.id; frag.appendChild(tWrap);
     });
   }
   if(!collapsedImageNodeIds.has(node.id)&&Array.isArray(node.images)&&node.images.length){
@@ -28443,7 +28450,7 @@ const aiOutlineBtn=document.getElementById('es-ai-outline-btn'); if(aiOutlineBtn
     iWrap.style.paddingLeft=hideTreeLines?(imgDepth*32+0*editorScale+23)+'px':(0*editorScale+24)+'px';
     if(hideTreeLines&&depthGuideLines){ const iVFlags=focusActive?buildVertFlags(nodes.slice(focusIdx,focusEnd),idx-focusIdx,-focusBaseDepth):buildVertFlags(nodes,idx,0); iVFlags.forEach((hasSib,d)=>{ if(hasSib){ const vg=document.createElement('span'); vg.className='node-vguide'; vg.style.left=(d*32+0*editorScale+9)+'px'; iWrap.appendChild(vg) } }); if(hasChildren){ const vgOwn=document.createElement('span'); vgOwn.className='node-vguide'; vgOwn.style.left=(imgDepth*32+0*editorScale+9)+'px'; iWrap.appendChild(vgOwn) } }
     iWrap.appendChild(buildNodeImageStrip(node));
-    frag.appendChild(iWrap);
+    iWrap.dataset.findOwner=node.id; frag.appendChild(iWrap);
   }
   if(inlineExpandDiagramNodeIds.has(node.id)&&Array.isArray(diagrams)&&diagrams.length){
     const nodeDiagramsInline=diagrams.filter(dg=>dg.anchorNodeId===node.id);
@@ -28487,7 +28494,7 @@ const aiOutlineBtn=document.getElementById('es-ai-outline-btn'); if(aiOutlineBtn
       card.appendChild(thumb); card.appendChild(meta);
       gLine.appendChild(card);
       if(hideTreeLines&&depthGuideLines){ const gVFlags=focusActive?buildVertFlags(nodes.slice(focusIdx,focusEnd),idx-focusIdx,-focusBaseDepth):buildVertFlags(nodes,idx,0); gVFlags.forEach((hasSib,d2)=>{ if(hasSib){ const vg=document.createElement('span'); vg.className='node-vguide'; vg.style.left=(d2*32+0*editorScale+9)+'px'; gLine.appendChild(vg) } }); if(hasChildren){ const vgOwn=document.createElement('span'); vgOwn.className='node-vguide'; vgOwn.style.left=(gDepth*32+0*editorScale+9)+'px'; gLine.appendChild(vgOwn) } }
-      frag.appendChild(gLine)
+      gLine.dataset.findOwner=node.id; frag.appendChild(gLine)
     })
   }
   // The thread comes last, after the row's content (owner, 2026-10-15; the PDF follows the same order).
@@ -28499,7 +28506,7 @@ const aiOutlineBtn=document.getElementById('es-ai-outline-btn'); if(aiOutlineBtn
     const place=lineEl=>{
       lineEl.style.paddingLeft=hideTreeLines?(tDepth*32+0*editorScale+23)+'px':(0*editorScale+24)+'px';
       if(hideTreeLines&&depthGuideLines){ const rVFlags=focusActive?buildVertFlags(nodes.slice(focusIdx,focusEnd),idx-focusIdx,-focusBaseDepth):buildVertFlags(nodes,idx,0); rVFlags.forEach((hasSib,d)=>{ if(hasSib){ const vg=document.createElement('span'); vg.className='node-vguide'; vg.style.left=(d*32+0*editorScale+9)+'px'; lineEl.appendChild(vg) } }); if(hasChildren){ const vgOwn=document.createElement('span'); vgOwn.className='node-vguide'; vgOwn.style.left=(tDepth*32+0*editorScale+9)+'px'; lineEl.appendChild(vgOwn) } }
-      frag.appendChild(lineEl);
+      lineEl.dataset.findOwner=node.id; frag.appendChild(lineEl);
     };
     renderNodeThread(node,place);
   }

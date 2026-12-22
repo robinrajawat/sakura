@@ -33,20 +33,20 @@ function escapeRegExpLiteral(s: string): string {
   return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
-/** Pure: a test for one string under Find's three-way matching mode (whole-word regex /
- * case-sensitive substring / case-insensitive substring), or null for a blank query. */
-export function searchTextMatcher(query: string, matchCase: boolean, wholeWord: boolean): ((text: string) => boolean) | null {
+/** Pure: Find's regex for a query under its three-way matching mode (whole word / match case),
+ * or null for a blank query. `global` adds the 'g' flag, for marking or replacing every
+ * occurrence; a test must not use it (.test() on a 'g' regex keeps lastIndex between strings). */
+export function searchRegExp(query: string, matchCase: boolean, wholeWord: boolean, global = false): RegExp | null {
   const raw = query.trim();
   if (!raw) return null;
-  if (wholeWord) {
-    // No 'g' flag: .test() on a global-flag regex is stateful across calls (lastIndex), which
-    // would silently skip matches when reused across different node strings.
-    const re = new RegExp('\\b' + escapeRegExpLiteral(raw) + '\\b', matchCase ? '' : 'i');
-    return (text) => re.test(text);
-  }
-  if (matchCase) return (text) => text.includes(raw);
-  const q = raw.toLowerCase();
-  return (text) => text.toLowerCase().includes(q);
+  const body = escapeRegExpLiteral(raw);
+  return new RegExp(wholeWord ? '\\b' + body + '\\b' : body, (global ? 'g' : '') + (matchCase ? '' : 'i'));
+}
+
+/** Pure: a test for one string under Find's matching mode, or null for a blank query. */
+export function searchTextMatcher(query: string, matchCase: boolean, wholeWord: boolean): ((text: string) => boolean) | null {
+  const re = searchRegExp(query, matchCase, wholeWord);
+  return re ? (text) => re.test(text) : null;
 }
 
 /** Pure: the ids of every node whose text matches `query`, or -- when `extraText` is given --

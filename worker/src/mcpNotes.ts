@@ -139,8 +139,13 @@ export function searchDocument(entry: DocListEntry, doc: Rec, query: string): Se
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
   if (!words.length) return null;
   const has = (s: string) => { const l = s.toLowerCase(); return words.every((w) => l.includes(w)); };
-  const remarks = arr(doc.remarks);
-  const diagrams = arr(doc.diagrams);
+  const byRow = (list: Rec[]) => {
+    const m = new Map<string, Rec[]>();
+    for (const x of list) if (x.anchorNodeId != null) { const k = String(x.anchorNodeId); (m.get(k) || m.set(k, []).get(k)!).push(x); }
+    return m;
+  };
+  const remarksByRow = byRow(arr(doc.remarks));
+  const diagramsByRow = byRow(arr(doc.diagrams));
   const nodes = arr(doc.nodes);
   const matches: string[] = [];
   const path: string[] = [];
@@ -149,19 +154,23 @@ export function searchDocument(entry: DocListEntry, doc: Rec, query: string): Se
     path.length = depth;
     const text = str(n.text).trim();
     path[depth] = text;
-    const extra = [
-      htmlToText(str(n.note)),
-      ...threadLines(remarks.filter((r) => r.anchorNodeId != null && String(r.anchorNodeId) === String(n.id))),
-      ...tableLines(n.tables),
-      ...arr(n.images).map((im) => str(im.caption).trim()).filter(Boolean).map((c) => 'Picture: ' + c),
-      ...diagrams.filter((d) => d.anchorNodeId != null && String(d.anchorNodeId) === String(n.id) && str(d.title).trim()).map((d) => 'Diagram: ' + str(d.title).trim())
-    ].filter(Boolean).join('\n');
-    if (has(text + '\n' + extra)) {
-      const trail = path.slice(0, depth).filter(Boolean).join(' › ');
-      const snippet = (text || '(empty row)') + (has(text) ? '' : ' — ' + snippetAround(extra, words[0]));
-      matches.push((trail ? trail + ' › ' : '') + snippet);
-      if (matches.length >= MAX_HITS_PER_DOC) break;
+    let snippet = text || '(empty row)';
+    if (!has(text)) {
+      // Only now gather what the row carries: its note, thread, tables, captions, diagram titles.
+      const id = String(n.id);
+      const extra = [
+        htmlToText(str(n.note)),
+        ...threadLines(remarksByRow.get(id) || []),
+        ...tableLines(n.tables),
+        ...arr(n.images).map((im) => str(im.caption).trim()).filter(Boolean).map((c) => 'Picture: ' + c),
+        ...(diagramsByRow.get(id) || []).map((d) => str(d.title).trim()).filter(Boolean).map((t) => 'Diagram: ' + t)
+      ].filter(Boolean).join('\n');
+      if (!has(text + '\n' + extra)) continue;
+      snippet += ' — ' + snippetAround(extra, words[0]);
     }
+    const trail = path.slice(0, depth).filter(Boolean).join(' › ');
+    matches.push((trail ? trail + ' › ' : '') + snippet);
+    if (matches.length >= MAX_HITS_PER_DOC) break;
   }
   if (!matches.length && !has(entry.title)) return null;
   return { ...entry, matches };
