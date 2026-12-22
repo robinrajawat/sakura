@@ -319,7 +319,7 @@ The Settings panel has six sections, plus Account while signed in: **General** (
 | Collapse all / Expand all (branches and every inline note, Q&A, remark, diagram, table and image; Ctrl/Cmd+Z puts every fold back) | Ctrl/Cmd+Alt+C |
 | Zoom into branch (Focus) / Exit | Ctrl/Cmd+. / Ctrl/Cmd+, |
 | Next / previous open item (follow-up or open question, in outline order; unfolds its branch) | F8 / Shift+F8 |
-| Search this document / Search & replace (Find also looks in each row's note, tables, picture captions, threads and diagram titles and opens the part it lands in; Replace changes row text only and says how many matches it left) | Ctrl/Cmd+F / Ctrl/Cmd+H |
+| Search this document / Search & replace (Find also looks in each row's note, tables, picture captions, threads and diagram titles opens the part it lands in and marks the matched words there, the current one darker, with the row itself left untinted; Replace changes row text only and says how many matches it left) | Ctrl/Cmd+F / Ctrl/Cmd+H |
 | Quick Assist (command + search) | Ctrl/Cmd+/ |
 | Insert list (plus characters, at the start of a word while typing) | / |
 | Add/edit note | Ctrl/Cmd+Shift+N |

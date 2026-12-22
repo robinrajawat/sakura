@@ -45,6 +45,10 @@ test('Find reaches into tables and notes, opens them, and Replace leaves them al
   await expect(page.locator('#search-count')).toHaveText('1/1');
   await page.keyboard.press('Enter');
   await expect(page.locator('.node-table-line')).toHaveCount(1);
+  // The word in the cell is marked (current match), not the row.
+  const marks = () => page.evaluate(() => ['find-current', 'find-hit'].map((k) => [...((CSS as any).highlights.get(k) || [])].map((r: Range) => r.toString())));
+  await expect.poll(marks).toEqual([['Keycloak'], []]);
+  await expect(page.locator('.node-row[data-id="1"]')).not.toHaveClass(/search-current|search-match/);
   await expect(page.locator('.node-row.selected[data-id="1"], .node-row[data-id="1"].selected')).toHaveCount(1);
 
   // "invoice": one in row text, one in a note (closed until Find lands there).
@@ -62,5 +66,9 @@ test('Find reaches into tables and notes, opens them, and Replace leaves them al
   await expect(page.locator('#search-count')).toHaveText('1/1');
   await page.locator('#search-input').press('Enter');
   await expect(page.locator('.node-note-line[data-node-id="3"]')).toBeVisible();
+  await expect.poll(marks).toEqual([['invoice'], []]);
+  // Closing Find clears the marks.
+  await page.locator('#search-input').press('Escape');
+  await expect.poll(marks).toEqual([[], []]);
   expect(errors).toEqual([]);
 });
