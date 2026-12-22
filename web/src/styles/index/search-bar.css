@@ -26,8 +26,9 @@
 #search-bar:has(#search-input:placeholder-shown) :is(#search-count,#search-prev,#search-next),
 #search-bar:has(#search-input:placeholder-shown) :is(#search-match-case,#search-whole-word):not([aria-pressed="true"]){display:none}
 #search-toggle-replace{display:none}
-.node-row.search-match{box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 45%,transparent)}
-.node-row.search-current{background:color-mix(in srgb,var(--accent) 22%,transparent) !important}
+/* Find marks the words, so a matching row (.search-match) gets no outline of its own (owner 2026-12-22,
+   "calm and quieter"); the current one gets only a soft wash behind its darker mark. */
+.node-row.search-current{background:color-mix(in srgb,var(--accent) 8%,transparent) !important}
 /* In-node search highlight */
 .search-highlight{background:color-mix(in srgb,var(--accent) 28%,transparent);border-radius:2px;padding:0 1px}
 /* Find's marks inside a row's note, table, captions and threads (CSS Custom Highlight API). */

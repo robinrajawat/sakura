@@ -88,7 +88,9 @@
 #editor-meta-row{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:0 2px 16px}
 #sb-author.doc-author-chip{text-transform:none;letter-spacing:0;font-weight:600;cursor:text;width:132px;text-align:left;outline:none}
 /* Hug the name instead of a fixed 132px box (which left trailing grey on short names); browsers without field-sizing keep the fixed width. */
-@supports (field-sizing:content){#sb-author.doc-author-chip{field-sizing:content;width:auto;min-width:64px;max-width:220px}}
+/* Sized to the name, so a short one ("Robin") has no gap before the next "•" (owner 2026-12-22 polish);
+   an empty field sizes to its placeholder. */
+@supports (field-sizing:content){#sb-author.doc-author-chip{field-sizing:content;width:auto;min-width:2ch;max-width:220px}}
 /* Byline dropdowns open from their chip's left edge. */
 #doc-status-wrap .todo-dd-menu,#doc-link-wrap .todo-dd-menu{right:auto;left:0}
 #editor-title-row{flex:0 0 auto;padding:34px 24px 2px 40px;background:var(--canvas-bg)}
