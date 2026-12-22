@@ -59,6 +59,8 @@
 .pv-tl-item.done .pv-tl-dot{background:var(--accent);border-color:var(--accent)}
 .pv-tl-item.next .pv-tl-dot{width:12px;height:12px;margin-top:2px;border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 22%,transparent)}
 .pv-tl-body{padding:0 0 16px;min-width:0}
+/* No spacer after the last event: the gap to the next row comes from the outline. */
+.pv-timeline:not(.horizontal) .pv-tl-item:last-child>:is(.pv-tl-date,.pv-tl-body){padding-bottom:0}
 .pv-tl-event{font:500 13.5px 'Inter',sans-serif;color:var(--fg);line-height:1.35}
 .pv-tl-item.done .pv-tl-event{color:var(--muted)}
 .pv-tl-detail{font:400 12px 'Inter',sans-serif;color:var(--muted);margin-top:2px;line-height:1.4}
@@ -176,6 +178,10 @@ td>.tbl-status-pill,th>.tbl-status-pill{transform:scale(.8);transform-origin:lef
 .pv-rg-group:first-child{margin-top:6px}
 .pv-rg-item{padding:11px 0 12px;border-bottom:1px solid color-mix(in srgb,var(--border) 70%,transparent);display:flex;flex-direction:column;gap:5px;min-width:0;break-inside:avoid;page-break-inside:avoid}
 .pv-rg-item:has(+ .pv-rg-group),.pv-rg-item:last-child{border-bottom:none}
+/* The register's own first/last padding would add to the outline's row gap: trim it so it sits
+   as close to its row and the next one as a table (owner 2026-12-22 spacing check). */
+.pv-register>.pv-rg-item:first-child{padding-top:2px}
+.pv-register>.pv-rg-item:last-child{padding-bottom:2px}
 .pv-rg-head{display:flex;align-items:baseline;flex-wrap:wrap;column-gap:6px;font-weight:600;line-height:1.35}
 .pv-rg-id{white-space:nowrap;font-variant-numeric:tabular-nums;color:var(--accent)}
 .pv-rg-group .pv-rg-id{color:inherit}

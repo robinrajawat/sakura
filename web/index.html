@@ -697,7 +697,9 @@ mark.row-hl{color:inherit;padding:0 2px;margin:0 -1px}
 #editor-meta-row{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:0 2px 16px}
 #sb-author.doc-author-chip{text-transform:none;letter-spacing:0;font-weight:600;cursor:text;width:132px;text-align:left;outline:none}
 /* Hug the name instead of a fixed 132px box (which left trailing grey on short names); browsers without field-sizing keep the fixed width. */
-@supports (field-sizing:content){#sb-author.doc-author-chip{field-sizing:content;width:auto;min-width:64px;max-width:220px}}
+/* Sized to the name, so a short one ("Robin") has no gap before the next "•" (owner 2026-12-22 polish);
+   an empty field sizes to its placeholder. */
+@supports (field-sizing:content){#sb-author.doc-author-chip{field-sizing:content;width:auto;min-width:2ch;max-width:220px}}
 /* Byline dropdowns open from their chip's left edge. */
 #doc-status-wrap .todo-dd-menu,#doc-link-wrap .todo-dd-menu{right:auto;left:0}
 #editor-title-row{flex:0 0 auto;padding:34px 24px 2px 40px;background:var(--canvas-bg)}
@@ -930,8 +932,9 @@ html.phone .fold-dot.is-num{width:1.75em;height:var(--row-line);margin:0 6px 0 c
 #search-bar:has(#search-input:placeholder-shown) :is(#search-count,#search-prev,#search-next),
 #search-bar:has(#search-input:placeholder-shown) :is(#search-match-case,#search-whole-word):not([aria-pressed="true"]){display:none}
 #search-toggle-replace{display:none}
-.node-row.search-match{box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 45%,transparent)}
-.node-row.search-current{background:color-mix(in srgb,var(--accent) 22%,transparent) !important}
+/* Find marks the words, so a matching row (.search-match) gets no outline of its own (owner 2026-12-22,
+   "calm and quieter"); the current one gets only a soft wash behind its darker mark. */
+.node-row.search-current{background:color-mix(in srgb,var(--accent) 8%,transparent) !important}
 /* In-node search highlight */
 .search-highlight{background:color-mix(in srgb,var(--accent) 28%,transparent);border-radius:2px;padding:0 1px}
 /* Find's marks inside a row's note, table, captions and threads (CSS Custom Highlight API). */
@@ -1755,6 +1758,8 @@ body:has(#diagram-viewer.open) .sb-context-menu,body:has(#node-image-viewer.open
 .pv-tl-item.done .pv-tl-dot{background:var(--accent);border-color:var(--accent)}
 .pv-tl-item.next .pv-tl-dot{width:12px;height:12px;margin-top:2px;border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 22%,transparent)}
 .pv-tl-body{padding:0 0 16px;min-width:0}
+/* No spacer after the last event: the gap to the next row comes from the outline. */
+.pv-timeline:not(.horizontal) .pv-tl-item:last-child>:is(.pv-tl-date,.pv-tl-body){padding-bottom:0}
 .pv-tl-event{font:500 13.5px 'Inter',sans-serif;color:var(--fg);line-height:1.35}
 .pv-tl-item.done .pv-tl-event{color:var(--muted)}
 .pv-tl-detail{font:400 12px 'Inter',sans-serif;color:var(--muted);margin-top:2px;line-height:1.4}
@@ -1872,6 +1877,10 @@ td>.tbl-status-pill,th>.tbl-status-pill{transform:scale(.8);transform-origin:lef
 .pv-rg-group:first-child{margin-top:6px}
 .pv-rg-item{padding:11px 0 12px;border-bottom:1px solid color-mix(in srgb,var(--border) 70%,transparent);display:flex;flex-direction:column;gap:5px;min-width:0;break-inside:avoid;page-break-inside:avoid}
 .pv-rg-item:has(+ .pv-rg-group),.pv-rg-item:last-child{border-bottom:none}
+/* The register's own first/last padding would add to the outline's row gap: trim it so it sits
+   as close to its row and the next one as a table (owner 2026-12-22 spacing check). */
+.pv-register>.pv-rg-item:first-child{padding-top:2px}
+.pv-register>.pv-rg-item:last-child{padding-bottom:2px}
 .pv-rg-head{display:flex;align-items:baseline;flex-wrap:wrap;column-gap:6px;font-weight:600;line-height:1.35}
 .pv-rg-id{white-space:nowrap;font-variant-numeric:tabular-nums;color:var(--accent)}
 .pv-rg-group .pv-rg-id{color:inherit}
@@ -12408,7 +12417,9 @@ function renderCartesianChartSvg(series,kind,W=560,H=250){
   // Round ticks ("0, 50, 100, 150"), and a left margin wide enough for the longest tick label.
   const scale=niceAxisScale(dataMin,dataMax,4);
   const tickLabels=scale.ticks.map(formatChartNumber);
-  const padR=16, padT=16, padB=hasLegend?60:40;
+  // Trimmed so a chart sits as close to the rows around it as a table does (owner 2026-12-22 spacing
+  // check): padT clears the top tick's label, padB the category labels (+ legend).
+  const padR=16, padT=10, padB=hasLegend?54:30;
   const padL=Math.max(36,Math.round(14+Math.max(...tickLabels.map(t=>t.length))*6.2));
   // Narrow charts show shorter category labels so neighbours don't run into each other.
   const catMax=Math.max(4,Math.min(14,Math.floor((W-padL-padR)/n/6.5)));
