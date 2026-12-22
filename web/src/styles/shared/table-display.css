@@ -131,9 +131,13 @@ body:not(.theme-dark) [data-mx]{color:color-mix(in srgb,var(--mx) 75%,#000)}
 .pv-board-note{font:400 12px 'Inter',sans-serif;color:var(--muted);margin-top:3px;line-height:1.4;overflow-wrap:anywhere}
 @media (max-width:640px){.pv-board{grid-template-columns:minmax(0,1fr)}}
 @media print{.pv-board.many{display:block}.pv-board.many .pv-board-lane{margin-bottom:10px;break-inside:auto;page-break-inside:auto}}
-/* Layout-neutral on purpose (no padding, same weight): the pill is drawn with a spread box-shadow so
-   the cell keeps exactly the size it has in edit mode, where the pill isn't shown. */
-.tbl-status-pill{border-radius:999px;color:var(--pill,var(--fc-gray));background:color-mix(in srgb,var(--pill,var(--fc-gray)) 14%,transparent);box-shadow:0 0 0 4px color-mix(in srgb,var(--pill,var(--fc-gray)) 14%,transparent);-webkit-box-decoration-break:clone;box-decoration-break:clone;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+/* A small tag, not a button (owner 2026-12-22: the pills looked "odd and big"): smaller words on a
+   soft tint with a 5px corner, as in Linear or Notion. Layout-neutral on purpose: the words keep
+   their full size in the layout and are scaled down where drawn, and the tint is a ::before layer,
+   so the cell has exactly the size it has in edit mode, where the tag isn't shown. Scaled from
+   the left, the words stay in line with the column's heading. */
+.tbl-status-pill{position:relative;display:inline-block;transform:scale(.8);transform-origin:left center;font-weight:500;color:var(--pill,var(--fc-gray));-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.tbl-status-pill::before{content:'';position:absolute;inset:-1px -8px;z-index:-1;border-radius:6px;background:color-mix(in srgb,var(--pill,var(--fc-gray)) 13%,transparent);-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .tbl-status-pill[data-group="progress"]{--pill:var(--fc-orange)}
 .tbl-status-pill[data-group="blocked"]{--pill:var(--fc-red)}
 .tbl-status-pill[data-group="done"]{--pill:var(--fc-green)}
@@ -290,20 +294,22 @@ body:not(.theme-dark) [data-mx]{color:color-mix(in srgb,var(--mx) 75%,#000)}
 .api-ed-sec[hidden]{display:none}
 .api-ed-hint{font:400 var(--fs-xs) 'Inter',sans-serif;color:var(--hint)}
 @media (max-width:560px){.api-ed-hint{display:none}.api-ed-line{flex-wrap:wrap}.api-ed-method{flex-basis:100%}#api-ed-query .api-ed-pair{flex-wrap:wrap}#api-ed-query .api-ed-note{flex-basis:calc(100% - 34px)}}
-/* Names are one neutral grey for everyone (owner 2026-11-02: colour is for meaning, and a colour per person meant nothing). */
-.tbl-person{border-radius:999px;background:color-mix(in srgb,var(--fg) 7%,transparent);box-shadow:0 0 0 3px color-mix(in srgb,var(--fg) 7%,transparent);color:var(--fg);-webkit-box-decoration-break:clone;box-decoration-break:clone;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+/* Names in a table read as plain text (owner 2026-12-22: a grey bubble per name, "Raj, Mo" as two
+   bubbles and a comma, looked like a glitch). Cards and the Board keep a small initials avatar. */
+.tbl-person{color:inherit}
 .tbl-person.with-av{display:inline-flex;align-items:center;gap:5px;max-width:100%;margin:1px 4px 1px 0;padding:1px 8px 1px 2px;box-shadow:none;color:var(--fg);font-size:.92em;line-height:1.45;white-space:nowrap;vertical-align:middle}
 .tbl-person-av{display:inline-flex;align-items:center;justify-content:center;min-width:18px;height:18px;padding:0 3px;box-sizing:border-box;border-radius:999px;background:color-mix(in srgb,var(--fg) 14%,transparent);color:var(--fg);font:700 9.5px 'Inter',sans-serif;letter-spacing:.02em;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .pv-board-owner .tbl-person{font-size:var(--fs-sm);margin:0}
-.tbl-picker-person{border:0;background:transparent;padding:0;margin:2px;cursor:pointer;font:500 12px 'Inter',sans-serif}
-.tbl-picker-person.current .tbl-person{outline:2px solid var(--muted);outline-offset:1px}
+.tbl-picker-person{border:0;border-radius:999px;background:color-mix(in srgb,var(--fg) 6%,transparent);color:var(--fg);padding:1px 0;margin:2px;cursor:pointer;font:500 12px 'Inter',sans-serif}
+.tbl-picker-person:hover{background:color-mix(in srgb,var(--fg) 11%,transparent)}
+.tbl-picker-person.current{outline:1.5px solid var(--muted);outline-offset:1px}
 .tbl-check{display:inline-flex;vertical-align:-2px;color:var(--fc-gray);-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .tbl-check[data-check="yes"]{color:var(--fc-green)}
 .tbl-check[data-check="no"]{color:var(--fc-red)}
 .tbl-check[data-check="partial"]{color:var(--fc-orange)}
 .tbl-cell-picker{position:absolute;z-index:30;display:flex;flex-wrap:wrap;align-items:center;gap:6px;max-width:320px;padding:var(--pad-pop);border-radius:var(--radius-menu);background:var(--surface-raised);border:1px solid var(--border);box-shadow:var(--shadow-menu);font:500 12px 'Inter',sans-serif;cursor:default;--hover:var(--hover-raised)}
-.tbl-picker-status{border:0;cursor:pointer;font:600 12px 'Inter',sans-serif;padding:0;margin:4px}
-.tbl-picker-status.current{outline:2px solid var(--pill,var(--fc-gray));outline-offset:4px}
+.tbl-picker-status{border:0;cursor:pointer;margin:3px 10px;padding:0;background:none;font:500 12px 'Inter',sans-serif;transform:none}
+.tbl-picker-status.current::before{box-shadow:0 0 0 1.5px var(--pill,var(--fc-gray))}
 .tbl-picker-date{font:500 12px 'Inter',sans-serif;color:var(--fg);background:var(--bg);border:1px solid var(--border);border-radius:6px;padding:3px 6px}
 .tbl-picker-btn{font:500 12px 'Inter',sans-serif;color:var(--fg);background:transparent;border:1px solid var(--border);border-radius:6px;padding:3px 9px;cursor:pointer}
 .tbl-picker-btn:hover{background:var(--hover)}
