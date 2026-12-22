@@ -386,7 +386,12 @@ body{padding-top:env(titlebar-area-height,40px)}
 #appbar.appbar-io-icononly #import-toggle .btn-icon,#appbar.appbar-io-icononly #export-toggle .btn-icon{display:inline-flex}
 #appbar.appbar-io-icononly #import-toggle,#appbar.appbar-io-icononly #export-toggle{padding:4px 7px}
 .btn:focus{outline:none}.btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}/* One focus look for every text field: an accent border, no halo (owner, 2026-10-28). Buttons get a crisp outline on keyboard focus only. */
-.select:focus,.meta-input:focus{outline:none;border-color:var(--accent);box-shadow:none}.node-input:focus{outline:none;box-shadow:none}
+.select:focus,.meta-input:focus{outline:none;border-color:var(--accent);box-shadow:none}
+/* Fields styled inline (Feedback, the landing sign-in, admin notes) focus like every other field: the
+   border turns accent, no browser black ring (owner 2026-12-22 polish check). !important beats the
+   inline border colour only while focused. Named, not matched on the style attribute: the browser
+   re-serialises that ("border: 1px solid") once script touches the field's style. */
+:is(#feedback-message-input,#feedback-email-input,#sakura-landing-email-input,#sakura-landing-password-input,.fi-note):focus{outline:none;border-color:var(--accent)!important}.node-input:focus{outline:none;box-shadow:none}
 #editor-pane:focus{outline:none;box-shadow:none}
 .icon-btn{width:32px;height:32px;display:inline-flex;align-items:center;justify-content:center;padding:0;font-size:16px}
 .help-wrap,.export-wrap,.settings-wrap{position:relative}.help-panel,.export-menu,.settings-panel{position:absolute;top:calc(100% + 8px);right:0;z-index:120;background:var(--surface-panel);border:1px solid var(--border);border-radius:var(--radius-panel);box-shadow:var(--shadow-panel)}
@@ -1800,11 +1805,13 @@ body:has(#diagram-viewer.open) .sb-context-menu,body:has(#node-image-viewer.open
 .pv-gantt-track{position:relative;min-height:30px;border-bottom:1px solid var(--border)}
 .pv-gantt-axis .pv-gantt-task,.pv-gantt-axis .pv-gantt-track{border-bottom:1px solid var(--border);min-height:22px;padding:0}
 .pv-gantt-tick{position:absolute;bottom:4px;box-sizing:border-box;height:14px;overflow:hidden;padding-left:4px;border-left:1px solid var(--border);font:600 11px/14px 'Inter',sans-serif;color:var(--muted);white-space:normal;overflow-wrap:normal;font-variant-numeric:tabular-nums}
-.pv-gantt-bar{position:absolute;top:50%;height:12px;margin-top:-6px;min-width:4px;border-radius:4px;box-sizing:border-box;background:var(--accent);-webkit-print-color-adjust:exact;print-color-adjust:exact}
+/* 8px and fully rounded, a step heavier than the 6px progress bar because a Gantt bar also carries its
+   dates and the outlined "upcoming" style (owner 2026-12-22: "what about gantt?"). */
+.pv-gantt-bar{position:absolute;top:50%;height:8px;margin-top:-4px;min-width:4px;border-radius:999px;box-sizing:border-box;background:var(--accent);-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .pv-gantt-row.done .pv-gantt-bar{background:color-mix(in srgb,var(--accent) 35%,transparent)}
-.pv-gantt-row.upcoming .pv-gantt-bar{background:color-mix(in srgb,var(--accent) 12%,transparent);border:1.5px solid var(--accent)}
-.pv-gantt-milestone{position:absolute;top:50%;width:11px;height:11px;margin:-6px 0 0 -6px;transform:rotate(45deg);background:var(--accent);-webkit-print-color-adjust:exact;print-color-adjust:exact}
-.pv-gantt-row.upcoming .pv-gantt-milestone{background:var(--bg);border:2px solid var(--accent);box-sizing:border-box}
+.pv-gantt-row.upcoming .pv-gantt-bar{background:color-mix(in srgb,var(--accent) 12%,transparent);border:1px solid var(--accent)}
+.pv-gantt-milestone{position:absolute;top:50%;width:9px;height:9px;margin:-5px 0 0 -5px;transform:rotate(45deg);background:var(--accent);-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.pv-gantt-row.upcoming .pv-gantt-milestone{background:var(--bg);border:1.5px solid var(--accent);box-sizing:border-box}
 .pv-gantt-today{position:absolute;top:0;bottom:-1px;width:0;border-left:1.5px dashed var(--warning);z-index:1;pointer-events:none}
 .pv-gantt-undated{grid-column:1/-1;padding-top:6px;font:400 12px 'Inter',sans-serif;color:var(--muted)}
 /* Matrix: the polished table with each value coloured by the theme's named colours (no cell fill), and a legend. */
