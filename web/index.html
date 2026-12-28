@@ -39158,6 +39158,11 @@ function exportPreviewAsPdf(onDone){
          table fragments as an ordinary block-level table. Charts and Cards keep break-inside:avoid. */
       body.printing-preview .pv-diagram-row.pv-table-row { display:block !important; }
       body.printing-preview .pv-diagram-row.pv-table-row:has(> .pv-table-figure:not(.pv-table-chart-figure)) { break-before:avoid; page-break-before:avoid; }
+      /* An object printed whole (chart, Cards, Gantt, diagram, picture…) takes its own row along when it
+         moves to the next page, and a heading or section line stays with what follows it, so neither
+         is left alone at the bottom of a page (owner 2026-12-28). */
+      body.printing-preview :is(.pv-row,.pv-h-row) + :is(.pv-diagram-row,.pv-node-images) { break-before:avoid; page-break-before:avoid; }
+      body.printing-preview .pv-h-row { break-after:avoid; page-break-after:avoid; }
       /* A note card prints whole (when it fits a page) and stays with its node; a chart or Cards
          figure after it moves to the next page on its own rather than splitting the card. */
       body.printing-preview .pv-inline-block { break-inside:avoid; page-break-inside:avoid; break-before:avoid; page-break-before:avoid; }
