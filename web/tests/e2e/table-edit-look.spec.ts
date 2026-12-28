@@ -30,7 +30,10 @@ test('clicking into a table keeps its look and layout; column lines show only on
   await page.mouse.move(5, 5);
   const edit = await look(page);
   expect(edit.tdLeft).toBe(view.tdLeft);
-  expect(edit.thBg).toBe(view.thBg);
+  // No tint on the headings: the page's own colour, solid because they stay in view over the rows
+  // while a long table is edited.
+  expect(view.thBg).toBe('rgba(0, 0, 0, 0)');
+  expect(edit.thBg).toBe(await page.evaluate(() => getComputedStyle(document.getElementById('editor-pane')!).backgroundColor));
   expect(edit.thColor).toBe(view.thColor);
   for (const k of ['w', 'h', 'cellX', 'cellY'] as const) expect(Math.abs(edit[k] - view[k])).toBeLessThanOrEqual(1);
   const focused = await page.evaluate(() => getComputedStyle(document.activeElement as Element).boxShadow);

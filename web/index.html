@@ -2149,7 +2149,13 @@ table tr.tbl-total>td,table tr.tbl-total>th{font-weight:700;border-top:1.5px sol
    Scoped off :not(.pv-table-chart-figure), the class a chart OR Cards grid always carries (see
    buildNodeTableObject/buildNoteTableFigure), so neither of those is affected. */
 .node-table-line:not(.pv-table-chart-figure){align-items:flex-start}
-.node-table-line.editing-chart-data::before{content:'Chart data \2014  Esc or click outside to show the chart';font:500 11px 'Inter',sans-serif;color:var(--muted);margin:0 0 4px}
+.node-table-line.editing-chart-data::before{content:'Editing the table \2014  Esc or click outside when done';font:500 11px 'Inter',sans-serif;color:var(--muted);margin:0 0 4px}
+/* While a long table is edited its column headings stay in view, so a cell in the middle still says
+   which column it is. Collapsed borders don't travel with a sticky cell, so the line under it
+   is drawn again, exactly over the border while the headings are in their own place. */
+.node-table-line.editing table>:is(thead,tbody):first-of-type>tr:first-child>th{position:sticky;top:var(--tbl-head-top,0px);z-index:1;overflow:visible;background:var(--canvas-bg,var(--bg))}
+.node-table-line.editing table>:is(thead,tbody):first-of-type>tr:first-child>th::after{content:'';position:absolute;left:0;right:0;bottom:-1px;height:1px;background:color-mix(in srgb,var(--fg) 22%,var(--border));pointer-events:none}
+.node-table-line.editing td{scroll-margin-top:44px}
 /* Editing looks like the table as shown (owner 2026-12-18: "make the default table rendering the
    default view for edit as well", as in Notion and Google Docs): the same horizontal rules and quiet
    header, so nothing jumps on clicking in. While the pointer is over the table, faint column lines
@@ -11921,7 +11927,7 @@ function buildNodeTableObject(node,tIdx){
   wrap.className='node-table-line pv-diagram-figure pv-table-figure';
   wrap.dataset.nodeId=String(node.id);
   function showDisplay(){
-    wrap.classList.remove('editing','editing-chart-data');
+    wrap.classList.remove('editing','editing-chart-data','editing-rich-cells');
     drawTableDisplay(wrap,node.tables[tIdx]||'');
   }
   function enterEdit(clickedCellFlatIdx,clickX,clickY,opts){
@@ -11943,9 +11949,14 @@ function buildNodeTableObject(node,tIdx){
     // look like it's "still editing" to a DOM-sniffing check, permanently breaking the click-to-
     // edit/right-click-menu guards below.
     wrap.classList.add('editing');
+    // The column headings stick to the very top of the editor, over its padding (and 2px more: a
+    // collapsed border's width of the rows behind would show above them).
+    wrap.style.setProperty('--tbl-head-top',-(parseFloat(getComputedStyle(el('editor-pane')).paddingTop)||0)-2+'px');
     // A chart/Cards figure being edited shows its underlying table ("Edit data"); the class only
     // drives a CSS ::before hint above it, so nothing extra ends up in the serialized table.
     wrap.classList.toggle('editing-chart-data',isTableFeatured(liveTable));
+    // Displays that show a cell's bold, italics… as written also offer the formatting bar.
+    wrap.classList.toggle('editing-rich-cells',!isTableFeatured(liveTable)||isTableShownAsRegister(liveTable)||isTableShownAsRowCards(liveTable)||isTableShownAsQuadrant(liveTable)||isTableShownAsMatrix(liveTable));
     wrap.appendChild(liveTable);
     _attachTableResizeHandles(liveTable);
     applyTableAutoAlign(liveTable);
@@ -12174,7 +12185,9 @@ function buildNodeTableObject(node,tIdx){
     // The table is laid out differently from the display: bring the line back under the pointer.
     if(atCell){
       const caret=placed?window.getSelection().getRangeAt(0).getClientRects()[0]:null, box=caret||atCell.getBoundingClientRect();
-      el('editor-pane').scrollTop+=box.top+Math.min(box.height,24)/2-at.y;
+      // ...but never under the column headings, which stay at the top of the view.
+      const pane=el('editor-pane'), clear=pane.getBoundingClientRect().top+(liveTable.rows[0]?.offsetHeight||0)+20;
+      pane.scrollTop+=box.top+Math.min(box.height,24)/2-Math.max(at.y,at.r>0?clear:0);
     }
     sel.layout();
   }
@@ -43863,8 +43876,8 @@ function selectionFmtEditorFor(node){
       // A cell of a table being edited (owner 2026-12-18: "we don't have popover in table cell
       // editing? Like rewrite/formatting options?"): its words keep bold, italic, underline and
       // strike-through (stored in the table's HTML and shown in the display), so the bar offers
-      // those, Clear and Rewrite. Not a chart's data, which is read as plain text.
-      if((n.tagName==='TD'||n.tagName==='TH')&&n.isContentEditable&&n.closest('.node-table-line.editing:not(.editing-chart-data)'))return tableCellFmtEditorId(n);
+      // those, Clear and Rewrite. Not a chart's data, or a display that reads its cells as plain text.
+      if((n.tagName==='TD'||n.tagName==='TH')&&n.isContentEditable&&n.closest('.node-table-line.editing.editing-rich-cells'))return tableCellFmtEditorId(n);
       if(n.tagName==='TABLE'||n.tagName==='IMG')return null;
       // The row being edited: its words carry formatting ranges (src/utils/rowMarks.ts), so the
       // popover's buttons go through applyRowMarkToSelection instead of execCommand.

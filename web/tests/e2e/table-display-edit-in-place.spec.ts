@@ -101,6 +101,25 @@ test('Register: right-click a line, Edit data opens that line; a click outside k
   expect(Math.abs((await body.boundingBox())!.y - top)).toBeLessThan(3);
 });
 
+test('Register: while editing, the column headings stay in view and selected words get the formatting bar', async ({ page }) => {
+  await open(page, REGISTER);
+  const body = page.locator('.pv-rg-item').nth(24).locator('.pv-rg-body');
+  // The line sits right at the top of the view: the headings must not end up over it.
+  await body.evaluate((e) => e.scrollIntoView({ block: 'start' }));
+  const b = (await body.boundingBox())!;
+  await page.mouse.dblclick(b.x + 30, b.y + 10);
+  await expect(page.locator('.node-table-line.editing')).toHaveCount(1);
+  const r = await page.evaluate(() => {
+    const th = document.querySelector('.node-table-line.editing th')!.getBoundingClientRect(), pane = document.getElementById('editor-pane')!.getBoundingClientRect();
+    return { headOffset: th.top - pane.top, headBottom: th.bottom, hint: getComputedStyle(document.querySelector('.node-table-line.editing')!, '::before').content };
+  });
+  expect(Math.abs(r.headOffset)).toBeLessThan(3);
+  expect((await caret(page)).y).toBeGreaterThan(r.headBottom);
+  expect(r.hint).not.toContain('hart');
+  await page.keyboard.press('Shift+Control+ArrowRight');
+  await expect(page.locator('#selection-fmt-popover')).toBeVisible();
+});
+
 const day = (i: number) => `2027-${String(1 + Math.floor(i / 25)).padStart(2, '0')}-${String(1 + (i % 25)).padStart(2, '0')}`;
 const OTHERS = [
   { name: 'rowcards', pick: '.pv-rc-value', html: table('rowcards', ['Name', 'Role', 'Scope'], rows(40, (i) => [`Person ${i}`, 'Architect', `Scope of ${i}`])), nth: 25, row: 26, col: 2 },
