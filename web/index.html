@@ -6936,10 +6936,10 @@ function setTableProgress(table,on){
 function renderProgressHtml(table){
   const rows=Array.from(table?.querySelectorAll('tr')||[]).slice(1);
   const hasTarget=tableColumnCount(table)===3;
-  const data=rows.map(r=>{
+  const data=rows.map((r,i)=>{
     const raw=(r.cells[1]?.textContent||'').trim();
     const targetRaw=hasTarget?(r.cells[2]?.textContent||'').trim():'';
-    return {label:(r.cells[0]?.textContent||'').trim(), raw, targetRaw, value:parseCellNumber(raw), target:hasTarget?parseCellNumber(targetRaw):null};
+    return {row:i+1, label:(r.cells[0]?.textContent||'').trim(), raw, targetRaw, value:parseCellNumber(raw), target:hasTarget?parseCellNumber(targetRaw):null};
   }).filter(d=>d.label||d.raw);
   if(!data.length)return null;
   const fractions=!hasTarget&&valuesLookLikeFractions(data.map(d=>d.value));
@@ -6949,9 +6949,9 @@ function renderProgressHtml(table){
     const over=pct===100&&hasTarget?Math.round(d.value/d.target*100):null;
     const shown=pct===null?(d.raw||'\u2014'):(over??Math.round(pct))+'%';
     const tip=hasTarget&&pct!==null?`${d.raw} of ${d.targetRaw}`:'';
-    return `<div class="pv-progress-row"${tip?` data-tip="${esc(tip)}"`:''}><span class="pv-progress-label">${esc(d.label)}</span>`
-      +`<span class="pv-progress-track"><span class="pv-progress-fill${pct!==null&&pct>=100?' done':''}" style="width:${pct===null?0:pct.toFixed(1)}%"></span></span>`
-      +`<span class="pv-progress-value">${esc(shown)}</span></div>`;
+    return `<div class="pv-progress-row"${tip?` data-tip="${esc(tip)}"`:''}><span class="pv-progress-label"${cellAttr(d.row,0)}>${esc(d.label)}</span>`
+      +`<span class="pv-progress-track"${cellAttr(d.row,1)}><span class="pv-progress-fill${pct!==null&&pct>=100?' done':''}" style="width:${pct===null?0:pct.toFixed(1)}%"></span></span>`
+      +`<span class="pv-progress-value"${cellAttr(d.row,1)}>${esc(shown)}</span></div>`;
   }).join('');
   return `<div class="pv-table-progress">${items}</div>`;
 }
@@ -6991,7 +6991,7 @@ function timelineRowCount(table){ return Array.from(table?.querySelectorAll('tr'
 function renderTimelineHtml(table){
   const dc=timelineDateColumn(table), rest=[0,1,2].filter(ci=>ci!==dc);
   const rows=Array.from(table?.querySelectorAll('tr')||[]).slice(1)
-    .map(r=>({date:(r.cells[dc]?.textContent||'').trim(), event:(r.cells[rest[0]]?.textContent||'').trim(), detail:(r.cells[rest[1]]?.textContent||'').trim()}))
+    .map((r,i)=>({row:i+1, date:(r.cells[dc]?.textContent||'').trim(), event:(r.cells[rest[0]]?.textContent||'').trim(), detail:(r.cells[rest[1]]?.textContent||'').trim()}))
     .filter(d=>d.date||d.event||d.detail);
   if(!rows.length)return null;
   const stamps=rows.map(d=>parseCellDate(d.date));
@@ -7002,9 +7002,9 @@ function renderTimelineHtml(table){
   const label={done:'Done',next:'Next',upcoming:'Upcoming'};
   const items=ordered.map((d,k)=>{
     const ph=phases[k];
-    return `<div class="pv-tl-item${ph?' '+ph:''}"><div class="pv-tl-date">${esc(d.date||'TBD')}</div>`
+    return `<div class="pv-tl-item${ph?' '+ph:''}"><div class="pv-tl-date"${cellAttr(d.row,dc)}>${esc(d.date||'TBD')}</div>`
       +`<div class="pv-tl-rail"><span class="pv-tl-dot"${ph?` data-tip="${label[ph]}"`:''}></span></div>`
-      +`<div class="pv-tl-body"><div class="pv-tl-event">${esc(d.event)}${ph==='next'?'<span class="pv-tl-next">Next</span>':''}</div>${d.detail?`<div class="pv-tl-detail">${esc(d.detail)}</div>`:''}</div></div>`;
+      +`<div class="pv-tl-body"${cellAttr(d.row,rest[0])}><div class="pv-tl-event"><span${cellAttr(d.row,rest[0])}>${esc(d.event)}</span>${ph==='next'?'<span class="pv-tl-next">Next</span>':''}</div>${d.detail?`<div class="pv-tl-detail"${cellAttr(d.row,rest[1])}>${esc(d.detail)}</div>`:''}</div></div>`;
   }).join('');
   return isTimelineHorizontal(table)
     ? `<div class="pv-timeline horizontal" style="--tl-cols:${ordered.length}">${items}</div>`
@@ -7048,6 +7048,38 @@ function tableMatrixReason(table){ return matrixInfo(tableTextGrid(table)).reaso
 function isTableShownAsMatrix(table){ return !!(table&&table.getAttribute('data-table-display')==='matrix'); }
 // A cell's content as display HTML for Row cards, Register and Quadrant: row handles dropped, sanitized.
 function tableCellDisplayHtml(c){ if(!c)return ''; const k=c.cloneNode(true); k.querySelectorAll(TABLE_HANDLE_SEL).forEach(h=>h.remove()); return sakuraSanitizeRichHtml(k.innerHTML).trim(); }
+// Marks a piece of a display with the table cell it shows, so a double-click there edits that cell
+// (tableDisplayHit) and leaving the table finds the line again. On a block and on its text alike.
+function cellAttr(row,col){ return ` data-cell="${row},${col}"`; }
+// The cell a click on a display landed on, and how far into its text; null when it isn't on one
+// (a chart, Cards, the gap between items).
+function tableDisplayHit(wrap,e){
+  const t=e.target.closest?.('[data-cell],.pv-matrix td,.pv-matrix th'); if(!t||!wrap.contains(t))return null;
+  const [r,c]=t.dataset.cell?t.dataset.cell.split(',').map(Number):[[...t.closest('table').rows].indexOf(t.parentElement),t.cellIndex];
+  const hit={r,c,y:e.clientY,offset:null};
+  // A block around its text (label, padding) names the cell but not a place in the text.
+  if(!t.querySelector('[data-cell]')){
+    const rg=caretRangeAt(e.clientX,e.clientY);
+    if(rg&&t.contains(rg.startContainer)){ const before=document.createRange(); before.setStart(t,0); before.setEnd(rg.startContainer,rg.startOffset); hit.offset=before.toString().length; }
+  }
+  return hit;
+}
+function caretRangeAt(x,y){
+  try{
+    if(typeof document.caretRangeFromPoint==='function')return document.caretRangeFromPoint(x,y);
+    const pos=document.caretPositionFromPoint?.(x,y); if(!pos)return null;
+    const rg=document.createRange(); rg.setStart(pos.offsetNode,pos.offset); rg.collapse(true); return rg;
+  }catch(e){ return null; }
+}
+// Puts the caret `offset` characters into a cell; false when the cell has less text than that.
+function placeTableCaretAt(cell,offset){
+  const w=document.createTreeWalker(cell,NodeFilter.SHOW_TEXT); let n, left=offset;
+  while((n=w.nextNode())){
+    if(left<=n.length){ cell.focus({preventScroll:true}); const rg=document.createRange(); rg.setStart(n,left); rg.collapse(true); const s=window.getSelection(); s.removeAllRanges(); s.addRange(rg); return true; }
+    left-=n.length;
+  }
+  return false;
+}
 // Quadrant (owner 2026-12-21): a 2×2 -- a SWOT from four list columns, or items placed by two
 // High/Low or number columns (Item | Impact | Effort, with Quick wins / Big bets / Fill-ins / Time
 // sinks). Decisions in src/utils/quadrant.ts (quadrantInfo); this only draws.
@@ -7059,9 +7091,9 @@ function renderQuadrantHtml(table){
   const all=[...table.rows];
   const cellHtml=tableCellDisplayHtml;
   const cells=q.cells.map(c=>{
-    const items=c.items.map(({row,col})=>cellHtml(all[row]?.cells[col])).filter(Boolean);
+    const items=c.items.map(({row,col})=>({html:cellHtml(all[row]?.cells[col]),row,col})).filter(d=>d.html);
     return `<div class="pv-qd-cell" data-tone="${c.tone}"><div class="pv-qd-head"><div class="pv-qd-title">${esc(c.title)}</div>${c.sub?`<div class="pv-qd-sub">${esc(c.sub)}</div>`:''}</div>`
-      +(items.length?`<ul class="pv-qd-list">${items.map(h=>`<li>${h}</li>`).join('')}</ul>`:'<div class="pv-qd-empty">\u2013</div>')+`</div>`;
+      +(items.length?`<ul class="pv-qd-list">${items.map(d=>`<li${cellAttr(d.row,d.col)}>${d.html}</li>`).join('')}</ul>`:'<div class="pv-qd-empty">\u2013</div>')+`</div>`;
   }).join('');
   const lines='<span class="pv-qd-v" aria-hidden="true"></span><span class="pv-qd-h" aria-hidden="true"></span>';
   if(q.mode!=='placed')return `<div class="pv-quadrant"><div class="pv-qd-plane">${cells}${lines}</div></div>`;
@@ -7142,7 +7174,8 @@ function isTableShownAsBoard(table){ return !!(table&&table.getAttribute('data-t
 function renderStatusBoardHtml(table){
   const info=tableStatusBoardInfo(table); if(!info)return null;
   const cell=(r,ci)=>ci<0?'':(r.cells[ci]?.textContent||'').trim();
-  const rows=info.body.map(r=>({status:cell(r,info.status), item:cell(r,info.item), owner:cell(r,info.owner), due:cell(r,info.due), note:cell(r,info.note)}));
+  const all=[...table.rows];
+  const rows=info.body.map(r=>({row:all.indexOf(r), status:cell(r,info.status), item:cell(r,info.item), owner:cell(r,info.owner), due:cell(r,info.due), note:cell(r,info.note)}));
   const lanes=info.grouped?groupLanes(rows.map(d=>d.status)):boardLanes(rows.map(d=>d.status));
   const now=new Date(), today=Date.UTC(now.getFullYear(),now.getMonth(),now.getDate());
   const lanesHtml=lanes.map(l=>{
@@ -7150,11 +7183,11 @@ function renderStatusBoardHtml(table){
       const d=rows[i];
       const at=parseCellDate(d.due);
       const overdue=l.group!=='done'&&at!==null&&/\b\d{4}\b/.test(d.due)&&at<today;
-      const meta=(d.owner?`<span class="pv-board-owner">${personChipsHtml(d.owner)||esc(d.owner)}</span>`:'')
-        +(d.due?`<span class="pv-board-due${overdue?' overdue':''}"${overdue?' data-tip="Overdue"':''}>${esc(d.due)}</span>`:'');
-      return `<div class="pv-board-card"><div class="pv-board-item">${esc(d.item||'\u2014')}</div>`
+      const meta=(d.owner?`<span class="pv-board-owner"${cellAttr(d.row,info.owner)}>${personChipsHtml(d.owner)||esc(d.owner)}</span>`:'')
+        +(d.due?`<span class="pv-board-due${overdue?' overdue':''}"${cellAttr(d.row,info.due)}${overdue?' data-tip="Overdue"':''}>${esc(d.due)}</span>`:'');
+      return `<div class="pv-board-card"${cellAttr(d.row,info.item)}><div class="pv-board-item"${cellAttr(d.row,info.item)}>${esc(d.item||'\u2014')}</div>`
         +(meta?`<div class="pv-board-meta">${meta}</div>`:'')
-        +(d.note?`<div class="pv-board-note">${esc(d.note)}</div>`:'')+`</div>`;
+        +(d.note?`<div class="pv-board-note"${cellAttr(d.row,info.note)}>${esc(d.note)}</div>`:'')+`</div>`;
     }).join('');
     return `<div class="pv-board-lane" data-group="${info.grouped?'lane':(l.group||'other')}"><div class="pv-board-head"><span class="pv-board-dot"></span><span class="pv-board-label">${esc(l.label)}</span><span class="pv-board-count">${l.rows.length}</span></div>${cards}</div>`;
   }).join('');
@@ -7614,17 +7647,18 @@ function renderRowCardsHtml(table){
   const labels=[...head.cells].map(c=>tableCellText(c).trim());
   const rows=[...table.rows].filter(r=>r!==head&&!tableIsHeaderRow(table,r));
   const cellHtml=tableCellDisplayHtml;
+  const all=[...table.rows];
   const cards=rows.map(r=>{
-    const cells=[...r.cells];
+    const cells=[...r.cells], row=all.indexOf(r);
     const title=cellHtml(cells[0]);
     const sub=cells[1]&&tableCellText(cells[1]).trim().length<=48?cellHtml(cells[1]):'';
     const from=sub?2:1;
     const fields=[];
     for(let ci=from;ci<Math.max(cells.length,labels.length);ci++){
       const v=cellHtml(cells[ci]); if(!v||!tableCellText(cells[ci]).trim())continue;
-      fields.push(`<div class="pv-rc-field">${labels[ci]?`<div class="pv-rc-label">${esc(labels[ci])}</div>`:''}<div class="pv-rc-value">${v}</div></div>`);
+      fields.push(`<div class="pv-rc-field"${cellAttr(row,ci)}>${labels[ci]?`<div class="pv-rc-label">${esc(labels[ci])}</div>`:''}<div class="pv-rc-value"${cellAttr(row,ci)}>${v}</div></div>`);
     }
-    return `<div class="pv-rc-card"><div class="pv-rc-head"><div class="pv-rc-title">${title||'&nbsp;'}</div>${sub?`<div class="pv-rc-sub">${sub}</div>`:''}</div>${fields.join('')}</div>`;
+    return `<div class="pv-rc-card"${cellAttr(row,0)}><div class="pv-rc-head"><div class="pv-rc-title"${cellAttr(row,0)}>${title||'&nbsp;'}</div>${sub?`<div class="pv-rc-sub"${cellAttr(row,1)}>${sub}</div>`:''}</div>${fields.join('')}</div>`;
   });
   // Balanced grid: 4 rows sit 4 across (2 x 2 when narrower), never 3 + 1; more rows go 3 or 4 across.
   const n=cards.length, cols=n<=4?n:(n%4===0?4:3);
@@ -7651,17 +7685,17 @@ function renderRegisterHtml(table){
   const labels=[...head.cells].map(c=>tableCellText(c).trim());
   const all=[...table.rows];
   const cellHtml=c=>c&&!registerBlank(tableCellText(c))?tableCellDisplayHtml(c):'';
-  const idTitle=(cells,withTitle)=>{
+  const idTitle=(cells,withTitle,row)=>{
     const id=cellHtml(cells[0]), title=withTitle?cellHtml(cells[1]):'';
-    return (id?`<span class="pv-rg-id">${id}</span>`:'')+(id&&title?'<span class="pv-rg-sep" aria-hidden="true">·</span>':'')+(title?`<span class="pv-rg-title">${title}</span>`:'');
+    return (id?`<span class="pv-rg-id"${cellAttr(row,0)}>${id}</span>`:'')+(id&&title?'<span class="pv-rg-sep" aria-hidden="true">·</span>':'')+(title?`<span class="pv-rg-title"${cellAttr(row,1)}>${title}</span>`:'');
   };
   const out=lay.rows.map(({kind,row})=>{
     const cells=[...(all[row]?.cells||[])];
-    if(kind==='group')return `<div class="pv-rg-group" role="heading" aria-level="4">${idTitle(cells,true)}</div>`;
+    if(kind==='group')return `<div class="pv-rg-group" role="heading" aria-level="4"${cellAttr(row,1)}>${idTitle(cells,true,row)}</div>`;
     const body=lay.bodyCol>=0?cellHtml(cells[lay.bodyCol]):'';
-    const meta=lay.metaCols.map(ci=>{ const v=cellHtml(cells[ci]); return v?`<span class="pv-rg-meta-item">${labels[ci]?`<span class="pv-rg-meta-label">${esc(labels[ci])}</span> `:''}${v}</span>`:''; }).filter(Boolean).join('<span class="pv-rg-sep" aria-hidden="true">·</span>');
-    const notes=lay.noteCols.map(ci=>{ const v=cellHtml(cells[ci]); return v?`<div class="pv-rg-note">${labels[ci]?`<div class="pv-rg-label">${esc(labels[ci])}</div>`:''}<div class="pv-rg-note-text">${v}</div></div>`:''; }).join('');
-    return `<div class="pv-rg-item"><div class="pv-rg-head">${idTitle(cells,lay.titleCol)}</div>${meta?`<div class="pv-rg-meta">${meta}</div>`:''}${body?`<div class="pv-rg-body">${body}</div>`:''}${notes}</div>`;
+    const meta=lay.metaCols.map(ci=>{ const v=cellHtml(cells[ci]); return v?`<span class="pv-rg-meta-item"${cellAttr(row,ci)}>${labels[ci]?`<span class="pv-rg-meta-label">${esc(labels[ci])}</span> `:''}<span${cellAttr(row,ci)}>${v}</span></span>`:''; }).filter(Boolean).join('<span class="pv-rg-sep" aria-hidden="true">·</span>');
+    const notes=lay.noteCols.map(ci=>{ const v=cellHtml(cells[ci]); return v?`<div class="pv-rg-note"${cellAttr(row,ci)}>${labels[ci]?`<div class="pv-rg-label">${esc(labels[ci])}</div>`:''}<div class="pv-rg-note-text"${cellAttr(row,ci)}>${v}</div></div>`:''; }).join('');
+    return `<div class="pv-rg-item"${cellAttr(row,lay.titleCol?1:0)}><div class="pv-rg-head">${idTitle(cells,lay.titleCol,row)}</div>${meta?`<div class="pv-rg-meta">${meta}</div>`:''}${body?`<div class="pv-rg-body"${cellAttr(row,lay.bodyCol)}>${body}</div>`:''}${notes}</div>`;
   });
   return `<div class="pv-register">${out.join('')}</div>`;
 }
@@ -11947,11 +11981,20 @@ function buildNodeTableObject(node,tIdx){
       wrap.removeEventListener('keydown',onKeyDown);
       sel.detach();
     };
-    function exit(){
+    // `cell`: the cell being left. Its line stays where it is on screen when the display comes back.
+    function exit(cell){
       if(exited)return;
       exited=true;
       detach();
+      const pane=el('editor-pane'), view=pane.getBoundingClientRect();
+      const row=cell&&liveTable.contains(cell)?[...liveTable.rows].indexOf(cell.closest('tr')):-1;
+      const top=row>=0?cell.getBoundingClientRect().top:NaN, visible=top>=view.top-8&&top<view.bottom;
+      const col=visible?cell.cellIndex:-1;
       showDisplay();
+      if(!visible)return;
+      const mx=wrap.querySelector('.pv-matrix table');
+      const back=mx?mx.rows[row]?.cells[col]:(wrap.querySelector(`[data-cell="${row},${col}"]`)||wrap.querySelector(`[data-cell^="${row},"]`));
+      if(back)pane.scrollTop+=back.getBoundingClientRect().top-top;
     }
     function commit(kind){
       if(exited)return;
@@ -12012,7 +12055,7 @@ function buildNodeTableObject(node,tIdx){
     };
     wrap.addEventListener('contextmenu',onCtx);
     const detachPickers=attachTableCellPickers(wrap,liveTable,()=>commit());
-    const onFocusOut=e=>{ if(_tableStructOpDepth>0||wrap.contains(e.relatedTarget))return; commit(); exit(); };
+    const onFocusOut=e=>{ if(_tableStructOpDepth>0||wrap.contains(e.relatedTarget))return; commit(); exit(e.target.closest?.('td,th')); };
     wrap.addEventListener('focusout',onFocusOut);
     // Paste. A spreadsheet range (tab-separated text, or an HTML table, as Excel / Google Sheets /
     // a web page put on the clipboard) fills cells starting at the focused cell, adding rows and
@@ -12072,7 +12115,7 @@ function buildNodeTableObject(node,tIdx){
         if(k==='z'||k==='y'){ e.preventDefault(); e.stopPropagation(); if(k==='y'||e.shiftKey)redoStep(); else undoStep(); return; }
       }
       if(sel.handleKey(e,cell))return;
-      if(e.key==='Escape'){ e.preventDefault(); e.stopPropagation(); commit(); exit(); return; }
+      if(e.key==='Escape'){ e.preventDefault(); e.stopPropagation(); commit(); exit(cell); return; }
       if(e.ctrlKey||e.metaKey||e.altKey)return;
       const r=[...liveTable.rows].indexOf(cell.closest('tr')); const c=cell.cellIndex;
       if(e.key==='Tab'){
@@ -12104,7 +12147,9 @@ function buildNodeTableObject(node,tIdx){
     };
     wrap.addEventListener('keydown',onKeyDown);
     const allCells=liveTable.querySelectorAll('td,th');
-    const focusCell=(clickedCellFlatIdx>=0?allCells[clickedCellFlatIdx]:null)||allCells[0];
+    // From a display (Register, Row cards…): the cell that was double-clicked there.
+    const at=opts?.at, atCell=at?liveTable.rows[at.r]?.cells[at.c]:null;
+    const focusCell=atCell||(clickedCellFlatIdx>=0?allCells[clickedCellFlatIdx]:null)||allCells[0];
     if(!focusCell)return;
     // Clicking existing text used to always snap the caret to one end of the cell regardless of
     // where in the text was actually clicked -- the display-mode clone gets torn down and replaced
@@ -12117,18 +12162,20 @@ function buildNodeTableObject(node,tIdx){
     // like a resize handle rather than text).
     let placed=false;
     if(Number.isFinite(clickX)&&Number.isFinite(clickY)){
-      let rg=null;
-      try{
-        if(typeof document.caretRangeFromPoint==='function')rg=document.caretRangeFromPoint(clickX,clickY);
-        else if(typeof document.caretPositionFromPoint==='function'){ const pos=document.caretPositionFromPoint(clickX,clickY); if(pos){ rg=document.createRange(); rg.setStart(pos.offsetNode,pos.offset); rg.collapse(true); } }
-      }catch(e){}
+      const rg=caretRangeAt(clickX,clickY);
       if(rg&&focusCell.contains(rg.startContainer)){
         const sel=window.getSelection(); sel.removeAllRanges(); sel.addRange(rg);
         focusCell.focus();
         placed=true;
       }
     }
+    if(atCell&&at.offset!==null)placed=placeTableCaretAt(atCell,at.offset);
     if(!placed){ if(opts&&opts.selectText)selectTableCellText(focusCell); else placeCaretIn(focusCell); }
+    // The table is laid out differently from the display: bring the line back under the pointer.
+    if(atCell){
+      const caret=placed?window.getSelection().getRangeAt(0).getClientRects()[0]:null, box=caret||atCell.getBoundingClientRect();
+      el('editor-pane').scrollTop+=box.top+Math.min(box.height,24)/2-at.y;
+    }
     sel.layout();
   }
   showDisplay();
@@ -12159,7 +12206,8 @@ function buildNodeTableObject(node,tIdx){
   wrap.addEventListener('dblclick',e=>{
     e.stopPropagation();
     if(wrap.classList.contains('editing'))return;
-    enterEdit(-1);
+    // On a register, row cards, a timeline…: straight into the cell that was double-clicked.
+    enterEdit(-1,undefined,undefined,{at:tableDisplayHit(wrap,e)});
   });
   wrap.addEventListener('contextmenu',e=>{
     if(wrap.classList.contains('editing'))return;
@@ -12194,7 +12242,7 @@ function buildNodeTableObject(node,tIdx){
     if(table&&isTableShownAsApi(table)&&tableApiEligible(table))items.push({label:'Edit request\u2026', onClick:()=>enterEdit(-1)},{label:'Edit as table', onClick:()=>enterEdit(-1,undefined,undefined,{asTable:true})},{divider:true},
       {label:'Copy for Postman', sub:'cURL \u2014 Import \u203a paste in Postman', onClick:()=>copyApiRequestCurl(table)},
       {label:'Export this request (.json)', sub:'For Postman; keeps the description and example', onClick:()=>exportApiRequestToPostman(node,table)});
-    else if(table&&isTableFeatured(table))items.push({label:'Edit data', onClick:()=>enterEdit(-1)});
+    else if(table&&isTableFeatured(table)){ const at=tableDisplayHit(wrap,e); items.push({label:'Edit data', onClick:()=>enterEdit(-1,undefined,undefined,{at})}); }
     items.push({label:'Copy', onClick:()=>copyNodeTableObject(node,tIdx)},{divider:true});
     items.push({label:'Delete', danger:true, onClick:()=>{ pushUndo(); node.tables.splice(tIdx,1); node.modifiedAt=Date.now(); markDirty(); scheduleAutoSave(); render(); showToast('Table deleted — Ctrl/Cmd+Z to undo'); }});
     showSbContextMenu(e.clientX,e.clientY,items);
