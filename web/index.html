@@ -14171,7 +14171,7 @@ function buildNoteTableFigure(table,nodeId,tIdx){
   if(centered)fig.classList.add('pos-center');
   {
     const svg=tableFeatureDisplayHtml(table);
-    if(svg){ fig.classList.add('pv-table-chart-figure'); fig.dataset.noteChartNodeId=String(nodeId); fig.dataset.noteChartTableIdx=String(tIdx); fig.innerHTML=centered?centerChartSvg(svg):svg; return fig; }
+    if(svg){ fig.classList.add('pv-table-chart-figure'); fig.dataset.noteChartNodeId=String(nodeId); fig.dataset.noteChartTableIdx=String(tIdx); fig.innerHTML=centered?centerChartSvg(svg):svg; promoteHeaderRowToThead(fig.querySelector('.pv-matrix table')); return fig; }
   }
   const clone=table.cloneNode(true); clone.removeAttribute('data-feature-chart');
   promoteHeaderRowToThead(clone);
@@ -39164,6 +39164,12 @@ function exportPreviewAsPdf(onDone){
       body.printing-preview .pv-table-row > .pv-table-figure { margin:0 0 14px !important; }
       body.printing-preview .pv-table-row > .pv-table-figure:not(.pv-table-chart-figure) { display:block !important; }
       body.printing-preview .pv-table-figure:not(.pv-table-chart-figure) { break-inside:auto; page-break-inside:auto; }
+      /* Displays made of rows or cards run across pages the same way: held whole, a long register
+         left the rest of its heading's page blank. The break falls between items, never inside one. */
+      body.printing-preview .pv-table-row > .pv-table-figure:has(> :is(${PDF_FLOWING_DISPLAYS})) { display:block !important; break-inside:auto; page-break-inside:auto; }
+      body.printing-preview .pv-table-row:has(> .pv-table-figure:first-child > :is(${PDF_FLOWING_DISPLAYS})) { break-before:avoid; page-break-before:avoid; }
+      body.printing-preview .pv-board-head { break-after:avoid; page-break-after:avoid; }
+      body.printing-preview :is(.pv-progress-label,.pv-progress-track,.pv-progress-value,.pv-timeline:not(.horizontal) .pv-tl-item > *,.pv-table-chip) { break-inside:avoid; page-break-inside:avoid; }
       /* Cards print tighter than on screen: a page holds more of them and they read as one block. */
       body.printing-preview .pv-table-cards-grid { gap:8px !important; }
       body.printing-preview .pv-table-card { padding:10px 12px !important; gap:4px !important; border-radius:8px !important; background:#fff !important; }
@@ -39295,6 +39301,9 @@ function exportPreviewAsPdf(onDone){
     });
 }
 const PDF_PAGE_MARGIN_MM=20;
+// Table displays that may run across PDF pages (each is a list of rows or cards). Charts, Cards,
+// Gantt, Quadrant, Pros & cons, a horizontal timeline, a small side-by-side board and an API request stay whole.
+const PDF_FLOWING_DISPLAYS='.pv-register,.pv-rowcards-box,.pv-timeline:not(.horizontal),.pv-table-progress,.pv-board.many,.pv-matrix,.pv-table-chips';
 // Without a cover page, Contents prints right under the document title; with a cover it has a page
 // of its own. The settings decide the layout, never the document's length (owner, 2026-11-03).
 function placePdfTocInline(coverEl){
