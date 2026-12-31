@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { parseHtmlFragment, htmlToText, findFirst } from '../src/htmlTree';
 import { decodeFields } from '../src/firestoreRest';
-import { buildDocList, documentToMarkdown, searchDocument, folderPath, toolGetDocument, toolSearch, toolListDocuments } from '../src/mcpNotes';
+import { buildDocList, documentToMarkdown, searchDocument, folderPath, toolGetDocument, toolSearch, toolListDocuments, visibleDoc, sectionOf } from '../src/mcpNotes';
 import type { FirestoreReader } from '../src/firestoreRest';
 
 describe('htmlTree', () => {
@@ -175,5 +175,35 @@ describe('table display hints when reading', () => {
     ] });
     expect(md).toContain('<!-- show as: Status board -->\n  | Item | Status |');
     expect(md.match(/show as/g)).toHaveLength(1);
+  });
+});
+
+describe('rows left out of export stay out of everything an assistant reads', () => {
+  const hiddenDoc = {
+    title: 'Plan', updatedAt: 1,
+    nodes: [
+      { id: 1, text: 'Public', depth: 0 },
+      { id: 2, text: 'Internal', depth: 0, noExport: true },
+      { id: 3, text: 'Margin zebra', depth: 1, marker: 'followup' },
+      { id: 4, text: 'Deeper zebra', depth: 2 },
+      { id: 5, text: 'After', depth: 0 }
+    ],
+    remarks: [{ id: 'q', anchorNodeId: 3, type: 'question', text: '<p>Lower zebra?</p>' }, { id: 'k', anchorNodeId: 1, text: '<p>Kept</p>' }],
+    diagrams: [{ id: 'g', title: 'Zebra costs', anchorNodeId: 4 }, { id: 'h', title: 'Loose' }]
+  };
+  it('the row and everything under it, with their threads and diagrams', () => {
+    const seen = visibleDoc(hiddenDoc);
+    expect((seen.nodes as { id: number }[]).map((n) => n.id)).toEqual([1, 5]);
+    expect((seen.remarks as { id: string }[]).map((r) => r.id)).toEqual(['k']);
+    expect((seen.diagrams as { id: string }[]).map((r) => r.id)).toEqual(['h']);
+    const md = documentToMarkdown(hiddenDoc);
+    expect(md).not.toMatch(/zebra|Internal/i);
+    expect(md).toContain('After');
+  });
+  it('search and sections do not find them', () => {
+    const entry = { id: 'd', title: 'Plan', folder: '', updated: '' };
+    expect(searchDocument(entry, hiddenDoc, 'zebra')).toBeNull();
+    expect(searchDocument(entry, hiddenDoc, 'after')?.matches).toEqual(['After']);
+    expect(sectionOf(hiddenDoc, 'zebra')).toBeNull();
   });
 });

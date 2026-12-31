@@ -83,15 +83,44 @@ function threadLines(entries: Rec[]): string[] {
   });
 }
 
+/** Ids of the rows marked "Leave out of export" and everything under them. */
+export function leftOutRowIds(doc: Rec): Set<string> {
+  const out = new Set<string>();
+  let under: number | null = null;
+  for (const n of arr(doc.nodes)) {
+    const depth = Number(n.depth) || 0;
+    if (under !== null && depth <= under) under = null;
+    if (under === null && n.noExport) under = depth;
+    if (under !== null) out.add(String(n.id));
+  }
+  return out;
+}
+
+/** The document as an assistant may see it: without the rows left out of export (and everything
+ * under them), nor the threads and diagrams on them. The same rows the app keeps out of a PDF.
+ * `alsoOut` names more rows to leave out. */
+export function visibleDoc(doc: Rec, alsoOut?: Set<string>): Rec {
+  const out = leftOutRowIds(doc);
+  alsoOut?.forEach((id) => out.add(id));
+  if (!out.size) return doc;
+  const onKept = (list: unknown) => arr(list).filter((x) => x.anchorNodeId == null || !out.has(String(x.anchorNodeId)));
+  return {
+    ...doc,
+    nodes: arr(doc.nodes).filter((n) => !out.has(String(n.id))),
+    ...(doc.remarks !== undefined ? { remarks: onKept(doc.remarks) } : {}),
+    ...(doc.diagrams !== undefined ? { diagrams: onKept(doc.diagrams) } : {})
+  };
+}
+
 /** A stored document as Markdown, with row statuses and thread entries spelled out. */
-export function documentToMarkdown(doc: Rec, opts: { rowIds?: boolean } = {}): string {
+export function documentToMarkdown(stored: Rec, opts: { rowIds?: boolean } = {}): string {
+  const doc = visibleDoc(stored);
   const remarks = arr(doc.remarks);
   const diagrams = arr(doc.diagrams);
   // Numbering saved before 2026-12-17 (on the parent rows and the document) reads as numbered rows.
   const all: Rec[] = arr(doc.nodes).map((n) => ({ ...n, depth: Number(n.depth) || 0 }));
   migrateLegacyNumbering(all as unknown as LegacyNumberedRow[], doc.topNumbered === true);
   const rows: MdExportRow[] = all
-    .filter((n) => !n.noExport)
     .map((n) => {
       const mentions: string[] = [];
       const status = STATUS_LABEL[str(n.marker)];
@@ -135,7 +164,8 @@ export interface SearchHit {
 
 /** Where `query`'s words all appear in a document: its title, or a row with its note, threads,
  * tables, picture captions and diagram titles. */
-export function searchDocument(entry: DocListEntry, doc: Rec, query: string): SearchHit | null {
+export function searchDocument(entry: DocListEntry, stored: Rec, query: string): SearchHit | null {
+  const doc = visibleDoc(stored);
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
   if (!words.length) return null;
   const has = (s: string) => { const l = s.toLowerCase(); return words.every((w) => l.includes(w)); };
@@ -227,7 +257,8 @@ export async function loadDocument(db: FirestoreReader, uid: string, id: string)
 /** One branch of a document: the first row whose words contain `section` (any case), with the rows
  * under it, raised to the top. Null when no row matches. Keeps a long document within what an
  * assistant takes in one answer (owner 2026-11-25). */
-export function sectionOf(doc: Rec, section: string): Rec | null {
+export function sectionOf(stored: Rec, section: string): Rec | null {
+  const doc = visibleDoc(stored);
   const nodes = arr(doc.nodes);
   const want = section.trim().toLowerCase();
   const at = nodes.findIndex((n) => str(n.text).toLowerCase().includes(want));

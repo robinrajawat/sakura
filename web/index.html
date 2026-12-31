@@ -21031,12 +21031,20 @@ let feedbackInboxStatusFilter='open';
 let feedbackInboxExpandedId=null;
 const FEEDBACK_STATUSES=['open','planned','fixed','wontfix'];
 const FEEDBACK_PRIORITIES=['low','medium','high'];
+// Anyone, signed in or not, can file a report, so nothing in one is trusted: kind, status and
+// priority must be ones the app knows, and everything else is plain text (escaped where it is drawn).
+function normalizeFeedbackItem(d){
+  const text=v=>typeof v==='string'?v:'';
+  return {id:String(d.id),kind:d.kind==='error'?'error':'feedback',message:text(d.message),email:text(d.email),url:text(d.url),userAgent:text(d.userAgent),
+    createdAt:Number.isFinite(d.createdAt)?d.createdAt:0,resolutionNote:text(d.resolutionNote),
+    status:FEEDBACK_STATUSES.includes(d.status)?d.status:'open',priority:FEEDBACK_PRIORITIES.includes(d.priority)?d.priority:'medium'};
+}
 async function loadFeedbackInboxItems(){
   try{
     const {mod,db}=await loadFirestoreMods();
     const q=mod.query(mod.collection(db,'feedback'),mod.orderBy('createdAt','desc'),mod.limit(300));
     const snap=await mod.getDocs(q);
-    return snap.docs.map(d=>({id:d.id,...d.data()}));
+    return snap.docs.map(d=>normalizeFeedbackItem({...d.data(),id:d.id}));
   }catch(e){
     console.error('feedback inbox load failed',e);
     return [];
@@ -21107,8 +21115,7 @@ function renderFeedbackInboxList(){
   listEl.style.display='flex';
   listEl.innerHTML='';
   visible.forEach(it=>{
-    const status=it.status||'open';
-    const priority=it.priority||'medium';
+    const {status,priority}=normalizeFeedbackItem(it);
     const draft=feedbackInboxNoteDrafts[it.id];
     const noteVal=draft!==undefined?draft:(it.resolutionNote||'');
     const noteDirty=draft!==undefined&&draft!==(it.resolutionNote||'');
@@ -21120,7 +21127,7 @@ function renderFeedbackInboxList(){
     row.innerHTML=`
       <div class="fi-header" style="display:flex;align-items:flex-start;justify-content:space-between;gap:10px;cursor:pointer">
         <div style="flex:1;min-width:0">
-          <div style="font:600 10.5px 'Inter',sans-serif;text-transform:uppercase;letter-spacing:.3px;color:${it.kind==='error'?'var(--sem-alert)':'var(--accent)'};margin-bottom:3px">${it.kind}${it.email?' — '+esc(it.email):''} — ${esc(when)}</div>
+          <div style="font:600 10.5px 'Inter',sans-serif;text-transform:uppercase;letter-spacing:.3px;color:${it.kind==='error'?'var(--sem-alert)':'var(--accent)'};margin-bottom:3px">${esc(it.kind)}${it.email?' — '+esc(it.email):''} — ${esc(when)}</div>
           <div style="font:400 13px 'Inter',sans-serif;color:var(--fg);${isOpen?'white-space:pre-wrap':'overflow:hidden;text-overflow:ellipsis;white-space:nowrap'}">${esc(it.message||'')}</div>
         </div>
         <div class="fi-status-badge" data-status="${status}" style="flex-shrink:0;font:600 10.5px 'Inter',sans-serif;text-transform:uppercase;letter-spacing:.3px;padding-top:1px">${status}</div>
@@ -21129,7 +21136,7 @@ function renderFeedbackInboxList(){
       <div style="margin-top:8px;padding-top:8px;border-top:1px dashed var(--border)">
         ${it.url?`<div style="font:400 11px 'Inter',sans-serif;color:var(--hint);margin-bottom:2px;word-break:break-all">URL: ${esc(it.url)}</div>`:''}
         ${it.userAgent?`<div style="font:400 11px 'Inter',sans-serif;color:var(--hint);margin-bottom:8px;word-break:break-all">Agent: ${esc(it.userAgent)}</div>`:''}
-        <textarea class="fi-note" data-id="${it.id}" placeholder="Private resolution note (only admins see this)" rows="2" style="width:100%;box-sizing:border-box;margin-top:4px;padding:7px 9px;border:1px solid var(--border);border-radius:8px;background:var(--edit-bg);color:var(--fg);font:400 12.5px 'Inter',sans-serif;resize:vertical">${esc(noteVal)}</textarea>
+        <textarea class="fi-note" placeholder="Private resolution note (only admins see this)" rows="2" style="width:100%;box-sizing:border-box;margin-top:4px;padding:7px 9px;border:1px solid var(--border);border-radius:8px;background:var(--edit-bg);color:var(--fg);font:400 12.5px 'Inter',sans-serif;resize:vertical">${esc(noteVal)}</textarea>
         <button type="button" class="fi-save-note" style="display:${noteDirty?'block':'none'};background:none;border:none;color:var(--accent);font:600 11.5px 'Inter',sans-serif;cursor:pointer;padding:6px 0">${busy?'Saving…':'Save note'}</button>
         <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:6px">
           <button type="button" class="fi-priority" data-priority="${priority}" data-tip="Priority: ${priority[0].toUpperCase()+priority.slice(1)} (click to cycle)" aria-label="Cycle priority"><svg width="7" height="7" viewBox="0 0 8 8"><circle cx="4" cy="4" r="3.5" fill="currentColor" stroke="currentColor" stroke-width="1.2"/></svg><span>${priority}</span></button>
@@ -22199,17 +22206,19 @@ async function pushDocToCloud(mod,db,docId){
 // mid-loop failure can't leave some items pushed and others not.
 async function pushDocBlobSubcollection(mod,db,ownerUid,docId,subcolName,items,blobFields){
   const batch=mod.writeBatch(db);
-  let hasWrites=false;
+  const sent=[];
   for(const item of items){
     const blob={}; for(const f of blobFields){ if(f!=='xml'&&item[f]===undefined)continue; blob[f]=item[f]||''; } // an optional field the item lacks is left as the account has it
     const sig=JSON.stringify(blob);
     const cacheKey=docId+':'+subcolName+':'+item.id;
     if(_lastPushedBlobSig[cacheKey]===sig)continue;
-    _lastPushedBlobSig[cacheKey]=sig;
+    sent.push([cacheKey,sig]);
     batch.set(mod.doc(db,'users',ownerUid,'docs',docId,subcolName,item.id),{...blob,updatedAt:Date.now()},{merge:true});
-    hasWrites=true;
   }
-  if(hasWrites)await batch.commit();
+  if(!sent.length)return;
+  await batch.commit();
+  // Remembered only once the account has them: a failed upload must be sent again by the retry.
+  for(const [key,sig] of sent)_lastPushedBlobSig[key]=sig;
 }
 // The other half of "delete propagation" — without this, permanently deleting a document (or
 // emptying Trash) only ever removed it from THIS device. The Firestore record was left sitting
@@ -29296,7 +29305,7 @@ function pasteParsedNodes(parsed,toastVerb='Pasted',clipExtras=null){if(!Array.i
   // point's own depth makes pasted content land as siblings of the node being edited, which
   // is what every other insertion path in this file already does.
   const offsetDepth=computePasteOffsetDepth(nodes,insertIdx);
-  const mapped=parsed.map(n=>withPastedMarks(withPastedCheck(makeNodeFromTyped(n.text||'',n.depth+offsetDepth,null,n.styles||emptyStyles(),n.note||'',!!n.isCheckbox,n.tables),n),n)); parsed.forEach((n,i)=>{ if(n.numberedItem&&!mapped[i].isCheckbox)mapped[i].numberedItem=true; }); insertParsedNodesCore(nodes,insertIdx,mapped); rebuildParentIds();
+  const mapped=parsed.map(n=>withPastedMarks(withPastedCheck(makeNodeFromTyped(n.text||'',n.depth+offsetDepth,null,n.styles||emptyStyles(),n.note||'',!!n.isCheckbox,n.tables),n),n)); parsed.forEach((n,i)=>{ if(n.numberedItem&&!mapped[i].isCheckbox)mapped[i].numberedItem=true; if(n.clip)Object.assign(mapped[i],n.clip); }); insertParsedNodesCore(nodes,insertIdx,mapped); rebuildParentIds();
   let dgAdded=0; let imgAdded=0; let qaAdded=0; let rmAdded=0;
   if(Array.isArray(clipExtras)&&clipExtras.length){
     clipExtras.forEach(ex=>{
@@ -29382,6 +29391,7 @@ function tabTextToTableHtml(text){
 // Heading 1-3 rows (#### and deeper are Heading 3) and **bold**, *italic*, ~~strike~~ and
 // [words](address) become formatting, their symbols gone (owner 2026-11-03, as Notion pastes).
 function pastedTreeNodes(html,text){
+  const own=sakuraClipRows(html); if(own)return own;
   const sakura=!!extractSakuraClipPayload(html);
   if(/[│┃├└┣┗]/.test(text)&&!sakura){ const t=parseTextToTreeNodes(text); if(t.length)return pastedMarkdownNodes(t,text); }
   if(!sakura&&looksLikeMarkdown(text)&&(!html.trim()||looksLikeMarkdown(clipboardHtmlToText(html)))){ const t=parseTextToTreeNodes(text); if(t.length)return pastedMarkdownNodes(t,text); }
@@ -30146,7 +30156,43 @@ function buildNodeClipboardPayload(scopeNodes){
       dgs:dgs.map(dg=>({title:dg.title||'',xml:dg.xml||'',previewSvg:dg.previewSvg||'',previewBorder:dg.previewBorder||0,pageSvgs:Array.isArray(dg.pageSvgs)?dg.pageSvgs.map(p=>({...p})):[],pageCount:dg.pageCount||1,note:dg.note||''}))
     });
   });
-  return extras.length?{v:1,extras}:null;
+  const rows=clipRowsOf(scopeNodes);
+  return extras.length||rows.some(r=>r.n||r.tb||r.tg||r.st||r.s||r.nx)?{v:1,extras,rows}:null;
+}
+// The rows themselves, whole: the text and HTML forms hold only words, order and checkboxes, so a
+// cut and pasted row lost its note, tables, tags, status and heading. `extras` (above) keeps the
+// rest, by the same index. Older builds ignore `rows` and read the HTML.
+function clipRowsOf(scopeNodes){
+  const base=Math.min(...scopeNodes.map(n=>n.depth||0));
+  return scopeNodes.map(n=>{
+    const st=normalizeThreadStatus(n.marker), mk=rowMarksOf(n), styled=JSON.stringify(normalizeStyles(n.styles))!==JSON.stringify(emptyStyles());
+    return {t:n.text||'',d:(n.depth||0)-base,
+      ...(mk.length?{m:mk}:{}),...(styled?{s:n.styles}:{}),...(n.note?{n:n.note}:{}),
+      ...(Array.isArray(n.tables)&&n.tables.length?{tb:n.tables}:{}),...(Array.isArray(n.tags)&&n.tags.length?{tg:n.tags}:{}),
+      ...(st?{st,...normalizeRowStatusMeta(n)}:{}),...(n.isCheckbox?{cb:n.checked?2:1}:{}),
+      ...(n.numberedItem?{ni:1}:{}),...(n.noExport?{nx:1}:{})};
+  });
+}
+// The rows of a Sakura copy, in the shape pasteParsedNodes takes, or null (not Sakura's, or copied
+// by an older version). A web page could put this on the clipboard too, so its HTML is cleaned like
+// any other that comes in.
+function sakuraClipRows(html){
+  const data=readSakuraClip(html); if(!data||!Array.isArray(data.rows)||!data.rows.length||!data.rows.every(r=>r&&typeof r==='object'))return null;
+  let prev=-1;
+  return data.rows.map(r=>{
+    const depth=Math.max(0,Math.min(Number.isInteger(r.d)?r.d:0,prev+1)); prev=depth;
+    const marker=normalizeThreadStatus(r.st), tags=normalizeTags(r.tg);
+    return {text:typeof r.t==='string'?r.t:'',depth,parentId:null,styles:normalizeStyles(r.s||{}),marks:Array.isArray(r.m)?r.m:[],
+      note:typeof r.n==='string'?sakuraSanitizeRichHtml(r.n):'',
+      tables:(Array.isArray(r.tb)?r.tb:[]).filter(t=>typeof t==='string').map(t=>tidyTableHtml(sakuraSanitizeRichHtml(t))).filter(Boolean),
+      isCheckbox:!!r.cb,checked:r.cb===2,...(r.ni?{numberedItem:true}:{}),
+      clip:{...(tags.length?{tags}:{}),...(marker?{marker,...normalizeRowStatusMeta({marker,markerAt:r.markerAt})}:{}),...(r.nx?{noExport:true}:{})}};
+  });
+}
+function sakuraClipIsWholeRow(html){
+  const rows=sakuraClipRows(html); if(!rows||rows.length!==1)return false;
+  const r=rows[0], x=(extractSakuraClipPayload(html)||[])[0]||{};
+  return !!(r.note||r.tables.length||Object.keys(r.clip).length||['imgs','dgs','qas','rms'].some(k=>Array.isArray(x[k])&&x[k].length));
 }
 function clipExtrasToastLabel(dgCount,imgCount,qaCount=0,rmCount=0){
   const parts=[];
@@ -30159,16 +30205,17 @@ function clipExtrasToastLabel(dgCount,imgCount,qaCount=0,rmCount=0){
 function encodeSakuraClipComment(payload){
   try{ return `<!--sakura-dl:${btoa(unescape(encodeURIComponent(JSON.stringify(payload))))}-->` }catch(e){ return '' }
 }
-function extractSakuraClipPayload(html){
+function readSakuraClip(html){
   if(!html)return null;
   const m=html.match(/<!--sakura-dl:([A-Za-z0-9+/=]+)-->/);
   if(!m)return null;
   try{
     const data=JSON.parse(decodeURIComponent(escape(atob(m[1]))));
-    if(data&&data.v===1&&Array.isArray(data.extras))return data.extras;
+    if(data&&data.v===1&&Array.isArray(data.extras))return data;
   }catch(e){}
   return null;
 }
+function extractSakuraClipPayload(html){ return readSakuraClip(html)?.extras??null; }
 async function copyNodesToClipboard(forceFull=false){suppressBeforeUnloadOnce=true; setTimeout(()=>suppressBeforeUnloadOnce=false,1000); const scopeNodes=getScopedNodes(forceFull); const isSubset=!forceFull&&!selectAllMode&&scopeNodes.length<nodes.length; const useRebase=isSubset; const plain=serializeTreeText(scopeNodes,useRebase); const clipPayload=buildNodeClipboardPayload(scopeNodes); const html=serializeClipboardHtml(scopeNodes,useRebase)+(clipPayload?encodeSakuraClipComment(clipPayload):''); const dgCount=clipPayload?clipPayload.extras.reduce((a,x)=>a+(x.dgs?x.dgs.length:0),0):0; const imgCount=clipPayload?clipPayload.extras.reduce((a,x)=>a+(x.imgs?x.imgs.length:0),0):0; const qaCount=clipPayload?clipPayload.extras.reduce((a,x)=>a+(x.qas?x.qas.length:0),0):0; const rmCount=clipPayload?clipPayload.extras.reduce((a,x)=>a+(x.rms?x.rms.length:0),0):0; const extrasLabel=clipExtrasToastLabel(dgCount,imgCount,qaCount,rmCount); const toastLabel=(isSubset?`Copied ${scopeNodes.length} row${scopeNodes.length===1?'':'s'}`:'Document copied')+extrasLabel; try{if(navigator.clipboard&&window.ClipboardItem&&navigator.clipboard.write){const item=new ClipboardItem({'text/plain':new Blob([plain],{type:'text/plain'}),'text/html':new Blob([html],{type:'text/html'})}); await navigator.clipboard.write([item])} else if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(plain)} else throw new Error('Clipboard API unavailable'); showToast(toastLabel)} catch(e){const ta=document.createElement('textarea'); ta.value=plain; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); showToast(toastLabel)}}
 function downloadBlob(filename,mime,content){suppressBeforeUnloadOnce=true; setTimeout(()=>suppressBeforeUnloadOnce=false,1000); const blob=new Blob([content],{type:mime}); const url=URL.createObjectURL(blob); const a=document.createElement('a'); a.href=url; a.download=filename; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(url),500)}
 // === OPML ===
@@ -33345,6 +33392,9 @@ document.addEventListener('paste',e=>{
     if(pasteImagesIntoNodeIfImageOnly(e,editingId))return;
     if(pasteCurlIntoNode(e,editingId))return;
     const html=e.clipboardData?.getData('text/html')||''; const text=e.clipboardData?.getData('text/plain')||''; const trimmedText=text.trim();
+    // One Sakura row that carries more than words (a note, a table, a status, a thread…) goes in as a
+    // row after this one, as several do; only its words would fit at the caret.
+    if(sakuraClipIsWholeRow(html)){ e.preventDefault(); commitEdit(); pasteParsedNodes(sakuraClipRows(html),undefined,extractSakuraClipPayload(html)); return }
     // A web address pasted over selected words links them (the way Docs and Notion do).
     if(pastedLinkUrl(trimmedText)&&applyRowMarkToSelection('a',pastedLinkUrl(trimmedText))){ e.preventDefault(); return }
     // With nothing selected it goes in as a link, as it does in notes and threads.
@@ -33360,7 +33410,7 @@ document.addEventListener('paste',e=>{
       e.preventDefault(); const clipExtras=extractSakuraClipPayload(html);
       // Rows copied from Sakura (with their threads, images…) go in whole, after this row; plain lines
       // land at the caret.
-      if(Array.isArray(clipExtras)&&clipExtras.length){ commitEdit(); pasteParsedNodes(parsed,undefined,clipExtras); return }
+      if(Array.isArray(clipExtras)){ commitEdit(); pasteParsedNodes(parsed,undefined,clipExtras); return }
       pasteLinesIntoRow(editingId,parsed); return
     }
     if(parsed.length===1&&Array.isArray(parsed[0].marks)&&insertPastedMarkdownLine(parsed[0])){ e.preventDefault(); return }

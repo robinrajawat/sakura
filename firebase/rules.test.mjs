@@ -125,6 +125,10 @@ await t('signed out files feedback', assertSucceeds(setDoc(d(anon, 'feedback/f1'
 await t('empty message refused', assertFails(setDoc(d(anon, 'feedback/f2'), { kind: 'feedback', message: '' })));
 await t('unknown kind refused', assertFails(setDoc(d(anon, 'feedback/f3'), { kind: 'spam', message: 'x' })));
 await t('message of 6000 characters refused', assertFails(setDoc(d(anon, 'feedback/f4'), { kind: 'feedback', message: 'x'.repeat(6000) })));
+await t('feedback as the app sends it', assertSucceeds(setDoc(d(anon, 'feedback/f5'), { kind: 'feedback', message: 'hi', email: null, uid: null, userAgent: 'UA', url: 'https://www.sakura-notes.com/', createdAt: 1 })));
+await t('feedback cannot set status or priority', assertFails(setDoc(d(anon, 'feedback/f6'), { kind: 'feedback', message: 'hi', priority: '"><img src=x>' })));
+await t('feedback cannot carry other fields', assertFails(setDoc(d(anon, 'feedback/f7'), { kind: 'feedback', message: 'hi', junk: 'x' })));
+await t('feedback with an oversized address refused', assertFails(setDoc(d(anon, 'feedback/f8'), { kind: 'feedback', message: 'hi', url: 'x'.repeat(10001) })));
 await t('a user cannot read feedback', assertFails(getDoc(d(me, 'feedback/f1'))));
 await t('admin reads feedback', assertSucceeds(getDoc(d(admin, 'feedback/f1'))));
 await t('admin triages status', assertSucceeds(updateDoc(d(admin, 'feedback/f1'), { status: 'done' })));

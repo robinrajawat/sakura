@@ -10,7 +10,7 @@ import { normalizeTodo, groupTodos, waitingLabel, type TodoItem } from '../../we
 import { versionsFromCloudRecords } from '../../web/src/utils/versionChunks';
 import { summarizeVersionChange, formatVersionSummary } from '../../web/src/utils/versionSummary';
 import { htmlToText } from './htmlTree';
-import { loadDocList, loadDocument, documentToMarkdown, arr, str, MAX_DOCS, type Rec, type DocListEntry } from './mcpNotes';
+import { loadDocList, loadDocument, documentToMarkdown, visibleDoc, leftOutRowIds, arr, str, MAX_DOCS, type Rec, type DocListEntry } from './mcpNotes';
 import type { FirestoreReader } from './firestoreRest';
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -28,7 +28,8 @@ export interface DocOpenItems {
 }
 
 /** Rows marked Follow-up and questions without an answer, each with the rows above it for context. */
-export function openItemsOf(entry: { id: string; title: string }, doc: Rec, now: number): DocOpenItems {
+export function openItemsOf(entry: { id: string; title: string }, stored: Rec, now: number): DocOpenItems {
+  const doc = visibleDoc(stored);
   const nodes = arr(doc.nodes);
   const trail = new Map<string, string>();
   const path: string[] = [];
@@ -114,7 +115,9 @@ export async function toolWhatChanged(db: FirestoreReader, uid: string, docId: s
     .sort((a, b) => a.ts - b.ts);
   if (!versions.length) return 'This document has no versions in your account yet, so there is nothing to compare with.';
   const before = [...versions].reverse().find((v) => v.ts <= sinceMs) || versions[0];
-  const older = before as unknown as Rec, newer = got.doc;
+  // Rows left out of export stay out of both sides. One left out since then is dropped from the older
+  // side too, or its words would be listed as removed.
+  const older = visibleDoc(before as unknown as Rec, leftOutRowIds(got.doc)), newer = visibleDoc(got.doc);
   const change = summarizeVersionChange(older as never, newer as never);
   const a = new Map(arr(older.nodes).map((n) => [String(n.id), n]));
   const b = new Map(arr(newer.nodes).map((n) => [String(n.id), n]));
