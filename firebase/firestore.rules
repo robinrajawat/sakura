@@ -78,6 +78,19 @@ service cloud.firestore {
       allow delete: if request.auth != null && resource.data.uid == request.auth.uid;
     }
 
+    // Who a notice or copy says it is from. To someone else's inbox: the sender's own, verified email
+    // (the inbox shows it beside the name, which is only what the sender calls themselves), so nobody
+    // can pose as another address. To your own inbox (your AI assistant, writing as you): no email.
+    function honestSender(recipient) {
+      let d = request.resource.data;
+      return d.fromUid == request.auth.uid && (
+        request.auth.uid == recipient ||
+        (request.auth.token.email_verified == true &&
+          d.fromEmail == request.auth.token.email.lower() &&
+          d.get('fromDisplayName', '') is string && d.get('fromDisplayName', '').size() <= 200)
+      );
+    }
+
     match /notifications/{uid}/items/{itemId} {
       allow read, update, delete: if request.auth != null && request.auth.uid == uid;
       // A sent-copy notice is written by the SENDER into the RECIPIENT's inbox — i.e. request.auth.uid
@@ -88,7 +101,11 @@ service cloud.firestore {
       // else's account the way an unrestricted create could.
       allow create: if request.auth != null &&
         request.resource.data.type is string &&
-        request.resource.data.fromUid == request.auth.uid &&
+        honestSender(uid) &&
+        // The only notice one person sends another; the assistant's kinds go to your own inbox.
+        (request.auth.uid == uid || (request.resource.data.type == 'doc_copy' &&
+          request.resource.data.docId is string && request.resource.data.docId.size() <= 200 &&
+          request.resource.data.docTitle is string && request.resource.data.docTitle.size() <= 1000)) &&
         request.resource.data.createdAt is number &&
         request.resource.data.read == false &&
         request.resource.data.keys().hasOnly(['type','fromUid','fromEmail','fromDisplayName','docId','docTitle','role','createdAt','read']);
@@ -102,9 +119,10 @@ service cloud.firestore {
     match /copies/{uid}/items/{itemId} {
       allow read, delete: if request.auth != null && request.auth.uid == uid;
       allow create: if request.auth != null &&
-        request.resource.data.fromUid == request.auth.uid &&
+        honestSender(uid) &&
         request.resource.data.doc is string &&
         request.resource.data.title is string &&
+        (request.auth.uid == uid || request.resource.data.title.size() <= 1000) &&
         request.resource.data.createdAt is number &&
         request.resource.data.keys().hasOnly(['fromUid','fromEmail','fromDisplayName','title','doc','createdAt']);
     }

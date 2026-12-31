@@ -26,6 +26,10 @@ describe('notifText (pure)', () => {
     expect(notifText({ id: '1', type: 'doc_copy', fromEmail: 'a@example.com', docTitle: 'Doc' })).toBe(
       'a@example.com sent you a copy of "Doc"'
     );
+    // The name is the sender's own choice, so the checked email always stands beside it.
+    expect(notifText({ id: '1', type: 'doc_copy', fromDisplayName: 'Your AI assistant', fromEmail: 'e@example.com', docTitle: 'Doc' })).toBe(
+      'Your AI assistant (e@example.com) sent you a copy of "Doc"'
+    );
     expect(notifText({ id: '1', type: 'doc_copy' })).toBe(
       'Someone sent you a copy of "a document"'
     );

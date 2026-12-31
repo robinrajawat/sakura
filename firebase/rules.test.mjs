@@ -9,7 +9,7 @@ import fs from 'fs';
 setLogLevel('silent'); // a refused write is the expected result in half the checks
 const env = await initializeTestEnvironment({ projectId: 'sakura-rules-test', firestore: { rules: fs.readFileSync('firestore.rules', 'utf8'), host: '127.0.0.1', port: 8089 } });
 const me = env.authenticatedContext('u1').firestore();
-const other = env.authenticatedContext('u2').firestore();
+const other = env.authenticatedContext('u2', { email: 'B@x.test', email_verified: true }).firestore();
 const anon = env.unauthenticatedContext().firestore();
 const admin = env.authenticatedContext('adm', { email: 'someone@x.test' }).firestore(); // an admin through /admins, not the built-in email
 const verified = env.authenticatedContext('u1', { email: 'A@x.test', email_verified: true }).firestore();
@@ -72,12 +72,18 @@ await t('other cannot delete my entry', assertFails(deleteDoc(d(thief, 'emailInd
 await t('owner deletes own entry', assertSucceeds(deleteDoc(d(verified, 'emailIndex/' + hash('a@x.test')))));
 
 // Notifications: a sender may create one known shape in someone's inbox; only the owner reads it.
-const note = { type: 'copy', fromUid: 'u2', fromEmail: 'b@x.test', docTitle: 'A', createdAt: 1, read: false };
+const note = { type: 'doc_copy', fromUid: 'u2', fromEmail: 'b@x.test', fromDisplayName: 'Bo', docId: 'c1', docTitle: 'A', createdAt: 1, read: false };
 await t('sender creates a notice in the recipient inbox', assertSucceeds(setDoc(d(other, 'notifications/u1/items/n1'), note)));
 await t('notice claiming another sender refused', assertFails(setDoc(d(other, 'notifications/u1/items/n2'), { ...note, fromUid: 'u3' })));
 await t('notice with an extra field refused', assertFails(setDoc(d(other, 'notifications/u1/items/n3'), { ...note, payload: 'x' })));
 await t('notice created as already read refused', assertFails(setDoc(d(other, 'notifications/u1/items/n4'), { ...note, read: true })));
 await t('anon cannot create a notice', assertFails(setDoc(d(anon, 'notifications/u1/items/n5'), { ...note, fromUid: null })));
+await t('notice with another email refused', assertFails(setDoc(d(other, 'notifications/u1/items/n6'), { ...note, fromEmail: 'boss@x.test' })));
+await t('notice without an email refused', assertFails(setDoc(d(other, 'notifications/u1/items/n7'), { ...note, fromEmail: '' })));
+await t('notice from an unverified email refused', assertFails(setDoc(d(unverified, 'notifications/u1/items/n8'), { ...note, fromUid: 'u4', fromEmail: 'd@x.test' })));
+await t('assistant kinds refused in someone else\'s inbox', assertFails(setDoc(d(other, 'notifications/u1/items/n9'), { ...note, type: 'rows_suggestion' })));
+await t('notice with an oversized title refused', assertFails(setDoc(d(other, 'notifications/u1/items/n10'), { ...note, docTitle: 'x'.repeat(1001) })));
+await t('my assistant leaves a notice in my own inbox', assertSucceeds(setDoc(d(me, 'notifications/u1/items/n11'), { ...note, type: 'rows_suggestion', fromUid: 'u1', fromEmail: '', fromDisplayName: 'Your AI assistant' })));
 await t('sender cannot read the recipient inbox', assertFails(getDoc(d(other, 'notifications/u1/items/n1'))));
 await t('sender cannot change a sent notice', assertFails(updateDoc(d(other, 'notifications/u1/items/n1'), { read: true })));
 await t('recipient marks it read', assertSucceeds(updateDoc(d(me, 'notifications/u1/items/n1'), { read: true })));
@@ -89,6 +95,9 @@ await t('sender sends a copy', assertSucceeds(setDoc(d(other, 'copies/u1/items/c
 await t('copy claiming another sender refused', assertFails(setDoc(d(other, 'copies/u1/items/c2'), { ...copy, fromUid: 'u1' })));
 await t('copy with a non-string doc refused', assertFails(setDoc(d(other, 'copies/u1/items/c3'), { ...copy, doc: { nodes: [] } })));
 await t('copy with an extra field refused', assertFails(setDoc(d(other, 'copies/u1/items/c4'), { ...copy, extra: 1 })));
+await t('copy with another email refused', assertFails(setDoc(d(other, 'copies/u1/items/c5'), { ...copy, fromEmail: 'boss@x.test' })));
+await t('copy from an unverified email refused', assertFails(setDoc(d(unverified, 'copies/u1/items/c6'), { ...copy, fromUid: 'u4', fromEmail: 'd@x.test' })));
+await t('my assistant leaves a draft in my own inbox', assertSucceeds(setDoc(d(me, 'copies/u1/items/c7'), { ...copy, fromUid: 'u1', fromEmail: '', fromDisplayName: 'Your AI assistant' })));
 await t('sender cannot read the copy back', assertFails(getDoc(d(other, 'copies/u1/items/c1'))));
 await t('nobody can change a sent copy', assertFails(setDoc(d(other, 'copies/u1/items/c1'), { ...copy, title: 'B' })));
 await t('recipient cannot change it either', assertFails(updateDoc(d(me, 'copies/u1/items/c1'), { title: 'B' })));

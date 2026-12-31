@@ -8,6 +8,8 @@ import {
   handleAdminConfigGet,
   handleAdminConfigPost,
   handleAiComplete,
+  MAX_AI_INPUT_CHARS,
+  MAX_AI_OUTPUT_TOKENS,
   corsHeadersFor,
   type Env
 } from '../src/index';
@@ -273,6 +275,29 @@ describe('handleAiComplete', () => {
     const res = await handleAiComplete(req, env, getKey, fakeFetch);
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ text: 'hello back', provider: 'groq' });
+  });
+
+  it('refuses an oversized request before it costs anything, and caps the answer length', async () => {
+    const kv = fakeKv();
+    const env = makeEnv(kv, { DAILY_AI_QUOTA: '1' });
+    await handleAdminProvidersPost(authedRequest('https://x/admin/providers', adminToken, { method: 'POST', body: validProviderBody() }), env, getKey);
+    const asked: number[] = [];
+    const fakeFetch = (async (_url: string | URL | Request, init?: RequestInit) => {
+      asked.push((JSON.parse(String(init?.body)) as { max_tokens: number }).max_tokens);
+      return new Response(JSON.stringify({ choices: [{ message: { content: 'ok' } }] }), { status: 200 });
+    }) as typeof fetch;
+    const send = (b: unknown, headers?: Record<string, string>) => {
+      const req = authedRequest('https://x/ai/complete', userToken, { method: 'POST', body: JSON.stringify(b) });
+      for (const [k, v] of Object.entries(headers || {})) req.headers.set(k, v);
+      return handleAiComplete(req, env, getKey, fakeFetch);
+    };
+    expect((await send({ userContent: 'x'.repeat(MAX_AI_INPUT_CHARS + 1) })).status).toBe(413);
+    expect((await send({ userContent: 'x', systemPrompt: 'x'.repeat(MAX_AI_INPUT_CHARS) })).status).toBe(413);
+    expect((await send({ userContent: 'x' }, { 'Content-Length': '99999999' })).status).toBe(413);
+    expect(asked).toEqual([]);
+    // The one request of the day is still there: the refused ones didn't use it.
+    expect((await send({ userContent: 'x'.repeat(MAX_AI_INPUT_CHARS), maxTokens: 1e9 })).status).toBe(200);
+    expect(asked).toEqual([MAX_AI_OUTPUT_TOKENS]);
   });
 
   it('falls back to the next provider in order when the first fails', async () => {
