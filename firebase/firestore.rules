@@ -155,11 +155,21 @@ service cloud.firestore {
     // create: a non-empty, size-capped message and a known kind, so this can't be used to dump
     // arbitrary large blobs.
     // ---------------------------------------------------------------------
+    function feedbackText(field, max) {
+      let v = request.resource.data.get(field, null);
+      return v == null || (v is string && v.size() <= max);
+    }
     match /feedback/{feedbackId} {
       allow create: if request.resource.data.kind in ['feedback', 'error']
         && request.resource.data.message is string
         && request.resource.data.message.size() > 0
-        && request.resource.data.message.size() < 6000;
+        && request.resource.data.message.size() < 6000
+        // Only the fields the app sends (submitFeedback): status, priority and the note are the
+        // admin's, and nothing else can be stored through this open door.
+        && request.resource.data.keys().hasOnly(['kind', 'message', 'email', 'uid', 'userAgent', 'url', 'createdAt'])
+        && feedbackText('email', 1000) && feedbackText('uid', 200)
+        && feedbackText('userAgent', 2000) && feedbackText('url', 10000)
+        && request.resource.data.get('createdAt', 0) is number;
       allow read: if isFeedbackAdminAuth();
       allow update: if isFeedbackAdminAuth()
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'resolutionNote', 'priority']);

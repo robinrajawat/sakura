@@ -96,3 +96,22 @@ describe('to-dos', () => {
     expect(JSON.stringify(all)).toContain('Old thing');
   });
 });
+
+describe('rows left out of export', () => {
+  const hidden = { ...doc, nodes: doc.nodes.map((n) => (n.id === 1 ? { ...n, noExport: true } : n)) };
+  it('are not in the open items', () => {
+    const r = openItemsOf({ id: 'd1', title: 'Landscape' }, hidden, NOW);
+    expect(r.followUps.map((f) => f.row)).toEqual(['Data › Retention']);
+    expect(r.openQuestions).toEqual([]);
+  });
+  it('are not in what changed, on either side', async () => {
+    const old = { ts: NOW - 10 * DAY, nodes: [{ id: 1, text: 'Integrations', depth: 0 }, { id: 2, text: 'SAP to CRM (draft)', depth: 1 }, { id: 8, text: 'Secret then', depth: 0, noExport: true }, { id: 9, text: 'Gone row', depth: 0 }] };
+    const db = fakeDb({ async list(path) { return path.endsWith('/versions') ? [[String(old.ts), { ts: old.ts, json: JSON.stringify(old) }]] : []; } });
+    const get = db.get;
+    db.get = async (p) => (p === 'users/u/docs/d1' ? hidden : get(p));
+    const r = JSON.parse(await toolWhatChanged(db, 'u', 'd1', '', () => NOW));
+    expect(r.rowsAdded).toEqual(['Data', 'Retention']);
+    expect(r.rowsRemoved).toEqual(['Gone row']);
+    expect(r.rowsReworded).toEqual([]);
+  });
+});

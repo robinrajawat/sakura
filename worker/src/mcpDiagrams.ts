@@ -16,7 +16,7 @@
  */
 
 import { cleanDrawioXml, ASSISTANT_NAME } from './mcpSend';
-import { loadDocument } from './mcpNotes';
+import { loadDocument, visibleDoc } from './mcpNotes';
 import { diagramXmlSig } from '../../web/src/utils/diagramSig';
 import type { FirestoreReader, FirestoreWriter } from './firestoreRest';
 
@@ -29,14 +29,14 @@ const str = (v: unknown): string => (typeof v === 'string' ? v : '');
 
 /** A diagram of the document by its id, or else by its title (any case). */
 function findDiagram(doc: Rec, which: string): Rec | null {
-  const list = arr(doc.diagrams);
+  const list = arr(visibleDoc(doc).diagrams);
   const w = which.trim();
   if (!w) return list.length === 1 ? list[0] : null;
   return list.find((d) => str(d.id) === w) || list.find((d) => str(d.title).trim().toLowerCase() === w.toLowerCase()) || null;
 }
 
 function whichDiagramsText(doc: Rec): string {
-  const list = arr(doc.diagrams);
+  const list = arr(visibleDoc(doc).diagrams);
   if (!list.length) return 'This document has no diagrams.';
   return 'Its diagrams: ' + list.map((d) => `"${str(d.title) || 'Untitled'}" (id ${str(d.id)})`).join(', ') + '.';
 }

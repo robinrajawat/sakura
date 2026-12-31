@@ -173,3 +173,21 @@ test('pictures already on this device go up once, only where the account has the
   expect(c['users/u1/docs/' + id + '/diagrams/g1'].previewSvg).toBeUndefined();
   expect(await page.evaluate(() => localStorage.getItem('sakura_diagram_previews_sent_v1'))).toBe('u1');
 });
+
+test('a diagram whose upload failed is sent again by the retry', async ({ page }) => {
+  const id = await docWithDiagram(page, true);
+  const failed = await page.evaluate(async (id) => {
+    // @ts-expect-error -- bare globals from index.html
+    const { mod, db } = firestoreMods;
+    const real = mod.writeBatch;
+    mod.writeBatch = () => ({ ...real(), commit: async () => { throw new Error('offline'); } });
+    // @ts-expect-error -- bare globals from index.html
+    const err = await pushDocToCloud(mod, db, id).then(() => '', (e: Error) => e.message);
+    mod.writeBatch = real;
+    // @ts-expect-error -- bare globals from index.html
+    await pushDocToCloud(mod, db, id);
+    return err;
+  }, id);
+  expect(failed).toBe('offline');
+  expect((await cloud(page))['users/u1/docs/' + id + '/diagrams/g1']?.xml).toBe(XML);
+});

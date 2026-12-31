@@ -107,3 +107,11 @@ describe('suggesting a diagram change', () => {
     expect(String(f.created[0][1].summary)).toHaveLength(600);
   });
 });
+
+it('a diagram on a row left out of export is not named or read', async () => {
+  const f = fakes();
+  const hide: FirestoreReader = { ...f.read, async get(p) { const d = await f.read.get(p); return p === 'users/u1/docs/d1' && d ? { ...d, nodes: [{ id: 1, depth: 0, text: 'Flows', noExport: true }, { id: 2, depth: 1, text: 'Sign-in flow' }] } : d; } };
+  const r = await toolGetDiagram(hide, 'u1', 'd1', 'g1');
+  expect(r.isError).toBe(true);
+  expect(r.text).not.toMatch(/Sequence|Sign-in/);
+});
