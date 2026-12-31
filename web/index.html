@@ -19916,14 +19916,20 @@ async function docCopySnapshot(docId){
 async function sendDocCopy(docId,docTitle,profile){
   if(!currentUser)return {ok:false,error:'Sign in to send a copy'};
   if(profile.uid===currentUser.uid)return {ok:false,error:"That's your own account."};
+  // The recipient sees your email as the sender, so it has to be proven yours (firestore.rules asks
+  // for the same). The account server is asked again first: this session may predate the verification.
+  if(currentUser.emailVerified===false){
+    try{ await currentUser.reload(); if(currentUser.emailVerified)await currentUser.getIdToken(true); }catch(e){}
+    if(!currentUser.emailVerified)return {ok:false,error:'Verify your email first: Settings \u2192 Account \u2192 Verify your email.'};
+  }
   let json;
   try{ const snap=await docCopySnapshot(docId); if(!snap)return {ok:false,error:'Could not read this document'}; json=JSON.stringify(snap); }
   catch(e){ return {ok:false,error:'Could not read this document'}; }
   if(new Blob([json]).size>DOC_COPY_MAX_BYTES)return {ok:false,error:'This document is too large to send (over 900 KB). Download a PDF instead.'};
   try{
     const {mod,db}=await loadFirestoreMods();
-    const from={fromUid:currentUser.uid,fromEmail:(currentUser.email||'').toLowerCase(),fromDisplayName:currentUser.displayName||''};
-    const title=docTitle||'Untitled', createdAt=Date.now();
+    const from={fromUid:currentUser.uid,fromEmail:(currentUser.email||'').toLowerCase(),fromDisplayName:(currentUser.displayName||'').slice(0,100)};
+    const title=(docTitle||'Untitled').slice(0,300), createdAt=Date.now();
     const ref=await mod.addDoc(mod.collection(db,'copies',profile.uid,'items'),{...from,title,doc:json,createdAt});
     await mod.addDoc(mod.collection(db,'notifications',profile.uid,'items'),{type:'doc_copy',...from,docId:ref.id,docTitle:title,createdAt,read:false});
     return {ok:true};
@@ -20040,7 +20046,7 @@ async function openInboxCopyPreview(n){
   const nodes=d.nodes, diagrams=d.diagrams;
   const tables=nodes.reduce((a,x)=>a+x.tables.length,0), follow=nodes.filter(x=>normalizeThreadStatus(x.marker)==='followup').length;
   el('inbox-preview-sub').textContent=[
-    fromMe?'From your AI assistant':'From '+(n.fromDisplayName||n.fromEmail||'someone'),
+    fromMe?'From your AI assistant':'From '+senderLabel(n),
     countLabel(nodes.length,'row'),
     tables&&countLabel(tables,'table'),
     diagrams.length&&countLabel(diagrams.length,'diagram'),
@@ -20637,6 +20643,18 @@ function isNotifMenuOpen() {
     return notifMenuOpen;
 }
 /**
+ * Pure: who sent a copy, for the inbox. The name is only what the sender calls themselves, so their
+ * email, which firestore.rules checks against their account, always goes with it.
+ */
+function senderLabel(n) {
+    const clean = (v) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim() : '');
+    const name = clean(n.fromDisplayName).slice(0, 80);
+    const email = clean(n.fromEmail);
+    if (name && email && name.toLowerCase() !== email.toLowerCase())
+        return `${name} (${email})`;
+    return email || name || 'Someone';
+}
+/**
  * Pure: what a notification's own list-item text should read, given its type and payload.
  * Extracted unchanged from the original `notifText()`.
  */
@@ -20645,8 +20663,7 @@ function notifText(n) {
         const title = n.docTitle || 'a document';
         if (n.addedDocId)
             return `Added "${title}" to your documents`;
-        const from = n.fromDisplayName || n.fromEmail || 'Someone';
-        return `${from} sent you a copy of "${title}"`;
+        return `${senderLabel(n)} sent you a copy of "${title}"`;
     }
     // The notice names the document; the review window names the diagram.
     if (n.type === 'diagram_suggestion')
@@ -20951,7 +20968,7 @@ function renderNotifList(){
       item.classList.add('notif-copy');
       const fromAssistant=isAssistantCopy(n);
       if(fromAssistant)item.classList.add('notif-from-assistant');
-      const title=n.docTitle||'a document', from=fromAssistant?'Your AI assistant':(n.fromDisplayName||n.fromEmail||'Someone');
+      const title=n.docTitle||'a document', from=fromAssistant?'Your AI assistant':senderLabel(n);
       text.textContent='';
       const strong=document.createElement('span'); strong.className='notif-copy-title'; strong.textContent=title;
       if(n.addedDocId)text.append('Added ',strong,' to your documents');

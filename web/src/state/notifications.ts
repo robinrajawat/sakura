@@ -111,6 +111,18 @@ export function isNotifMenuOpen(): boolean {
 }
 
 /**
+ * Pure: who sent a copy, for the inbox. The name is only what the sender calls themselves, so their
+ * email, which firestore.rules checks against their account, always goes with it.
+ */
+export function senderLabel(n: Pick<NotifItem, 'fromDisplayName' | 'fromEmail'>): string {
+  const clean = (v: unknown) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim() : '');
+  const name = clean(n.fromDisplayName).slice(0, 80);
+  const email = clean(n.fromEmail);
+  if (name && email && name.toLowerCase() !== email.toLowerCase()) return `${name} (${email})`;
+  return email || name || 'Someone';
+}
+
+/**
  * Pure: what a notification's own list-item text should read, given its type and payload.
  * Extracted unchanged from the original `notifText()`.
  */
@@ -118,8 +130,7 @@ export function notifText(n: NotifItem): string {
   if (n.type === 'doc_copy') {
     const title = n.docTitle || 'a document';
     if (n.addedDocId) return `Added "${title}" to your documents`;
-    const from = n.fromDisplayName || n.fromEmail || 'Someone';
-    return `${from} sent you a copy of "${title}"`;
+    return `${senderLabel(n)} sent you a copy of "${title}"`;
   }
   // The notice names the document; the review window names the diagram.
   if (n.type === 'diagram_suggestion') return `Your AI assistant suggested a change to a diagram in "${n.docTitle || 'Untitled'}"`;

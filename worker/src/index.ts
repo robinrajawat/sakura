@@ -60,6 +60,11 @@ const SERVER_HOME = `<!doctype html><meta charset="utf-8"><title>Sakura Notes</t
 
 const VALID_SHAPES: readonly AiShape[] = ['gemini', 'openai', 'cerebras', 'anthropic'];
 const DEFAULT_DAILY_QUOTA = 20;
+/** Every request is billed to the admin's provider account and the daily quota only counts requests,
+ * so each one's size is capped too: about 30,000 tokens in, and the most the app ever asks for out
+ * (a 30-row rewrite, callAiApiBatchChunk). */
+export const MAX_AI_INPUT_CHARS = 120_000;
+export const MAX_AI_OUTPUT_TOKENS = 8192;
 const ALLOWED_ORIGINS: readonly string[] = ['https://www.sakura-notes.com', 'http://localhost:5173'];
 
 function jsonResponse(data: unknown, status = 200): Response {
@@ -213,6 +218,9 @@ export async function handleAiComplete(
   if (uidOrResponse instanceof Response) return uidOrResponse;
   const uid = uidOrResponse;
 
+  const tooLong = () => jsonResponse({ error: 'That text is too long for Sakura Hosted AI. Select less of it and try again' }, 413);
+  // JSON can spend up to 6 bytes on a character; past that the body isn't worth reading.
+  if ((parseInt(request.headers.get('Content-Length') || '', 10) || 0) > MAX_AI_INPUT_CHARS * 6 + 1000) return tooLong();
   let body: unknown;
   try {
     body = await request.json();
@@ -222,8 +230,9 @@ export async function handleAiComplete(
   const b = (body ?? {}) as Record<string, unknown>;
   const userContent = typeof b.userContent === 'string' ? b.userContent : '';
   const systemPrompt = typeof b.systemPrompt === 'string' ? b.systemPrompt : '';
-  const maxTokens = typeof b.maxTokens === 'number' && b.maxTokens > 0 ? b.maxTokens : 1024;
+  const maxTokens = typeof b.maxTokens === 'number' && b.maxTokens >= 1 ? Math.min(Math.floor(b.maxTokens), MAX_AI_OUTPUT_TOKENS) : 1024;
   if (!userContent.trim()) return jsonResponse({ error: 'userContent is required' }, 400);
+  if (userContent.length + systemPrompt.length > MAX_AI_INPUT_CHARS) return tooLong();
 
   const envDefault = env.DAILY_AI_QUOTA ? parseInt(env.DAILY_AI_QUOTA, 10) : DEFAULT_DAILY_QUOTA;
   const limit = await getDailyQuota(env.SAKURA_VAULT_KV, envDefault);

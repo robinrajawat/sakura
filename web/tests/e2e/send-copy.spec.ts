@@ -117,12 +117,12 @@ test('the bell shows Preview and Decline for a sent copy; clicking the text adds
     // @ts-expect-error
     currentUser = { uid: 'bob' };
     // @ts-expect-error
-    notifItems = [{ id: 'n1', type: 'doc_copy', fromDisplayName: 'Robin', docTitle: 'Plan', docId: 'c1', createdAt: Date.now(), read: false }];
+    notifItems = [{ id: 'n1', type: 'doc_copy', fromDisplayName: 'Robin', fromEmail: 'robin@example.com', docTitle: 'Plan', docId: 'c1', createdAt: Date.now(), read: false }];
     // @ts-expect-error
     toggleNotifMenu(true); renderNotifList();
   });
   const item = page.locator('#notif-list .notif-item').first();
-  await expect(item.locator('.notif-item-text')).toHaveText('Robin sent you a copy of Plan');
+  await expect(item.locator('.notif-item-text')).toHaveText('Robin (robin@example.com) sent you a copy of Plan');
   await expect(item.locator('.notif-item-meta')).toContainText('Not in your documents until you add it');
   await expect(item.locator('.notif-copy-btn')).toHaveText(['Preview', 'Decline']); // every inbox document is previewed first (2026-11-25)
   await expect(item.locator('.notif-item-dismiss')).toHaveCount(0);
@@ -131,7 +131,7 @@ test('the bell shows Preview and Decline for a sent copy; clicking the text adds
   expect(await page.evaluate(() => (window as unknown as { loadDocsIndex: () => unknown[] }).loadDocsIndex().length)).toBe(before);
   await item.locator('.notif-copy-btn.primary').click();
   await expect(page.locator('#inbox-preview-overlay')).toHaveClass(/open/);
-  await expect(page.locator('#inbox-preview-sub')).toHaveText('From Robin · 1 row');
+  await expect(page.locator('#inbox-preview-sub')).toHaveText('From Robin (robin@example.com) · 1 row');
   await page.click('#inbox-preview-add');
   await expect(page.locator('#inbox-preview-overlay')).not.toHaveClass(/open/);
   // @ts-expect-error -- bare global from index.html
@@ -271,3 +271,26 @@ test('the lookup id is the SHA-256 of the trimmed, lowercased email', async ({ p
   expect(id).toBe('80305c9bb1bb2480e03894350e0a8a366dcbdeb302e69e0817aa0743abd77054'); // sha256('a@b.co')
 });
 
+
+test('an unverified email cannot send; once the account server says it is verified, it can', async ({ page }) => {
+  const r = await page.evaluate(async () => {
+    let refreshed = 0;
+    const user = { uid: 'alice', displayName: 'Alice', email: 'Alice@example.com', emailVerified: false, verifiedNow: false, async reload() { this.emailVerified = this.verifiedNow; }, async getIdToken(force?: boolean) { if (force) refreshed++; return 't'; } };
+    // @ts-expect-error -- bare globals from index.html
+    currentUser = user; ensureDocumentForEditing(); markDirty(); saveToStorage();
+    // @ts-expect-error
+    const send = () => sendDocCopy(currentDocId, 'Plan', { uid: 'bob' });
+    // @ts-expect-error
+    const store = window.__store as Record<string, Record<string, unknown>>;
+    const refused = await send(); const writes = Object.keys(store).length;
+    user.verifiedNow = true;
+    const sent = await send();
+    return { refused, writes, sent, refreshed, emails: Object.values(store).map((x) => x.fromEmail) };
+  });
+  expect(r.refused.ok).toBe(false);
+  expect(r.refused.error).toMatch(/Verify your email/);
+  expect(r.writes).toBe(0);
+  expect(r.sent).toEqual({ ok: true });
+  expect(r.refreshed).toBe(1);
+  expect(r.emails).toEqual(['alice@example.com', 'alice@example.com']);
+});
