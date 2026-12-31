@@ -6878,9 +6878,26 @@ function sanitizeHrefUrl(url){
 // Every place that reads editor.innerHTML for persistence should go through this.
 // A table's cell text as a grid of trimmed strings, header row first: the shape the pure display
 // rules in src/utils/tableDisplay.ts (cardsAvailability, cardsRows) take.
-function tableTextGrid(table){
-  return Array.from(table?.querySelectorAll('tr')||[]).map(r=>Array.from(r.cells).map(c=>(c.textContent||'').trim()));
+// `keepBreaks(ci)` keeps the line breaks of body cells in that column, for a display that shows them
+// (cellLinesHtml); otherwise a cell is one line.
+function tableTextGrid(table,keepBreaks){
+  return Array.from(table?.querySelectorAll('tr')||[]).map((r,ri)=>Array.from(r.cells).map((c,ci)=>ri&&keepBreaks&&keepBreaks(ci)?cellText(c):cellLine(c)));
 }
+// A cell's words for the displays, line breaks as newlines (textContent alone joins "Oslo" and
+// "Bergen" on two lines into "OsloBergen"); cellLine: on one line, for labels, values and matching.
+function cellText(c){
+  if(!c)return '';
+  let k=c;
+  if(c.firstElementChild){
+    k=c.cloneNode(true);
+    k.querySelectorAll(TABLE_HANDLE_SEL).forEach(h=>h.remove());
+    k.querySelectorAll('br').forEach(b=>b.replaceWith('\n'));
+    k.querySelectorAll('div,p,li').forEach(d=>{ if(d.previousSibling)d.before('\n'); });
+  }
+  return (k.textContent||'').replace(/\u00a0/g,' ').trim();
+}
+function cellLine(c){ return cellText(c).replace(/\s+/g,' '); }
+function cellLinesHtml(t){ return esc(t).replace(/\s*\n\s*/g,'<br>'); }
 // Whether at least one body-row cell from colStart onward parses as a number — used to catch
 // the case a column count alone can't: a 2-5 column table where every "data" column is actually
 // more text (e.g. three label columns with nothing to plot) looks chartable by shape but would
@@ -6890,7 +6907,7 @@ function tableHasNumericData(table,colStart){
   const rows=Array.from(table?.querySelectorAll('tr')||[]).slice(1);
   return rows.some(r=>{
     for(let c=colStart;c<r.cells.length;c++){
-      const raw=(r.cells[c]?.textContent||'').trim();
+      const raw=cellLine(r.cells[c]);
       if(raw!==''&&(parseCellNumber(raw)!==null||Number.isFinite(parseFloat(raw.replace(/,/g,'')))))return true;
     }
     return false;
@@ -6953,9 +6970,9 @@ function renderProgressHtml(table){
   const rows=Array.from(table?.querySelectorAll('tr')||[]).slice(1);
   const hasTarget=tableColumnCount(table)===3;
   const data=rows.map((r,i)=>{
-    const raw=(r.cells[1]?.textContent||'').trim();
-    const targetRaw=hasTarget?(r.cells[2]?.textContent||'').trim():'';
-    return {row:i+1, label:(r.cells[0]?.textContent||'').trim(), raw, targetRaw, value:parseCellNumber(raw), target:hasTarget?parseCellNumber(targetRaw):null};
+    const raw=cellLine(r.cells[1]);
+    const targetRaw=hasTarget?cellLine(r.cells[2]):'';
+    return {row:i+1, label:cellText(r.cells[0]), raw, targetRaw, value:parseCellNumber(raw), target:hasTarget?parseCellNumber(targetRaw):null};
   }).filter(d=>d.label||d.raw);
   if(!data.length)return null;
   const fractions=!hasTarget&&valuesLookLikeFractions(data.map(d=>d.value));
@@ -6965,7 +6982,7 @@ function renderProgressHtml(table){
     const over=pct===100&&hasTarget?Math.round(d.value/d.target*100):null;
     const shown=pct===null?(d.raw||'\u2014'):(over??Math.round(pct))+'%';
     const tip=hasTarget&&pct!==null?`${d.raw} of ${d.targetRaw}`:'';
-    return `<div class="pv-progress-row"${tip?` data-tip="${esc(tip)}"`:''}><span class="pv-progress-label"${cellAttr(d.row,0)}>${esc(d.label)}</span>`
+    return `<div class="pv-progress-row"${tip?` data-tip="${esc(tip)}"`:''}><span class="pv-progress-label"${cellAttr(d.row,0)}>${cellLinesHtml(d.label)}</span>`
       +`<span class="pv-progress-track"${cellAttr(d.row,1)}><span class="pv-progress-fill${pct!==null&&pct>=100?' done':''}" style="width:${pct===null?0:pct.toFixed(1)}%"></span></span>`
       +`<span class="pv-progress-value"${cellAttr(d.row,1)}>${esc(shown)}</span></div>`;
   }).join('');
@@ -6984,7 +7001,7 @@ function timelineDateColumn(table){ const m=tableMarkedColumn(table,'data-timeli
 function timelineColumnDated(table,ci){
   const rows=Array.from(table?.querySelectorAll('tr')||[]).slice(1).filter(r=>(r.textContent||'').trim());
   if(rows.length<2)return false;
-  const dated=rows.filter(r=>parseCellDate((r.cells[ci]?.textContent||'').trim())!==null).length;
+  const dated=rows.filter(r=>parseCellDate(cellLine(r.cells[ci]))!==null).length;
   return dated>=Math.ceil(rows.length/2);
 }
 function tableTimelineEligible(table){
@@ -7007,7 +7024,7 @@ function timelineRowCount(table){ return Array.from(table?.querySelectorAll('tr'
 function renderTimelineHtml(table){
   const dc=timelineDateColumn(table), rest=[0,1,2].filter(ci=>ci!==dc);
   const rows=Array.from(table?.querySelectorAll('tr')||[]).slice(1)
-    .map((r,i)=>({row:i+1, date:(r.cells[dc]?.textContent||'').trim(), event:(r.cells[rest[0]]?.textContent||'').trim(), detail:(r.cells[rest[1]]?.textContent||'').trim()}))
+    .map((r,i)=>({row:i+1, date:cellLine(r.cells[dc]), event:cellText(r.cells[rest[0]]), detail:cellText(r.cells[rest[1]])}))
     .filter(d=>d.date||d.event||d.detail);
   if(!rows.length)return null;
   const stamps=rows.map(d=>parseCellDate(d.date));
@@ -7020,7 +7037,7 @@ function renderTimelineHtml(table){
     const ph=phases[k];
     return `<div class="pv-tl-item${ph?' '+ph:''}"><div class="pv-tl-date"${cellAttr(d.row,dc)}>${esc(d.date||'TBD')}</div>`
       +`<div class="pv-tl-rail"><span class="pv-tl-dot"${ph?` data-tip="${label[ph]}"`:''}></span></div>`
-      +`<div class="pv-tl-body"${cellAttr(d.row,rest[0])}><div class="pv-tl-event"><span${cellAttr(d.row,rest[0])}>${esc(d.event)}</span>${ph==='next'?'<span class="pv-tl-next">Next</span>':''}</div>${d.detail?`<div class="pv-tl-detail"${cellAttr(d.row,rest[1])}>${esc(d.detail)}</div>`:''}</div></div>`;
+      +`<div class="pv-tl-body"${cellAttr(d.row,rest[0])}><div class="pv-tl-event"><span${cellAttr(d.row,rest[0])}>${cellLinesHtml(d.event)}</span>${ph==='next'?'<span class="pv-tl-next">Next</span>':''}</div>${d.detail?`<div class="pv-tl-detail"${cellAttr(d.row,rest[1])}>${cellLinesHtml(d.detail)}</div>`:''}</div></div>`;
   }).join('');
   return isTimelineHorizontal(table)
     ? `<div class="pv-timeline horizontal" style="--tl-cols:${ordered.length}">${items}</div>`
@@ -7036,7 +7053,7 @@ function tableGanttReason(table){ return ganttColumns(tableTextGrid(table)).reas
 function isTableShownAsGantt(table){ return !!(table&&table.getAttribute('data-table-display')==='gantt'); }
 function renderGanttHtml(table){
   const now=new Date();
-  const g=ganttLayout(tableTextGrid(table),Date.UTC(now.getFullYear(),now.getMonth(),now.getDate()));
+  const g=ganttLayout(tableTextGrid(table,()=>true),Date.UTC(now.getFullYear(),now.getMonth(),now.getDate()));
   if(!g)return null;
   const pct=x=>(Math.round(x*10000)/100)+'%';
   const label={done:'Done',active:'In progress',upcoming:'Upcoming'};
@@ -7048,8 +7065,8 @@ function renderGanttHtml(table){
     const mark=b.milestone
       ?`<span class="pv-gantt-milestone" style="left:${pct(b.left)}" data-tip="${tip}"></span>`
       :`<span class="pv-gantt-bar" style="left:${pct(b.left)};width:${pct(b.width)}" data-tip="${tip}"></span>`;
-    return `<div class="pv-gantt-row${b.phase?' '+b.phase:''}${b.milestone?' milestone':''}"><div class="pv-gantt-task"><div class="pv-gantt-name">${esc(b.task||'—')}</div>`
-      +`<div class="pv-gantt-when">${esc(when)}</div>${b.detail?`<div class="pv-gantt-detail">${esc(b.detail)}</div>`:''}</div>`
+    return `<div class="pv-gantt-row${b.phase?' '+b.phase:''}${b.milestone?' milestone':''}"><div class="pv-gantt-task"><div class="pv-gantt-name">${cellLinesHtml(b.task||'—')}</div>`
+      +`<div class="pv-gantt-when">${esc(when)}</div>${b.detail?`<div class="pv-gantt-detail">${cellLinesHtml(b.detail)}</div>`:''}</div>`
       +`<div class="pv-gantt-track">${today}${mark}</div></div>`;
   }).join('');
   const undated=g.undated.length?`<div class="pv-gantt-undated">Not on the chart (no dates): ${esc(g.undated.join(', '))}</div>`:'';
@@ -7124,9 +7141,9 @@ function renderMatrixHtml(table){
     const c=r.cells[ci]; if(!c)return;
     c.classList.add('pv-mx-col');
     if(ri===0)return;
-    const tone=matrixCellTone(info,c.textContent||''); if(!tone)return;
+    const tone=matrixCellTone(info,cellLine(c)); if(!tone)return;
     c.setAttribute('data-mx',tone);
-    const k=(c.textContent||'').trim().toLowerCase(); counts.set(k,(counts.get(k)||0)+1);
+    const k=cellLine(c).toLowerCase(); counts.set(k,(counts.get(k)||0)+1);
   }));
   applyTableAutoAlign(clone);
   applyTablePersonChips(clone);
@@ -7151,10 +7168,10 @@ const BOARD_DUE_RE=/^\s*(due|due date|deadline|target|target date|date|by when|e
 const BOARD_LIST_PRINT_MIN=13;
 function tableStatusBoardInfo(table,ignoreLanes){
   if(!table||tableColumnCount(table)<2)return null;
-  const head=[...(table.rows[0]?.cells||[])].map(c=>(c.textContent||'').trim());
+  const head=[...(table.rows[0]?.cells||[])].map(c=>cellLine(c));
   const body=Array.from(table.rows).slice(1).filter(r=>(r.textContent||'').trim());
   if(body.length<2)return null;
-  const cols=head.map((_,ci)=>body.map(r=>(r.cells[ci]?.textContent||'').trim()));
+  const cols=head.map((_,ci)=>body.map(r=>cellLine(r.cells[ci])));
   const typed=head.map((_,ci)=>tableColumnType(table,ci).type);
   // Lanes by … (data-board-by): the marked column's values are the lanes, as written.
   const by=ignoreLanes?-1:tableMarkedColumn(table,'data-board-by');
@@ -7173,13 +7190,13 @@ function tableStatusBoardInfo(table,ignoreLanes){
 // the status column (that's the plain Status board) and number or date columns.
 function tableLaneColumns(table){
   if(!table||tableColumnCount(table)<2)return [];
-  const head=[...(table.rows[0]?.cells||[])].map(c=>(c.textContent||'').trim());
+  const head=[...(table.rows[0]?.cells||[])].map(c=>cellLine(c));
   const body=Array.from(table.rows).slice(1).filter(r=>(r.textContent||'').trim());
   if(body.length<2)return [];
   return head.map((_,ci)=>ci).filter(ci=>{
     if(!head[ci]||STATUS_HEADER_RE.test(head[ci]))return false;
     const t=tableColumnType(table,ci).type; if(t&&t!=='text'&&t!=='person')return false;
-    const vals=body.map(r=>(r.cells[ci]?.textContent||'').trim());
+    const vals=body.map(r=>cellLine(r.cells[ci]));
     const filled=vals.filter(Boolean);
     if(filled.filter(v=>parseCellNumber(v)!==null||parseCellDate(v)!==null).length*2>filled.length)return false;
     return isGroupingColumn(vals);
@@ -7189,9 +7206,9 @@ function tableStatusBoardEligible(table){ return !!tableStatusBoardInfo(table); 
 function isTableShownAsBoard(table){ return !!(table&&table.getAttribute('data-table-display')==='board'); }
 function renderStatusBoardHtml(table){
   const info=tableStatusBoardInfo(table); if(!info)return null;
-  const cell=(r,ci)=>ci<0?'':(r.cells[ci]?.textContent||'').trim();
+  const cell=(r,ci,read=cellLine)=>ci<0?'':read(r.cells[ci]);
   const all=[...table.rows];
-  const rows=info.body.map(r=>({row:all.indexOf(r), status:cell(r,info.status), item:cell(r,info.item), owner:cell(r,info.owner), due:cell(r,info.due), note:cell(r,info.note)}));
+  const rows=info.body.map(r=>({row:all.indexOf(r), status:cell(r,info.status), item:cell(r,info.item,cellText), owner:cell(r,info.owner), due:cell(r,info.due), note:cell(r,info.note,cellText)}));
   const lanes=info.grouped?groupLanes(rows.map(d=>d.status)):boardLanes(rows.map(d=>d.status));
   const now=new Date(), today=Date.UTC(now.getFullYear(),now.getMonth(),now.getDate());
   const lanesHtml=lanes.map(l=>{
@@ -7201,9 +7218,9 @@ function renderStatusBoardHtml(table){
       const overdue=l.group!=='done'&&at!==null&&/\b\d{4}\b/.test(d.due)&&at<today;
       const meta=(d.owner?`<span class="pv-board-owner"${cellAttr(d.row,info.owner)}>${personChipsHtml(d.owner)||esc(d.owner)}</span>`:'')
         +(d.due?`<span class="pv-board-due${overdue?' overdue':''}"${cellAttr(d.row,info.due)}${overdue?' data-tip="Overdue"':''}>${esc(d.due)}</span>`:'');
-      return `<div class="pv-board-card"${cellAttr(d.row,info.item)}><div class="pv-board-item"${cellAttr(d.row,info.item)}>${esc(d.item||'\u2014')}</div>`
+      return `<div class="pv-board-card"${cellAttr(d.row,info.item)}><div class="pv-board-item"${cellAttr(d.row,info.item)}>${cellLinesHtml(d.item||'\u2014')}</div>`
         +(meta?`<div class="pv-board-meta">${meta}</div>`:'')
-        +(d.note?`<div class="pv-board-note"${cellAttr(d.row,info.note)}>${esc(d.note)}</div>`:'')+`</div>`;
+        +(d.note?`<div class="pv-board-note"${cellAttr(d.row,info.note)}>${cellLinesHtml(d.note)}</div>`:'')+`</div>`;
     }).join('');
     return `<div class="pv-board-lane" data-group="${info.grouped?'lane':(l.group||'other')}"><div class="pv-board-head"><span class="pv-board-dot"></span><span class="pv-board-label">${esc(l.label)}</span><span class="pv-board-count">${l.rows.length}</span></div>${cards}</div>`;
   }).join('');
@@ -7257,7 +7274,7 @@ function applyTableStatusPills(table){
   const cols=tableStatusPillColumns(table);
   if(!cols.length)return;
   tableBodyRows(table).forEach(r=>cols.forEach(ci=>{
-    const c=r.cells[ci]; const text=(c?.textContent||'').trim(); if(!c||!text)return;
+    const c=r.cells[ci]; const text=cellLine(c); if(!c||!text)return;
     c.innerHTML=`<span class="tbl-status-pill" data-group="${statusGroup(text)||'other'}">${c.innerHTML}</span>`;
   }));
 }
@@ -7268,10 +7285,10 @@ function applyTableStatusPills(table){
 // Stored as data-table-display="proscons".
 function tableProsConsInfo(table){
   if(!table||tableColumnCount(table)!==2)return null;
-  const head=[...(table.rows[0]?.cells||[])].map(c=>(c.textContent||'').trim());
+  const head=[...(table.rows[0]?.cells||[])].map(c=>cellLine(c));
   const pos=prosConsColumn(head[0]||'',head[1]||''); if(pos<0)return null;
   const body=Array.from(table.rows).slice(1);
-  const col=ci=>body.map(r=>(r.cells[ci]?.textContent||'').trim()).filter(Boolean);
+  const col=ci=>body.map(r=>cellText(r.cells[ci])).filter(Boolean);
   const pros=col(pos), cons=col(1-pos);
   if(!pros.length&&!cons.length)return null;
   return {pros,cons,prosLabel:head[pos],consLabel:head[1-pos]};
@@ -7283,8 +7300,7 @@ function isTableShownAsProsCons(table){ return !!(table&&table.getAttribute('dat
 // shown as a request card: method and URL on one line, then query, headers, body and the example
 // response. Copy as cURL puts the request on the clipboard for Postman's Import or a terminal; the
 // button is left out of the PDF. Stored as data-table-display="api".
-function apiCellText(c){ if(!c)return ''; const k=c.cloneNode(true); k.querySelectorAll(TABLE_HANDLE_SEL).forEach(h=>h.remove()); k.querySelectorAll('br').forEach(b=>b.replaceWith('\n')); k.querySelectorAll('div,p').forEach(d=>{ if(d.previousSibling)d.before('\n'); }); return (k.textContent||'').replace(/ /g,' ').trim(); }
-function tableApiInfo(table){ if(!table)return null; return apiRequestFromGrid(Array.from(table.rows).map(r=>Array.from(r.cells).map(apiCellText))); }
+function tableApiInfo(table){ if(!table)return null; return apiRequestFromGrid(Array.from(table.rows).map(r=>Array.from(r.cells).map(cellText))); }
 function tableApiEligible(table){ return !!tableApiInfo(table); }
 function isTableShownAsApi(table){ return !!(table&&table.getAttribute('data-table-display')==='api'); }
 // The card's own Postman actions (owner 2026-10-30): Copy for Postman puts the request on the
@@ -7720,7 +7736,7 @@ function renderProsConsHtml(table){
   const TICK='<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>';
   const CROSS='<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>';
   const col=(kind,label,items,icon)=>`<div class="pv-pc-col ${kind}"><div class="pv-pc-head"><span class="pv-pc-label">${esc(label)}</span><span class="pv-pc-count">${items.length}</span></div>`
-    +`<ul class="pv-pc-list">${items.map(t=>`<li><span class="pv-pc-mark">${icon}</span><span>${esc(t)}</span></li>`).join('')}</ul></div>`;
+    +`<ul class="pv-pc-list">${items.map(t=>`<li><span class="pv-pc-mark">${icon}</span><span>${cellLinesHtml(t)}</span></li>`).join('')}</ul></div>`;
   return `<div class="pv-proscons">${col('pros',info.prosLabel,info.pros,TICK)}${col('cons',info.consLabel,info.cons,CROSS)}</div>`;
 }
 // Ticks and crosses in comparison tables: in a plain table, a column whose cells are mostly ✓ / yes,
@@ -7871,14 +7887,14 @@ function applyTableDisplayPolish(table){
 }
 function renderInlineHtml(table){
   const rows=Array.from(table?.querySelectorAll('tr')||[]).slice(1)
-    .map(r=>({key:(r.cells[0]?.textContent||'').trim(),desc:(r.cells[1]?.textContent||'').trim()}))
+    .map(r=>({key:cellLine(r.cells[0]),desc:cellLine(r.cells[1])}))
     .filter(d=>d.key||d.desc);
   if(!rows.length)return null;
   return `<p class="pv-table-inline">${rows.map(d=>`<span class="pv-table-inline-item">${d.key?`<code>${esc(d.key)}</code>`:''}${d.key&&d.desc?' ':''}${d.desc?esc(d.desc):''}</span>`).join('<span class="pv-table-inline-sep" aria-hidden="true"> \u00B7 </span>')}</p>`;
 }
 function renderChipsHtml(table){
   const rows=Array.from(table?.querySelectorAll('tr')||[]).slice(1)
-    .map(r=>({key:(r.cells[0]?.textContent||'').trim(),desc:(r.cells[1]?.textContent||'').trim()}))
+    .map(r=>({key:cellLine(r.cells[0]),desc:cellLine(r.cells[1])}))
     .filter(d=>d.key||d.desc);
   if(!rows.length)return null;
   return `<div class="pv-table-chips">${rows.map(d=>`<span class="pv-table-chip">${d.key?`<b class="pv-table-chip-key">${esc(d.key)}</b>`:''}${d.desc?`<span class="pv-table-chip-desc">${esc(d.desc)}</span>`:''}</span>`).join('')}</div>`;
@@ -11181,14 +11197,14 @@ function buildChartFeatureItems(table,commit,figure){
     ? {label, icon:CHECK, current:true, sub, onClick:()=>{}}
     : {label, disabled:!ok, title:ok?undefined:reason, sub:ok?sub:shortReason(reason), onClick:()=>{ setTableDisplay(table,mode); commit(); }};
   const cols=tableColumnCount(table);
-  const head=[...(table.rows[0]?.cells||[])].map(c=>(c.textContent||'').trim());
+  const head=[...(table.rows[0]?.cells||[])].map(cellLine);
   const colsReason=(lo,hi,why)=>cols<lo||cols>hi?`Needs ${lo===hi?lo:lo+'–'+hi} columns; this has ${cols}.`:why;
   const tlOk=tableTimelineEligible(table), tlRows=timelineRowCount(table);
   const TL_REASON=colsReason(2,3,'A timeline needs a date column (e.g. 2026-10-14 or Oct 14), then the event, and optionally a detail.');
   const chipsReason=colsReason(2,2,'Needs at least two rows.');
   // Fix-its: lanes by a column whose values repeat, and a timeline dated by a column other than the first.
   const laneItems=tableLaneColumns(table).map(ci=>{
-    const body=Array.from(table.rows).slice(1).map(r=>(r.cells[ci]?.textContent||'').trim());
+    const body=Array.from(table.rows).slice(1).map(r=>cellLine(r.cells[ci]));
     const lanes=groupLanes(body);
     return opt('board:'+ci,'Lanes by '+head[ci],true,'',lanes.length+' lanes: '+lanes.map(l=>l.label).join(', '));
   });
@@ -12288,23 +12304,23 @@ function stripIllegalXmlChars(s){ return String(s).replace(/[\x00-\x08\x0B\x0C\x
 function chartSeriesFromTable(table){
   const rows=Array.from(table?.querySelectorAll('tr')||[]);
   if(rows.length<2)return null;
-  const headerCells=Array.from(rows[0].cells).map(c=>stripIllegalXmlChars((c.textContent||'').trim()));
+  const headerCells=Array.from(rows[0].cells).map(c=>stripIllegalXmlChars(cellLine(c)));
   // A typed total row isn't data: charting it would add one oversized bar or slice.
   const totalTr=tableTypedTotalTr(table);
   const bodyRows=rows.slice(1).filter(r=>r!==totalTr);
   const parseNum=raw=>parseCellNumber(String(raw||''))??0;
   if(headerCells.length===1){
-    const values=bodyRows.map(r=>parseNum(r.cells[0]?.textContent));
+    const values=bodyRows.map(r=>parseNum(cellLine(r.cells[0])));
     const labels=bodyRows.map((_,i)=>'Row '+(i+1));
     return [{name:headerCells[0]||'Series 1', labels, values}];
   }
   const seriesNames=headerCells.slice(1);
   if(!seriesNames.length)return null;
-  const labels=bodyRows.map(r=>stripIllegalXmlChars((r.cells[0]?.textContent||'').trim()));
+  const labels=bodyRows.map(r=>stripIllegalXmlChars(cellLine(r.cells[0])));
   const series=seriesNames.map((name,i)=>({
     name: name||('Series '+(i+1)),
     labels,
-    values: bodyRows.map(r=>parseNum(r.cells[i+1]?.textContent))
+    values: bodyRows.map(r=>parseNum(cellLine(r.cells[i+1])))
   }));
   return series.length?series:null;
 }
@@ -12395,7 +12411,7 @@ function chartSvgWithTitle(svg,title){
 // A column after the value written as changes ("+12%", "-3", "▲ 4") is each card's change,
 // shown beside the value as a coloured ▲/▼ pill; any other column (a note, an owner) is a
 // detail line under the value (cardsRows in src/utils/tableDisplay.ts).
-function tableCardsData(table){ return cardsRows(tableTextGrid(table)); }
+function tableCardsData(table){ return cardsRows(tableTextGrid(table,ci=>ci>=2)); }
 function cardChangeHtml(raw){
   if(!raw)return '';
   const dir=cardChangeDirection(raw,cardValueNumber(raw.replace(/^[▲▼↑↓]\s*/,'')));
@@ -12492,7 +12508,7 @@ function renderCardsHtml(table){
     return `<div class="pv-table-card" data-card-label="${esc(d.label)}" style="--card-color:${color}">`
       +`<div class="pv-table-card-label">${mark}<span class="pv-table-card-label-text">${esc(d.label).replace(/\//g,'/<wbr>')}</span></div>`
       +`<div class="pv-table-card-main"><div class="pv-table-card-value">${esc(d.value)}</div>${cardChangeHtml(d.change)}</div>`
-      +(d.details.length?`<div class="pv-table-card-details">${d.details.map(x=>`<div class="pv-table-card-detail">${x.label?`<span class="pv-table-card-detail-label">${esc(x.label)}</span>`:''}${esc(x.text)}</div>`).join('')}</div>`:'')
+      +(d.details.length?`<div class="pv-table-card-details">${d.details.map(x=>`<div class="pv-table-card-detail">${x.label?`<span class="pv-table-card-detail-label">${esc(x.label)}</span>`:''}${cellLinesHtml(x.text)}</div>`).join('')}</div>`:'')
       +`</div>`;
   }).join('');
   // A typed or calculated total becomes one quiet full-width total line under the cards.
@@ -24139,7 +24155,7 @@ function tableSearchRows(tableHtml){
   const tmp=document.createElement('div'); tmp.innerHTML=tableHtml||'';
   const t=tmp.querySelector('table'); if(!t)return [];
   const title=(t.getAttribute('data-chart-title')||'').trim();
-  const rows=[...t.rows].map(tr=>[...tr.cells].map(c=>(c.textContent||'').replace(/\s+/g,' ').trim()).filter(Boolean).join(' · ')).filter(Boolean);
+  const rows=[...t.rows].map(tr=>[...tr.cells].map(cellLine).filter(Boolean).join(' · ')).filter(Boolean);
   return title?[title,...rows]:rows;
 }
 function collectInlineObjectMatches(q,group,textsOf,reveal){
@@ -27089,9 +27105,18 @@ function setSearchWholeWord(on,persist=true){
 function updateSearchCount(){const c=el('search-count'); if(c)c.textContent=searchMatches.length?`${searchIndex+1}/${searchMatches.length}`:'0/0'}
 function jumpSearch(dir){if(!searchMatches.length)return; _editSpot=null; searchIndex=(searchIndex+dir+searchMatches.length)%searchMatches.length; const id=searchMatches[searchIndex]; exitFocusIfOutsideCurrent(id); expandAncestorsOf(id); revealFindMatch(id); setSingleSelection(id); render(); updateSearchCount(); const hitEl=findCurrentHitElement(); if(!hitEl)scrollToNode(id); else if(!isInEditorView(hitEl))requestAnimationFrame(()=>hitEl.scrollIntoView({block:'center'}))}
 function toggleReplaceBar(){const bar=el('replace-bar'); const btn=el('search-toggle-replace'); if(!bar||!btn)return; const willOpen=!bar.classList.contains('open'); if(willOpen){bar.hidden=false; requestAnimationFrame(()=>bar.classList.add('open')); btn.setAttribute('aria-expanded','true'); const inp=el('replace-input'); if(inp)setTimeout(()=>inp.focus(),150)} else {bar.classList.remove('open'); btn.setAttribute('aria-expanded','false'); setTimeout(()=>{if(!bar.classList.contains('open'))bar.hidden=true},150)}}
-function replaceTextInNode(text,query,replacement){const re=searchRegExp(query,searchMatchCase,searchWholeWord,true); return re?String(text||'').replace(re,replacement):text}
-function replaceCurrentMatch(){if(!searchMatches.length||searchIndex<0)return; const q=searchQuery.trim(); if(!q)return; const replacement=el('replace-input')?.value??''; const id=searchMatches[searchIndex]; const idx=getIndex(nodes,id); if(idx<0)return; const places=_findPlaces.get(id); if(places){showToast('This match is in the row\'s '+places[0]+' — Replace changes row text only'); return} pushUndo(); nodes[idx].text=replaceTextInNode(nodes[idx].text,q,replacement); markDirty(); computeSearchMatches(); render(); if(searchMatches.length){if(searchIndex>=searchMatches.length)searchIndex=0; scrollToNode(searchMatches[searchIndex])} showToast('Replaced')}
-function replaceAllMatches(){const q=searchQuery.trim(); if(!q||!searchMatches.length)return; const replacement=el('replace-input')?.value??''; const skipped=_findPlaces.size; if(skipped===searchMatches.length){showToast('Every match is in a note, table or thread — Replace changes row text only'); return} pushUndo(); let count=0; searchMatches.forEach(id=>{const idx=getIndex(nodes,id); if(idx<0)return; const before=nodes[idx].text; const after=replaceTextInNode(before,q,replacement); if(after!==before){nodes[idx].text=after; count++}}); markDirty(); computeSearchMatches(); render(); const left=skipped?` · ${skipped} in notes, tables or threads left as is`:''; showToast((count?`Replaced ${count} match${count===1?'':'es'}`:'No matches replaced')+left)}
+// Replaces every match in a row's text and returns how many there were. The replacement goes in as
+// typed ("$&" is not a pattern), last match first so each one keeps the formatting around it.
+function replaceInNode(node,query,replacement){
+  const re=searchRegExp(query,searchMatchCase,searchWholeWord,true); if(!re)return 0;
+  const found=[...String(node.text||'').matchAll(re)]; if(!found.length)return 0;
+  let text=node.text, marks=rowMarksOf(node);
+  for(const m of found.reverse())({text,marks}=replaceRowMarkedRange(text,marks,m.index,m.index+m[0].length,replacement));
+  node.text=text; setRowMarksOn(node,marks); node.modifiedAt=Date.now();
+  return found.length;
+}
+function replaceCurrentMatch(){if(!searchMatches.length||searchIndex<0)return; const q=searchQuery.trim(); if(!q)return; const replacement=el('replace-input')?.value??''; const id=searchMatches[searchIndex]; const idx=getIndex(nodes,id); if(idx<0)return; const places=_findPlaces.get(id); if(places){showToast('This match is in the row\'s '+places[0]+' — Replace changes row text only'); return} pushUndo(); const count=replaceInNode(nodes[idx],q,replacement); markDirty(); computeSearchMatches(); render(); if(searchMatches.length){if(searchIndex>=searchMatches.length)searchIndex=0; scrollToNode(searchMatches[searchIndex])} showToast(count>1?`Replaced ${count} matches in this row`:'Replaced')}
+function replaceAllMatches(){const q=searchQuery.trim(); if(!q||!searchMatches.length)return; const replacement=el('replace-input')?.value??''; const skipped=_findPlaces.size; if(skipped===searchMatches.length){showToast('Every match is in a note, table or thread — Replace changes row text only'); return} pushUndo(); let count=0; searchMatches.forEach(id=>{const idx=getIndex(nodes,id); if(idx<0)return; count+=replaceInNode(nodes[idx],q,replacement)}); markDirty(); computeSearchMatches(); render(); const left=skipped?` · ${skipped} in notes, tables or threads left as is`:''; showToast((count?`Replaced ${count} match${count===1?'':'es'}`:'No matches replaced')+left)}
 function scrollToNode(id,block='center'){requestAnimationFrame(()=>{const row=document.querySelector(`.node-row[data-id="${id}"]`); if(row)row.scrollIntoView({block})})}
 // Where you were typing before Search (Quick Assist) or Find took the keyboard. Esc there brings
 // you back to the same row, note or thread entry with the same caret/selection (standard: closing
@@ -31251,6 +31276,18 @@ function mdFromNoteHtml(root) {
     flushInline();
     return paras.join('\n\n');
 }
+/** An element's words with a space at each line break, so two lines never run into one word. */
+function mdCellText(n) {
+    if (n.nodeType === 3)
+        return n.textContent || '';
+    if (n.nodeType !== 1)
+        return '';
+    const tag = n.nodeName.toUpperCase();
+    if (tag === 'BR')
+        return ' ';
+    const inner = Array.from(n.childNodes).map(mdCellText).join('');
+    return MD_BLOCK_TAGS.has(tag) ? ' ' + inner + ' ' : inner;
+}
 /** A table element's cells as text, row by row; merged and multi-line cells flatten to one line. */
 function mdTableToGrid(table) {
     const rows = [];
@@ -31261,7 +31298,7 @@ function mdTableToGrid(table) {
             for (const c of Array.from(n.childNodes)) {
                 const t = c.nodeName.toUpperCase();
                 if (c.nodeType === 1 && (t === 'TD' || t === 'TH'))
-                    cells.push((c.textContent || '').replace(/\s+/g, ' ').trim());
+                    cells.push(mdCellText(c).replace(/\s+/g, ' ').trim());
             }
             rows.push(cells);
             return;
@@ -39715,7 +39752,7 @@ function _editorCopyHandler(e, editorId) {
 
   // Build a plain-text representation (tab-separated cells, newline per row).
   const rows = Array.from(clone.querySelectorAll('tr'));
-  const plain = rows.map(r => Array.from(r.cells).map(c => c.textContent.trim()).join('\t')).join('\n');
+  const plain = rows.map(r => Array.from(r.cells).map(cellLine).join('\t')).join('\n');
   const html = clone.outerHTML;
   try {
     if (navigator.clipboard && window.ClipboardItem) {

@@ -62,10 +62,13 @@ describe('notes and tables', () => {
     expect(mdFromNoteHtml(el('<h2>Sub</h2><p># not heading</p>'))).toBe('**Sub**\n\n\\# not heading');
     expect(mdFromNoteHtml(el(''))).toBe('');
   });
+  it('a line break in a cell is a space, never two words run together', () => {
+    expect(mdTableToGrid(table('<table><tr><td>Oslo<br>Ber<b>gen</b></td><td><div>a</div><div>b</div></td></tr></table>'))).toEqual([['Oslo Bergen', 'a b']]);
+  });
   it('tables flatten to text cells; pipes escaped; ragged rows squared', () => {
     const g = mdTableToGrid(table('<table><thead><tr><th>A</th><th>B</th></tr></thead><tbody><tr><td>1 | 2</td><td><p>x</p><p>y</p></td></tr><tr><td>z</td></tr></tbody></table>'));
-    expect(g).toEqual([['A', 'B'], ['1 | 2', 'xy'], ['z']]);
-    expect(mdGridToTable(g)).toEqual(['| A | B |', '| --- | --- |', '| 1 \\| 2 | xy |', '| z |   |']);
+    expect(g).toEqual([['A', 'B'], ['1 | 2', 'x y'], ['z']]);
+    expect(mdGridToTable(g)).toEqual(['| A | B |', '| --- | --- |', '| 1 \\| 2 | x y |', '| z |   |']);
     expect(mdGridToTable([])).toEqual([]);
   });
 });
