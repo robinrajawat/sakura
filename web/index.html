@@ -6151,6 +6151,16 @@ el('open-feedback-modal-btn')?.addEventListener('click',openFeedbackModal);
 el('help-feedback-btn')?.addEventListener('click',()=>{ openFeedbackModal(); });
 el('feedback-modal-close-btn')?.addEventListener('click',closeFeedbackModal);
 el('feedback-modal-cancel-btn')?.addEventListener('click',closeFeedbackModal);
+// Typing Japanese, Chinese or Korean: while a word is being composed, Enter confirms it, the arrows
+// and Tab choose a spelling and Esc cancels it. Those keys belong to the input method, so none of the
+// app's shortcuts see them (Enter used to split the row at every word). Safari sends the confirming
+// Enter just after composing ends, marked only by key code 229. First on window, so it covers every
+// field; the browser's own handling goes on. A phone keyboard's Enter still arrives as input
+// (phoneKeyboardFallback).
+const IME_KEYS=new Set(['Enter','Tab','Escape','ArrowUp','ArrowDown','ArrowLeft','ArrowRight']);
+window.addEventListener('keydown',e=>{
+  if(e.isComposing?e.key.length>1:(e.keyCode===229&&IME_KEYS.has(e.key)))e.stopImmediatePropagation();
+},true);
 document.addEventListener('keydown',e=>{
   if(e.key==='Escape'&&el('feedback-modal-overlay')?.classList.contains('open')){ e.preventDefault(); closeFeedbackModal(); }
 });
@@ -28165,7 +28175,8 @@ function handleAtInput(inputEl, nodeId) {
     if (val[i] === '@') { atPos = i; break; }
     if (val[i] === '\n') break;
   }
-  if (atPos < 0) { closeAtSuggest(); return; }
+  // "ana@example.com" is an address, not a mention: an @ right after a letter or digit opens nothing.
+  if (atPos < 0 || (atPos > 0 && /[A-Za-z0-9._%+-]/.test(val[atPos - 1]))) { closeAtSuggest(); return; }
   const query = val.slice(atPos + 1, pos);
   if (query.includes(' ') && query.length > 30) { closeAtSuggest(); return; }
   if (_atState && _atState.atPos === atPos && _atState.query === query) return;
@@ -29413,7 +29424,27 @@ function pastedTreeNodes(html,text){
   if(/[│┃├└┣┗]/.test(text)&&!sakura){ const t=parseTextToTreeNodes(text); if(t.length)return pastedMarkdownNodes(t,text); }
   if(!sakura&&looksLikeMarkdown(text)&&(!html.trim()||looksLikeMarkdown(clipboardHtmlToText(html)))){ const t=parseTextToTreeNodes(text); if(t.length)return pastedMarkdownNodes(t,text); }
   const structured=sakura?null:structuredPasteRows(html); if(structured)return structured;
-  const parsed=parseTreeClipboardHtml(html); return parsed.length?parsed:parseTextToTreeNodes(text);
+  const parsed=parseTreeClipboardHtml(html); return parsed.length?withClipboardFormatting(parsed,html):parseTextToTreeNodes(text);
+}
+// Ordinary paragraphs (no list, heading or table) keep the rows the plain reading gives, and get back
+// the links, bold, italic and strikethrough of the same words: the plain reading holds only text.
+const CLIP_FORMAT_RE=/<(a|b|strong|i|em|s|strike|del)[\s>]|font-weight|font-style|line-through/i;
+function withClipboardFormatting(parsed,html){
+  if(!CLIP_FORMAT_RE.test(html))return parsed;
+  let from;
+  try{ from=readClipboardStructure(new DOMParser().parseFromString(String(html),'text/html').body); }catch(e){ return parsed; }
+  if(!from.some(r=>r.marks.length))return parsed;
+  let k=0, at=0; // both readings are in document order, so each row is looked for after the one before
+  return parsed.map(n=>{
+    const words=(n.text||'').replace(/\s+/g,' ').trim(); if(!words)return n;
+    for(let j=k;j<from.length;j++){
+      const s=from[j].text.indexOf(words,j===k?at:0); if(s<0)continue;
+      k=j; at=s+words.length;
+      const marks=sliceRowMarks(from[j].marks,from[j].text.length,s,at);
+      return marks.length?{...n,text:words,marks,fromHtml:true}:n;
+    }
+    return n;
+  });
 }
 // Formatted text from Word, OneNote, Outlook, Google Docs, Notion or a web page keeps its headings,
 // nested lists, To-Do boxes, bold/italic/strikethrough/links and tables (owner 2026-11-19), read by the
@@ -33429,6 +33460,13 @@ document.addEventListener('paste',e=>{
       // land at the caret.
       if(Array.isArray(clipExtras)){ commitEdit(); pasteParsedNodes(parsed,undefined,clipExtras); return }
       pasteLinesIntoRow(editingId,parsed); return
+    }
+    // Words with a web link: the browser's own paste drops the address. (Without one it keeps the
+    // formatting, including Sakura's own colours and row links, so it is left to it.)
+    if(parsed.length===1&&parsed[0].fromHtml){
+      if(!parsed[0].marks.some(m=>m.k==='a')&&!/[\r\n]/.test(text))return;
+      const lead=/^[ \u00a0]/.test(text)?1:0, p=parsed[0];
+      if(insertPastedMarkdownLine({...p,text:(lead?' ':'')+p.text+(/[ \u00a0]$/.test(text)?' ':''),marks:p.marks.map(m=>({...m,s:m.s+lead,e:m.e+lead}))})){ e.preventDefault(); return }
     }
     if(parsed.length===1&&Array.isArray(parsed[0].marks)&&insertPastedMarkdownLine(parsed[0])){ e.preventDefault(); return }
     // One line copied with its line break ("one\n") goes in as the line alone; a row holds no line breaks.
@@ -41740,14 +41778,30 @@ function todosHistorySummary(list) {
   function bulkComplete(){
     const ids=[...todosSelectedIds];
     if(!ids.length) return;
-    const prev=[];
-    ids.forEach(id=>{ const t=todos.find(x=>x.id===id); if(!t||t.done)return; prev.push(id); t.done=true; t.completedAt=Date.now(); });
+    // The same as ticking each one: a repeating task moves to its next date. A task with subtasks is
+    // done when they are, so completing it here completes those still open.
+    const prev=[]; let moved=0;
+    ids.forEach(id=>{
+      const t=todos.find(x=>x.id===id); if(!t||t.done)return;
+      prev.push({id,done:t.done,completedAt:t.completedAt,dueDate:t.dueDate,openSubs:(t.subtasks||[]).filter(s=>!s.done).map(s=>s.id)});
+      refreshLinkedRow(t);
+      if(t.repeat){ t.dueDate=nextRepeatDate(t.dueDate,t.repeat); moved++; return; }
+      (t.subtasks||[]).forEach(s=>{ s.done=true; });
+      t.done=true; t.completedAt=Date.now();
+    });
     pruneCompleted();
     todosSelectedIds.clear();
     saveTodos(); renderTodos();
-    const count=prev.length;
-    showTodosActionToast(`Completed ${count} task${count===1?'':'s'}`,'Undo',()=>{
-      prev.forEach(id=>{ const t=todos.find(x=>x.id===id); if(t){ t.done=false; t.completedAt=null; } });
+    if(!prev.length) return;
+    const count=prev.length-moved, tasks=n=>`${n} ${n===1?'task':'tasks'}`;
+    const movedText=moved?`${moved} repeating ${moved===1?'task':'tasks'} moved to the next date`:'';
+    showTodosActionToast(count?`Completed ${tasks(count)}${moved?`, ${movedText}`:''}`:movedText,'Undo',()=>{
+      prev.forEach(p=>{
+        const t=todos.find(x=>x.id===p.id); if(!t)return;
+        t.done=p.done; t.completedAt=p.completedAt; t.dueDate=p.dueDate;
+        (t.subtasks||[]).forEach(s=>{ if(p.openSubs.includes(s.id))s.done=false; });
+        refreshLinkedRow(t);
+      });
       saveTodos(); renderTodos();
     });
   }
@@ -42646,7 +42700,8 @@ function todosHistorySummary(list) {
       if(val[i]==='@'||val[i]==='#'){ atPos=i; trigger=val[i]; break; }
       if(val[i]==='\n'||val[i]===' ') break;
     }
-    if(atPos<0){ closeTodoAtSuggest(); return; }
+    // Not after a letter or digit: an email address, or "C#".
+    if(atPos<0||(atPos>0&&/[A-Za-z0-9._%+-]/.test(val[atPos-1]))){ closeTodoAtSuggest(); return; }
     const query=val.slice(atPos+1,pos);
     if(/\s/.test(query)){ closeTodoAtSuggest(); return; }
     openTodoAtSuggest(elx, id, atPos, query, trigger);
