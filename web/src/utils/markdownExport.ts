@@ -236,6 +236,16 @@ export function mdFromNoteHtml(root: ElLike): string {
   return paras.join('\n\n');
 }
 
+/** An element's words with a space at each line break, so two lines never run into one word. */
+function mdCellText(n: ElLike): string {
+  if (n.nodeType === 3) return n.textContent || '';
+  if (n.nodeType !== 1) return '';
+  const tag = n.nodeName.toUpperCase();
+  if (tag === 'BR') return ' ';
+  const inner = Array.from(n.childNodes).map(mdCellText).join('');
+  return MD_BLOCK_TAGS.has(tag) ? ' ' + inner + ' ' : inner;
+}
+
 /** A table element's cells as text, row by row; merged and multi-line cells flatten to one line. */
 export function mdTableToGrid(table: ElLike): string[][] {
   const rows: string[][] = [];
@@ -245,7 +255,7 @@ export function mdTableToGrid(table: ElLike): string[][] {
       const cells: string[] = [];
       for (const c of Array.from(n.childNodes)) {
         const t = c.nodeName.toUpperCase();
-        if (c.nodeType === 1 && (t === 'TD' || t === 'TH')) cells.push((c.textContent || '').replace(/\s+/g, ' ').trim());
+        if (c.nodeType === 1 && (t === 'TD' || t === 'TH')) cells.push(mdCellText(c).replace(/\s+/g, ' ').trim());
       }
       rows.push(cells);
       return;
