@@ -41,14 +41,22 @@ export interface MdExportRow {
 // ---------------------------------------------------------------------------------------------
 // Escaping
 
-/** Escapes characters Markdown would read as formatting, so the words come out as typed. */
-export function mdEscape(text: string, opts: { lineStart?: boolean; inTable?: boolean } = {}): string {
-  let out = text.replace(/[\\`*_[\]<>~]/g, (c) => '\\' + c);
-  if (opts.inTable) out = out.replace(/\|/g, '\\|');
+/** Each character of `text` as Markdown, escaped where it would be read as formatting. */
+function mdEscapeChars(text: string, opts: { lineStart?: boolean; inTable?: boolean } = {}): string[] {
+  const out = Array.from({ length: text.length }, (_, j) => (/[\\`*_[\]<>~]/.test(text[j]) || (opts.inTable && text[j] === '|') ? '\\' + text[j] : text[j]));
+  // An "&" only where it would start an entity: "&lt;" typed as words, not "R&D".
+  for (const m of text.matchAll(/&(?=#?[A-Za-z0-9]{1,8};)/g)) out[m.index] = '\\&';
   if (opts.lineStart) {
-    out = out.replace(/^(\s*)([#>+=-])/, '$1\\$2').replace(/^(\s*\d+)([.)])/, '$1\\$2');
+    // "# x", "- x" and "1. x" at the start of a line would become a heading or a list.
+    const m = /^\s*(?:[#+=-]|\d+[.)](?!\d))/.exec(text);
+    if (m) out[m[0].length - 1] = '\\' + text[m[0].length - 1];
   }
   return out;
+}
+
+/** Escapes characters Markdown would read as formatting, so the words come out as typed. */
+export function mdEscape(text: string, opts: { lineStart?: boolean; inTable?: boolean } = {}): string {
+  return mdEscapeChars(text, opts).join('');
 }
 
 function mdSafeUrl(url: string): string | null {
@@ -97,6 +105,7 @@ export function mdInline(text: string, marks: MdExportMark[] = [], lineStart = f
 
 function mdRenderEmphasis(text: string, fmt: { b?: boolean; i?: boolean; s?: boolean }[], from: number, to: number, lineStart: boolean): string {
   let out = '';
+  const chars = mdEscapeChars(text, { lineStart });
   const stack: string[] = [];
   for (let j = from; j <= to; j++) {
     const want = new Set<string>(j < to ? MD_EMPH_ORDER.filter((k) => fmt[j][k]) : []);
@@ -106,7 +115,7 @@ function mdRenderEmphasis(text: string, fmt: { b?: boolean; i?: boolean; s?: boo
     for (let c = stack.length - 1; c >= keep; c--) out += MD_EMPH_DELIM[stack[c]];
     stack.length = keep;
     for (const k of MD_EMPH_ORDER) if (want.has(k) && !stack.includes(k)) { stack.push(k); out += MD_EMPH_DELIM[k]; }
-    if (j < to) out += mdEscape(text[j], { lineStart: lineStart && j === from && !stack.length });
+    if (j < to) out += chars[j];
   }
   return out;
 }

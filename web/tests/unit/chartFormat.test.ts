@@ -197,4 +197,7 @@ describe('check values', () => {
     expect(isCheckColumn(['yes', 'Paris', 'Rome'])).toBe(false);
     expect(isCheckColumn(['yes'])).toBe(false);
   });
+  it('small values keep their digits instead of all reading 0', () => {
+    expect([0, 0.0025, 0.005, 0.0075, -0.01].map(formatChartNumber)).toEqual(['0', '0.0025', '0.005', '0.0075', '-0.01']);
+  });
 });

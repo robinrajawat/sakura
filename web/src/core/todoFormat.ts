@@ -55,7 +55,9 @@ export function fmtDue(dateStr: any){
   if(diffDays===0) return 'Today';
   if(diffDays===1) return 'Tomorrow';
   if(diffDays===-1) return 'Yesterday';
-  return d.toLocaleDateString(undefined,{month:'short',day:'numeric'});
+  // Another year, and too far off for the day alone to tell: "Mar 5, 2025".
+  const far=d.getFullYear()!==today.getFullYear()&&Math.abs(diffDays)>180;
+  return d.toLocaleDateString(undefined,{month:'short',day:'numeric',...(far?{year:'numeric'}:{})});
 }
 export function isOverdue(dateStr: any, done: any){
   if(!dateStr||done) return false;

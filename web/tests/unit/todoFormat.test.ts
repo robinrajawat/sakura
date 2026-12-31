@@ -92,4 +92,8 @@ describe('labels, links, search', () => {
     expect(f.todosHistorySummary([])).toBe('empty');
     expect(f.todosHistorySummary(null)).toBe('empty');
   });
+  it('fmtDue adds the year when the day alone could be this year', () => {
+    expect(f.fmtDue('2025-03-05')).toContain('2025');
+    expect(f.fmtDue('2027-01-05')).not.toContain('2027');
+  });
 });

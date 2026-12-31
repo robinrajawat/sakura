@@ -115,6 +115,7 @@ export const PERSON_HEADER_RE = /^\s*(owner|owners|assignee|assignees|assigned t
  */
 export function splitPeople(raw: string): string[] {
   const out: string[] = [];
+  if (/^\s*(n\/a|na|none|tbd|tbc|[-–—?])\s*$/i.test(String(raw ?? ''))) return out; // nobody yet
   String(raw ?? '').split(/\s*(?:[,;&+/]|\band\b)\s*/i).forEach((p) => {
     const name = p.trim().replace(/^@/, '').trim();
     if (name && !out.some((o) => o.toLowerCase() === name.toLowerCase())) out.push(name);

@@ -1860,6 +1860,8 @@ body:not(.theme-dark) [data-mx]{color:color-mix(in srgb,var(--mx) 75%,#000)}
 .tbl-status-pill{position:relative;display:inline-block;font-weight:500;color:var(--pill,var(--fc-gray));-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .tbl-status-pill::before{content:'';position:absolute;inset:-1px -8px;z-index:-1;border-radius:6px;background:color-mix(in srgb,var(--pill,var(--fc-gray)) 13%,transparent);-webkit-print-color-adjust:exact;print-color-adjust:exact}
 td>.tbl-status-pill,th>.tbl-status-pill{transform:scale(.8);transform-origin:left center}
+/* The words a little darker than the tint in light mode, so they read (at least 4.5:1). */
+body:not(.theme-dark) .tbl-status-pill{color:color-mix(in srgb,var(--pill,var(--fc-gray)) 78%,#000)}
 .tbl-status-pill[data-group="progress"]{--pill:var(--fc-orange)}
 .tbl-status-pill[data-group="blocked"]{--pill:var(--fc-red)}
 .tbl-status-pill[data-group="done"]{--pill:var(--fc-green)}
@@ -4462,7 +4464,7 @@ html.calm-layout #sb-auto-rewrite-chip.is-quiet:hover,html.calm-layout #sb-auto-
             </button>
           </div>
           <div id="account-signed-in" style="display:none">
-            <div id="account-manage-btn" class="account-head" role="button" tabindex="0" data-tip="Manage account">
+            <div id="account-manage-btn" class="account-head" role="button" tabindex="0" data-tip="Manage account" aria-label="Manage account">
               <img id="account-avatar" width="40" height="40" style="border-radius:50%;flex-shrink:0;box-shadow:0 0 0 2px var(--bg),0 0 0 3px var(--border)" alt="" />
               <div style="min-width:0">
                 <div id="account-name" style="font:600 13.5px 'Inter',sans-serif;color:var(--fg);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-bottom:1px"></div>
@@ -4486,7 +4488,7 @@ html.calm-layout #sb-auto-rewrite-chip.is-quiet:hover,html.calm-layout #sb-auto-
               <div id="settings-search-wrap" class="panel-search-wrap" style="display:none">
                 <span id="settings-search-icon" class="panel-search-icon"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg></span>
                 <input id="settings-search" type="text" placeholder="Search settings…" autocomplete="off" spellcheck="false" />
-                <button id="settings-search-clear" class="panel-search-clear" data-tip="Clear search"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="4" y1="4" x2="20" y2="20"/><line x1="20" y1="4" x2="4" y2="20"/></svg></button>
+                <button id="settings-search-clear" class="panel-search-clear" data-tip="Clear search" aria-label="Clear search"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="4" y1="4" x2="20" y2="20"/><line x1="20" y1="4" x2="4" y2="20"/></svg></button>
               </div>
               <button class="sb-icon-btn panel-search-toggle-btn" id="settings-search-toggle-btn" data-tip="Search settings" aria-pressed="false" aria-label="Search settings" style="flex:0 0 auto">
                 <svg id="settings-search-toggle-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
@@ -4547,7 +4549,7 @@ html.calm-layout #sb-auto-rewrite-chip.is-quiet:hover,html.calm-layout #sb-auto-
               <div id="shortcuts-search-wrap">
                 <span id="shortcuts-search-icon"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg></span>
                 <input id="shortcuts-search" type="text" placeholder="Search shortcuts…" autocomplete="off" spellcheck="false" />
-                <button id="shortcuts-search-clear" data-tip="Clear search"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="4" y1="4" x2="20" y2="20"/><line x1="20" y1="4" x2="4" y2="20"/></svg></button>
+                <button id="shortcuts-search-clear" data-tip="Clear search" aria-label="Clear search"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="4" y1="4" x2="20" y2="20"/><line x1="20" y1="4" x2="4" y2="20"/></svg></button>
               </div>
               <button class="btn" id="shortcuts-reset-all-btn">Reset all</button>
             </div>
@@ -4630,7 +4632,7 @@ html.calm-layout #sb-auto-rewrite-chip.is-quiet:hover,html.calm-layout #sb-auto-
             <div class="settings-section-title">Admin</div>
             <div class="settings-list">
               <div class="settings-list-row"><div class="settings-row-text"><span class="settings-switch-text">Feedback inbox</span><span class="settings-row-desc">Bug reports and feedback sent in by users.</span></div><button type="button" class="btn" id="account-feedback-inbox-btn">Open…</button></div>
-              <div class="settings-list-row"><div class="settings-row-text"><span class="settings-switch-text">Daily AI quota</span><span class="settings-row-desc">Hosted AI requests per signed-in user per day (UTC), all providers combined.</span></div><div class="settings-inline-field"><input id="ai-vault-quota-input" type="number" class="meta-input" min="1" step="1" style="width:64px" /><button type="button" class="btn" id="ai-vault-quota-save-btn">Save</button></div></div>
+              <div class="settings-list-row"><div class="settings-row-text"><span class="settings-switch-text">Daily AI quota</span><span class="settings-row-desc">Hosted AI requests per signed-in user per day (UTC), all providers combined.</span></div><div class="settings-inline-field"><input id="ai-vault-quota-input" aria-label="Daily AI quota" type="number" class="meta-input" min="1" step="1" style="width:64px" /><button type="button" class="btn" id="ai-vault-quota-save-btn">Save</button></div></div>
             </div>
             <div class="settings-subhead"><div class="settings-row-text"><span class="settings-section-title">AI providers</span><span class="settings-row-desc">Hosted AI tries these in order. Keys are encrypted and never shown again.</span></div><button type="button" class="btn settings-add-btn" id="ai-vault-provider-new-btn" aria-expanded="false"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>Add provider</button></div>
             <div id="ai-vault-providers-loading" class="muted-help" style="margin:0">Loading…</div>
@@ -4711,7 +4713,7 @@ html.calm-layout #sb-auto-rewrite-chip.is-quiet:hover,html.calm-layout #sb-auto-
                   <span class="settings-switch-text">API key</span>
                   <div class="settings-inline-field" style="width:100%">
                     <input id="ai-api-key-input" type="text" class="meta-input key-masked" placeholder="Paste key here…" style="flex:1;min-width:0;font-family:'Inter',sans-serif" autocomplete="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true" />
-                    <button class="btn" id="ai-api-key-show-btn" type="button" data-tip="Show key" style="flex-shrink:0;width:30px;padding:0;display:flex;align-items:center;justify-content:center"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8Z"/><circle cx="12" cy="12" r="3"/></svg></button>
+                    <button class="btn" id="ai-api-key-show-btn" type="button" data-tip="Show key" aria-label="Show key" style="flex-shrink:0;width:30px;padding:0;display:flex;align-items:center;justify-content:center"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8Z"/><circle cx="12" cy="12" r="3"/></svg></button>
                     <button class="btn" id="ai-api-key-test-btn" style="flex-shrink:0">Test</button>
                     <button class="btn" id="ai-api-key-save-btn" style="flex-shrink:0">Save</button>
                   </div>
@@ -4768,7 +4770,7 @@ html.calm-layout #sb-auto-rewrite-chip.is-quiet:hover,html.calm-layout #sb-auto-
             <div id="help-search-wrap" class="panel-search-wrap" style="display:none">
               <span id="help-search-icon" class="panel-search-icon"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg></span>
               <input id="help-search" type="text" placeholder="Search help…" autocomplete="off" spellcheck="false" />
-              <button id="help-search-clear" class="panel-search-clear" data-tip="Clear search"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="4" y1="4" x2="20" y2="20"/><line x1="20" y1="4" x2="4" y2="20"/></svg></button>
+              <button id="help-search-clear" class="panel-search-clear" data-tip="Clear search" aria-label="Clear search"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="4" y1="4" x2="20" y2="20"/><line x1="20" y1="4" x2="4" y2="20"/></svg></button>
             </div>
             <button class="sb-icon-btn panel-search-toggle-btn" id="help-search-toggle-btn" data-tip="Search help" aria-pressed="false" aria-label="Search help" style="flex:0 0 auto">
               <svg id="help-search-toggle-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
@@ -5061,18 +5063,18 @@ html.calm-layout #sb-auto-rewrite-chip.is-quiet:hover,html.calm-layout #sb-auto-
         <div id="sidebar-search-input-wrap">
         <span id="sidebar-search-icon"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg></span>
         <input id="sidebar-search" type="text" placeholder="Filter docs…" autocomplete="off" spellcheck="false" />
-        <button id="sidebar-search-clear" data-tip="Clear search"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="4" y1="4" x2="20" y2="20"/><line x1="20" y1="4" x2="4" y2="20"/></svg></button>
+        <button id="sidebar-search-clear" data-tip="Clear search" aria-label="Clear search"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="4" y1="4" x2="20" y2="20"/><line x1="20" y1="4" x2="4" y2="20"/></svg></button>
         </div>
       </div>
       <div id="sb-bulk-bar" class="sb-bulk-bar">
         <span id="sb-bulk-count"></span>
-        <button id="sb-bulk-move-btn" class="sb-icon-btn" data-tip="Move selected to folder">
+        <button id="sb-bulk-move-btn" class="sb-icon-btn" data-tip="Move selected to folder" aria-label="Move selected to folder">
           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
         </button>
-        <button id="sb-bulk-delete-btn" class="sb-icon-btn" data-tip="Move selected to Trash">
+        <button id="sb-bulk-delete-btn" class="sb-icon-btn" data-tip="Move selected to Trash" aria-label="Move selected to Trash">
           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>
         </button>
-        <button id="sb-bulk-clear-btn" class="sb-icon-btn" data-tip="Clear selection"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="4" y1="4" x2="20" y2="20"/><line x1="20" y1="4" x2="4" y2="20"/></svg></button>
+        <button id="sb-bulk-clear-btn" class="sb-icon-btn" data-tip="Clear selection" aria-label="Clear selection"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="4" y1="4" x2="20" y2="20"/><line x1="20" y1="4" x2="4" y2="20"/></svg></button>
       </div>
       <!-- Scrollable content area -->
       <div id="sidebar-scroll">
@@ -5167,7 +5169,7 @@ html.calm-layout #sb-auto-rewrite-chip.is-quiet:hover,html.calm-layout #sb-auto-
             </div>
           </div>
         </div>
-        <button type="button" class="doc-status-chip" id="doc-ref-chip" style="display:none" data-tip="Referenced by a to-do — click to view">
+        <button type="button" class="doc-status-chip" id="doc-ref-chip" style="display:none" data-tip="Referenced by a to-do — click to view" aria-label="Referenced by a to-do">
           <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="margin-right:3px;vertical-align:-1px"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg><span id="doc-ref-chip-text"></span>
         </button>
       </div></div></div><div id="editor-pane" tabindex="0"><div id="editor-pane-inner"></div></div>
@@ -5212,7 +5214,7 @@ html.calm-layout #sb-auto-rewrite-chip.is-quiet:hover,html.calm-layout #sb-auto-
 </div><!-- /editor-row -->
   <div id="statusbar">
     <div id="status-left"><span id="sb-wordcount" class="status-strong">Words 0</span><span id="sb-depth-divider" class="status-divider" style="display:none">·</span><span id="sb-depth" class="status-strong" style="display:none"></span></div>
-    <div id="status-right"><span id="sb-saved-divider" class="status-divider" style="display:none">·</span><span id="sb-saved" class="status-strong" style="display:none"></span><span id="sb-vault-divider" class="status-divider" style="display:none">·</span><button type="button" id="sb-vault-chip" class="status-chip status-chip-btn status-chip-icon" style="display:none"></button><span id="sb-auto-rewrite-divider" class="status-divider" style="display:none">·</span><button type="button" id="sb-auto-rewrite-chip" class="status-chip status-chip-btn" style="display:none"></button><span id="sb-qa-divider" class="status-divider">·</span><div class="global-search-wrap status-qa" id="global-search-wrap">
+    <div id="status-right"><span id="sb-saved-divider" class="status-divider" style="display:none">·</span><span id="sb-saved" class="status-strong" style="display:none"></span><span id="sb-vault-divider" class="status-divider" style="display:none">·</span><button type="button" id="sb-vault-chip" aria-label="Locked: unlock Secure Storage" class="status-chip status-chip-btn status-chip-icon" style="display:none"></button><span id="sb-auto-rewrite-divider" class="status-divider" style="display:none">·</span><button type="button" id="sb-auto-rewrite-chip" class="status-chip status-chip-btn" style="display:none"></button><span id="sb-qa-divider" class="status-divider">·</span><div class="global-search-wrap status-qa" id="global-search-wrap">
         <div class="qa-input-row">
           <button type="button" id="qa-category-icon-btn" class="qa-icon-btn" data-tip="Search (Ctrl/Cmd+K)" aria-label="Search"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg></button>
           <input id="qa-input" type="text" placeholder="Search…" autocomplete="off" aria-label="Quick assist command and search input" />
@@ -5292,9 +5294,9 @@ html.calm-layout #sb-auto-rewrite-chip.is-quiet:hover,html.calm-layout #sb-auto-
     <span class="diagram-editor-header-sep"></span>
     <span id="diagram-editor-status"></span>
     <span class="diagram-editor-header-sep"></span>
-    <button type="button" id="diagram-editor-dup" data-tip="Duplicate diagram"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button>
-    <button type="button" id="diagram-editor-delete" data-tip="Delete diagram"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg></button>
-    <button type="button" id="diagram-editor-close" data-tip="Close (saves automatically)"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="4" y1="4" x2="20" y2="20"/><line x1="20" y1="4" x2="4" y2="20"/></svg></button>
+    <button type="button" id="diagram-editor-dup" data-tip="Duplicate diagram" aria-label="Duplicate diagram"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button>
+    <button type="button" id="diagram-editor-delete" data-tip="Delete diagram" aria-label="Delete diagram"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg></button>
+    <button type="button" id="diagram-editor-close" data-tip="Close (saves automatically)" aria-label="Close"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="4" y1="4" x2="20" y2="20"/><line x1="20" y1="4" x2="4" y2="20"/></svg></button>
   </div>
   <div id="diagram-editor-iframe-wrap"></div>
 </div>
@@ -5415,9 +5417,9 @@ html.calm-layout #sb-auto-rewrite-chip.is-quiet:hover,html.calm-layout #sb-auto-
   <button type="button" class="selection-fmt-btn" id="sfmt-colors" data-cmd="colors" data-tip="Colour and highlight" aria-label="Colour and highlight"><span class="sfmt-a">A</span></button>
   <button type="button" class="selection-fmt-btn" id="sfmt-clear" data-cmd="clear" data-tip="Clear formatting" aria-label="Clear formatting"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7V4h12v3"/><path d="M10 4 7.5 20"/><path d="M5 20h5"/><path d="m15 14 6 6"/><path d="m21 14-6 6"/></svg></button>
   <span class="sfmt-sep" aria-hidden="true"></span>
-  <button type="button" class="selection-fmt-btn" id="sfmt-link" data-cmd="link" data-tip="Link (Ctrl/Cmd+K)"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg></button>
+  <button type="button" class="selection-fmt-btn" id="sfmt-link" data-cmd="link" data-tip="Link (Ctrl/Cmd+K)" aria-label="Link"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg></button>
   <span class="sfmt-sep sfmt-sep-link" aria-hidden="true"></span>
-  <button type="button" class="selection-fmt-btn sfmt-ai" id="sfmt-rewrite" data-cmd="rewrite" data-tip="Rewrite selection (AI)"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="none"><path d="M12 3l1.8 5.4L19 10l-5.2 1.6L12 17l-1.8-5.4L5 10l5.2-1.6Z" fill="currentColor"/></svg></button>
+  <button type="button" class="selection-fmt-btn sfmt-ai" id="sfmt-rewrite" data-cmd="rewrite" data-tip="Rewrite selection (AI)" aria-label="Rewrite selection"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="none"><path d="M12 3l1.8 5.4L19 10l-5.2 1.6L12 17l-1.8-5.4L5 10l5.2-1.6Z" fill="currentColor"/></svg></button>
   </div>
   <div class="sfmt-swatches" id="sfmt-swatches" role="group" aria-label="Colours"></div>
 </div>
@@ -5644,8 +5646,8 @@ html.calm-layout #sb-auto-rewrite-chip.is-quiet:hover,html.calm-layout #sb-auto-
       <div id="sakura-modal-title"></div>
       <div id="sakura-modal-body"></div>
       <div id="sakura-modal-warning" role="alert" hidden></div>
-      <div id="sakura-modal-input-wrap"><span id="sakura-modal-input-label" style="display:none"></span><input id="sakura-modal-input" type="text" autocomplete="off" spellcheck="false" /></div>
-      <div id="sakura-modal-input2-wrap" style="display:none;margin-top:-8px"><span id="sakura-modal-input2-label" style="display:none"></span><input id="sakura-modal-input2" type="text" autocomplete="off" spellcheck="false" /></div>
+      <div id="sakura-modal-input-wrap"><span id="sakura-modal-input-label" style="display:none"></span><input id="sakura-modal-input" aria-labelledby="sakura-modal-input-label sakura-modal-title" type="text" autocomplete="off" spellcheck="false" /></div>
+      <div id="sakura-modal-input2-wrap" style="display:none;margin-top:-8px"><span id="sakura-modal-input2-label" style="display:none"></span><input id="sakura-modal-input2" aria-labelledby="sakura-modal-input2-label" type="text" autocomplete="off" spellcheck="false" /></div>
       <div id="sakura-modal-actions"></div>
     </div>
   </div>
@@ -7244,6 +7246,7 @@ function personChipsHtml(raw){
 }
 // The in-table version: the cell's own text, separators and all, with each name wrapped in place.
 function personInlineHtml(raw){
+  if(!splitPeople(raw).length)return ''; // blank, or a placeholder such as N/A
   const parts=String(raw??'').split(/(\s*(?:[,;&+/]|\band\b)\s*)/i);
   if(!parts.some((p,i)=>i%2===0&&p.trim()))return '';
   return parts.map((p,i)=>i%2===1||!p.trim()?esc(p):p.replace(/^(\s*)(.*?)(\s*)$/,(m,a,n,z)=>`${esc(a)}<span class="tbl-person" style="--pc:${personColor(n)}">${esc(n)}</span>${esc(z)}`)).join('');
@@ -8382,7 +8385,8 @@ function formatChartNumber(v) {
         return sign + trim(abs / 1e9, 1) + 'B';
     if (abs >= 1e6)
         return sign + trim(abs / 1e6, 1) + 'M';
-    const fixed = trim(abs, abs >= 100 ? 0 : 2);
+    // Under 0.1, three significant digits: two decimals would label every small tick "0".
+    const fixed = abs > 0 && abs < 0.1 ? String(Number(abs.toPrecision(3))) : trim(abs, abs >= 100 ? 0 : 2);
     const [int, frac] = fixed.split('.');
     return sign + int.replace(/\B(?=(\d{3})+(?!\d))/g, ',') + (frac ? '.' + frac : '');
 }
@@ -8782,6 +8786,8 @@ const PERSON_HEADER_RE = /^\s*(owner|owners|assignee|assignees|assigned to|who|r
  */
 function splitPeople(raw) {
     const out = [];
+    if (/^\s*(n\/a|na|none|tbd|tbc|[-–—?])\s*$/i.test(String(raw ?? '')))
+        return out; // nobody yet
     String(raw ?? '').split(/\s*(?:[,;&+/]|\band\b)\s*/i).forEach((p) => {
         const name = p.trim().replace(/^@/, '').trim();
         if (name && !out.some((o) => o.toLowerCase() === name.toLowerCase()))
@@ -9098,15 +9104,17 @@ const GANTT_MIN_ROWS = 2;
 const GANTT_MAX_ROWS = 40;
 const GANTT_START_RE = /^(start|start date|begin|begins|from|kick-?off)$/i;
 const GANTT_END_RE = /^(end|end date|finish|finishes|until|to|due|due date|deadline|go-?live)$/i;
-const GANTT_DURATION_RE = /^(duration|days|length|effort|weeks)$/i;
+const GANTT_DURATION_RE = /^((duration|length|effort)(\s*\(?(days|weeks|months)\)?)?|days|weeks|months)$/i;
+/** What a bare number in a duration column counts: the heading says so ("Weeks", "Duration (weeks)"), else days. */
+const ganttUnit = (head) => (/weeks/i.test(head) ? 'week' : /months/i.test(head) ? 'month' : 'day');
 /** "5 days", "5d", "2 weeks", "2w", "1 month", or a bare number (days); null when it isn't one. */
-function parseDuration(raw) {
+function parseDuration(raw, bare = 'day') {
     const s = String(raw ?? '').trim().toLowerCase();
     const m = /^(\d+(?:\.\d+)?)\s*(d|day|days|w|wk|wks|week|weeks|m|mo|month|months)?$/.exec(s);
     if (!m)
         return null;
     const n = Number(m[1]);
-    const unit = m[2] || 'd';
+    const unit = m[2] || bare;
     const days = unit.startsWith('w') ? n * 7 : unit.startsWith('m') ? n * 30 : n;
     return days > 0 && days <= 3650 ? days : null;
 }
@@ -9126,7 +9134,7 @@ function ganttColumns(grid) {
     const col = (ci) => body.map((r) => String(r[ci] ?? '').trim());
     const half = Math.ceil(body.length / 2);
     const isDate = (ci) => ganttDated(col(ci)) >= half;
-    const isDuration = (ci) => col(ci).filter((c) => parseDuration(c) !== null).length >= half;
+    const isDuration = (ci) => col(ci).filter((c) => parseDuration(c, ganttUnit(head[ci])) !== null).length >= half;
     const find = (re, ok) => head.findIndex((h, ci) => re.test(h) && ok(ci));
     let start = find(GANTT_START_RE, isDate);
     let end = find(GANTT_END_RE, isDate);
@@ -9206,8 +9214,12 @@ function ganttLayout(grid, now = Date.now()) {
         if (cols.end >= 0)
             e = parseCellDate(endText);
         else {
-            const d = parseDuration(txt(r, cols.duration));
+            const unit = ganttUnit(ganttCleanHead(grid[0][cols.duration]));
+            const d = parseDuration(txt(r, cols.duration), unit);
             endText = txt(r, cols.duration);
+            // "3" under Weeks reads "3 weeks" next to the bar.
+            if (unit !== 'day' && /^[\d.]+$/.test(endText))
+                endText += ' ' + unit + (endText === '1' ? '' : 's');
             if (s !== null && d !== null)
                 e = s + (d - 1) * GANTT_DAY;
         }
@@ -19079,7 +19091,9 @@ function formatRelativeTime(ts, now = Date.now()) {
     const hrs = Math.floor(mins / 60);
     if (hrs < 24)
         return `${hrs}h ago`;
-    return new Date(ts).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+    // Another year, and too far off for the day alone to tell: "Mar 5, 2025".
+    const far = new Date(ts).getFullYear() !== new Date(now).getFullYear() && hrs > 180 * 24;
+    return new Date(ts).toLocaleDateString('en-US', { month: 'short', day: 'numeric', ...(far ? { year: 'numeric' } : {}) });
 }
 
 /* GENERATED:formatRelativeTime:END */
@@ -28162,10 +28176,9 @@ function renderAtSuggest() {
     });
   }
   // Position below the caret (not the textarea's top-left)
+  // -- or above it when there's no room below.
   const caret = getCaretClientRectGeneric(inputEl);
-  pop.style.left = Math.min(caret.left, window.innerWidth - 330) + 'px';
-  pop.style.top = (caret.top + caret.height + 4) + 'px';
-  pop.classList.add('open');
+  showPopoverAt(pop, {left:caret.left, top:caret.top, bottom:caret.top + caret.height}, window.innerWidth, window.innerHeight);
 }
 
 // Picking a row puts its name in place of "@query", linked to it (mark kind r), plus a space so
@@ -28201,7 +28214,7 @@ function handleAtInput(inputEl, nodeId) {
     if (val[i] === '\n') break;
   }
   // "ana@example.com" is an address, not a mention: an @ right after a letter or digit opens nothing.
-  if (atPos < 0 || (atPos > 0 && /[A-Za-z0-9._%+-]/.test(val[atPos - 1]))) { closeAtSuggest(); return; }
+  if (atPos < 0 || (atPos > 0 && /[\p{L}\p{N}._%+-]/u.test(val[atPos - 1]))) { closeAtSuggest(); return; }
   const query = val.slice(atPos + 1, pos);
   if (query.includes(' ') && query.length > 30) { closeAtSuggest(); return; }
   if (_atState && _atState.atPos === atPos && _atState.query === query) return;
@@ -30498,6 +30511,51 @@ function mdStripIndent(line, cols) {
     }
     return line.slice(i);
 }
+// ---------------------------------------------------------------------------------------------
+// Inline: text + marks
+// Code spans are taken out before anything else is read, so `<div>`, `&amp;` or `[[x]]` inside one stay
+// as written. Three code points Unicode reserves as "not a character" stand in for them meanwhile.
+const MD_CODE_OPEN = '\uFDD0', MD_CODE_CLOSE = '\uFDD1', MD_AMP = '\uFDD2';
+function mdTakeCode(src) {
+    const code = [];
+    let s = '';
+    for (let i = 0; i < src.length; i++) {
+        const c = src[i];
+        if (c === '\\' && i + 1 < src.length) {
+            s += c + src[++i];
+            continue;
+        }
+        if (c !== '`') {
+            s += c;
+            continue;
+        }
+        let run = 1;
+        while (src[i + run] === '`')
+            run++;
+        const fence = '`'.repeat(run);
+        const end = src.indexOf(fence, i + run);
+        if (end < 0) {
+            s += fence;
+            i += run - 1;
+            continue;
+        }
+        let words = src.slice(i + run, end);
+        if (words.length > 2 && words[0] === ' ' && words[words.length - 1] === ' ')
+            words = words.slice(1, -1);
+        s += MD_CODE_OPEN + code.length + MD_CODE_CLOSE;
+        code.push(words.replace(/&/g, MD_AMP));
+        i = end + run - 1;
+    }
+    return { s, code };
+}
+/** The spans back in backticks, for a part (a link's words) that is parsed on its own. */
+function mdPutCodeBack(s, code) {
+    return s.replace(/\uFDD0(\d+)\uFDD1/g, (_m, n) => {
+        const words = (code[Number(n)] ?? '').replace(/\uFDD2/g, '&');
+        const fence = '`'.repeat(Math.max(0, ...(words.match(/`+/g) || []).map((r) => r.length)) + 1);
+        return fence + ' ' + words + ' ' + fence;
+    });
+}
 /**
  * Parses one line (or a joined paragraph) of inline Markdown into plain words plus mark ranges.
  * Emphasis needs a matching closer on the same run of text; otherwise the markers stay as typed.
@@ -30505,7 +30563,8 @@ function mdStripIndent(line, cols) {
 function mdParseInline(src) {
     let simplified = false;
     // HTML: comments vanish, <br> becomes a space, other tags are dropped keeping their text.
-    let s = src.replace(/(?<!\\)<!--[\s\S]*?-->/g, '');
+    const taken = mdTakeCode(src.replace(/[\uFDD0-\uFDD2]/g, ''));
+    let s = taken.s.replace(/(?<!\\)<!--[\s\S]*?-->/g, '');
     if (/(?<!\\)<\/?[A-Za-z][^>]*>/.test(s)) {
         s = s.replace(/(?<!\\)<br\s*\/?>/gi, ' ').replace(/(?<!\\)<(?!https?:|mailto:)\/?[A-Za-z][^>]*>/g, '');
         simplified = true;
@@ -30532,27 +30591,15 @@ function mdParseInline(src) {
         const c = s[i];
         // Backslash escape of punctuation.
         if (c === '\\' && i + 1 < s.length && /[!-/:-@[-`{-~]/.test(s[i + 1])) {
-            text += s[i + 1];
+            text += s[i + 1] === '&' ? MD_AMP : s[i + 1];
             i += 2;
             continue;
         }
         // Code span: literal, backticks dropped (rows have no code formatting).
-        if (c === '`') {
-            let run = 1;
-            while (s[i + run] === '`')
-                run++;
-            const fence = '`'.repeat(run);
-            const end = s.indexOf(fence, i + run);
-            if (end > -1) {
-                let code = s.slice(i + run, end);
-                if (code.length > 2 && code[0] === ' ' && code[code.length - 1] === ' ')
-                    code = code.slice(1, -1);
-                text += code;
-                i = end + run;
-                continue;
-            }
-            text += fence;
-            i += run;
+        if (c === MD_CODE_OPEN) {
+            const end = s.indexOf(MD_CODE_CLOSE, i);
+            text += taken.code[Number(s.slice(i + 1, end))] ?? '';
+            i = end + 1;
             continue;
         }
         // Autolink <https://…>.
@@ -30574,15 +30621,15 @@ function mdParseInline(src) {
             if (close > -1 && s[close + 1] === '(') {
                 const parenEnd = mdFindClosingParen(s, close + 1);
                 if (parenEnd > -1) {
-                    const inner = s.slice(startBr + 1, close);
-                    const target = s.slice(close + 2, parenEnd).trim().replace(/\s+["'(].*$/, '');
+                    const inner = mdPutCodeBack(s.slice(startBr + 1, close), taken.code);
+                    const target = mdPutCodeBack(s.slice(close + 2, parenEnd), taken.code).trim().replace(/\s+["'(].*$/, '');
                     const sub = mdParseInline(inner);
                     if (sub.simplified)
                         simplified = true;
                     const start = text.length;
                     for (const m of sub.marks)
                         marks.push({ ...m, s: m.s + start, e: m.e + start });
-                    text += sub.text;
+                    text += sub.text.replace(/&/g, MD_AMP); // already decoded once
                     const href = mdSafeHref(target);
                     if (href && text.length > start)
                         marks.push({ s: start, e: text.length, k: 'a', v: href });
@@ -30658,6 +30705,7 @@ function mdParseInline(src) {
     for (const o of open.reverse())
         insertLiteral(o.textAt, o.delim);
     const decoded = mdDecodeWithMarks(text, marks);
+    decoded.text = decoded.text.replace(/\uFDD2/g, '&');
     // Leading/trailing spaces (often left by removed tags) go; marks shift with the words.
     const lead = decoded.text.length - decoded.text.replace(/^\s+/, '').length;
     const trimmed = decoded.text.trim();
@@ -30738,7 +30786,8 @@ const MD_HR_RE = /^ {0,3}([-*_])(?:[ \t]*\1){2,}[ \t]*$/;
 const MD_LIST_RE = /^([ \t]*)([-*+]|\d{1,9}[.)])([ \t]+|$)(.*)$/;
 const MD_FENCE_RE = /^([ \t]*)(`{3,}|~{3,})(.*)$/;
 const MD_TABLE_DELIM_RE = /^[ \t]*\|?[ \t]*:?-{1,}:?[ \t]*(\|[ \t]*:?-{1,}:?[ \t]*)*\|?[ \t]*$/;
-const MD_LOGSEQ_PROP_RE = /^[A-Za-z][\w-]*::( |$)/;
+// Logseq's own bookkeeping lines. A person's "Owner:: Ana" is content and stays.
+const MD_LOGSEQ_PROP_RE = /^(id|collapsed|heading|background-color|created-at|updated-at|card-[\w-]+|query-[\w-]+|logseq\.[\w.-]+|ls-type|hl-[\w-]+)::( |$)/i;
 function mdSplitTableRow(line) {
     let t = line.trim();
     if (t.startsWith('|'))
@@ -31049,15 +31098,23 @@ function parseMarkdown(input) {
  */
 // ---------------------------------------------------------------------------------------------
 // Escaping
-/** Escapes characters Markdown would read as formatting, so the words come out as typed. */
-function mdEscape(text, opts = {}) {
-    let out = text.replace(/[\\`*_[\]<>~]/g, (c) => '\\' + c);
-    if (opts.inTable)
-        out = out.replace(/\|/g, '\\|');
+/** Each character of `text` as Markdown, escaped where it would be read as formatting. */
+function mdEscapeChars(text, opts = {}) {
+    const out = Array.from({ length: text.length }, (_, j) => (/[\\`*_[\]<>~]/.test(text[j]) || (opts.inTable && text[j] === '|') ? '\\' + text[j] : text[j]));
+    // An "&" only where it would start an entity: "&lt;" typed as words, not "R&D".
+    for (const m of text.matchAll(/&(?=#?[A-Za-z0-9]{1,8};)/g))
+        out[m.index] = '\\&';
     if (opts.lineStart) {
-        out = out.replace(/^(\s*)([#>+=-])/, '$1\\$2').replace(/^(\s*\d+)([.)])/, '$1\\$2');
+        // "# x", "- x" and "1. x" at the start of a line would become a heading or a list.
+        const m = /^\s*(?:[#+=-]|\d+[.)](?!\d))/.exec(text);
+        if (m)
+            out[m[0].length - 1] = '\\' + text[m[0].length - 1];
     }
     return out;
+}
+/** Escapes characters Markdown would read as formatting, so the words come out as typed. */
+function mdEscape(text, opts = {}) {
+    return mdEscapeChars(text, opts).join('');
 }
 function mdSafeUrl(url) {
     const u = String(url || '').trim();
@@ -31110,6 +31167,7 @@ function mdInline(text, marks = [], lineStart = false) {
 }
 function mdRenderEmphasis(text, fmt, from, to, lineStart) {
     let out = '';
+    const chars = mdEscapeChars(text, { lineStart });
     const stack = [];
     for (let j = from; j <= to; j++) {
         const want = new Set(j < to ? MD_EMPH_ORDER.filter((k) => fmt[j][k]) : []);
@@ -31126,7 +31184,7 @@ function mdRenderEmphasis(text, fmt, from, to, lineStart) {
                 out += MD_EMPH_DELIM[k];
             }
         if (j < to)
-            out += mdEscape(text[j], { lineStart: lineStart && j === from && !stack.length });
+            out += chars[j];
     }
     return out;
 }
@@ -35138,7 +35196,7 @@ function setupPasswordShowToggle(inputId,btnId){
     const showing=!input.classList.contains('key-masked');
     input.classList.toggle('key-masked',showing);
     btn.innerHTML=showing?EYE_ICON:EYE_OFF_ICON;
-    btn.dataset.tip=showing?'Show':'Hide';
+    btn.dataset.tip=showing?'Show':'Hide'; btn.setAttribute('aria-label',btn.dataset.tip+' key');
   });
 }
 setupPasswordShowToggle('ai-api-key-input','ai-api-key-show-btn');
@@ -36197,7 +36255,7 @@ function renderSidebarTrash(){
 
   const row=document.createElement('div'); row.className='sfolder-row';
   row.dataset.tip='Documents you deleted, kept here until restored or purged';
-  const tog=document.createElement('button'); tog.className='sfolder-toggle'+(trashSectionOpen?' open':''); tog.innerHTML=sfolderChevron();
+  const tog=document.createElement('button'); tog.className='sfolder-toggle'+(trashSectionOpen?' open':''); tog.setAttribute('aria-label','Trash'); tog.setAttribute('aria-expanded',String(!!trashSectionOpen)); tog.innerHTML=sfolderChevron();
   tog.addEventListener('click',e=>{ e.stopPropagation(); trashSectionOpen=!trashSectionOpen; renderSidebarTrash(); });
   row.addEventListener('click',()=>{ trashSectionOpen=!trashSectionOpen; renderSidebarTrash(); }); // the whole row, as folders
   row.appendChild(tog);
@@ -36377,7 +36435,7 @@ function renderSidebarDocs(){
     if(folder.id===_folderInlineEditId)folderRow.draggable=false;
     folderRow.addEventListener('contextmenu',e=>{ e.preventDefault(); e.stopPropagation(); showSbContextMenu(e.clientX,e.clientY, sbFolderContextItems(folder)); });
 
-    const tog = document.createElement('button'); tog.className='sfolder-toggle'+(isOpen?' open':'');
+    const tog = document.createElement('button'); tog.className='sfolder-toggle'+(isOpen?' open':''); tog.setAttribute('aria-label',folder.name||'Folder'); tog.setAttribute('aria-expanded',String(!!isOpen));
     tog.innerHTML=sfolderChevron();
     if(q){ tog.disabled=true; tog.style.opacity='.4'; tog.style.cursor='default'; }
     else{
@@ -41218,7 +41276,7 @@ function cleanString(v, max) {
 }
 /** The first @mention in a task's text, without the @ ("Ask @Karsten" → "Karsten"), or ''. */
 function firstMention(text) {
-    const re = /(^|\s)@([A-Za-z][\w.-]*)/g;
+    const re = /(^|\s)@(\p{L}[\p{L}\p{M}\p{N}_.-]*)/gu;
     let m;
     while ((m = re.exec(String(text || '')))) {
         const name = m[2].replace(/[.-]+$/, '');
@@ -41320,7 +41378,7 @@ function waitingCandidates(todos) {
     todos.forEach(t => {
         if (t.waitingFor && t.waitingFor.split(/\s+/).length <= 3)
             add(t.waitingFor);
-        const re = /(^|\s)@([A-Za-z][\w.-]*)/g;
+        const re = /(^|\s)@(\p{L}[\p{L}\p{M}\p{N}_.-]*)/gu;
         let m;
         while ((m = re.exec(t.text)))
             add(firstMention('@' + m[2]));
@@ -41418,7 +41476,9 @@ function fmtDue(dateStr) {
         return 'Tomorrow';
     if (diffDays === -1)
         return 'Yesterday';
-    return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+    // Another year, and too far off for the day alone to tell: "Mar 5, 2025".
+    const far = d.getFullYear() !== today.getFullYear() && Math.abs(diffDays) > 180;
+    return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', ...(far ? { year: 'numeric' } : {}) });
 }
 function isOverdue(dateStr, done) {
     if (!dateStr || done)
@@ -42174,11 +42234,11 @@ function todosHistorySummary(list) {
         i=end; continue;
       }
       if(ch==='#'){
-        const m=/^#([a-zA-Z][a-zA-Z0-9_-]*)/.exec(src.slice(i));
+        const m=/^#(\p{L}[\p{L}\p{M}\p{N}_-]*)/u.exec(src.slice(i));
         if(m){ out+=`<span class="todo-tag-chip">#${esc(m[1])}</span>&#8203;`; i+=m[0].length; continue; }
       }
       if(ch==='@'){
-        const m=/^@([a-zA-Z][a-zA-Z0-9_-]*|\d{4}-\d{2}-\d{2})/.exec(src.slice(i));
+        const m=/^@(\p{L}[\p{L}\p{M}\p{N}_-]*|\d{4}-\d{2}-\d{2})/u.exec(src.slice(i));
         if(m){ const kind=classifyAtToken(m[1]); out+=`<span class="todo-at todo-at-${kind}">@${esc(m[1])}</span>&#8203;`; i+=m[0].length; continue; }
       }
       if((ch==='S'||ch==='s'||ch==='O'||ch==='o')&&(i===0||/\s/.test(src[i-1]))){
@@ -42655,7 +42715,7 @@ function todosHistorySummary(list) {
     const people=new Set();
     todos.forEach(t=>{
       const src=String(t.text||'');
-      const re=/@([a-zA-Z][a-zA-Z0-9_-]*)/g; let m;
+      const re=/@(\p{L}[\p{L}\p{M}\p{N}_-]*)/gu; let m;
       while((m=re.exec(src))){ if(classifyAtToken(m[1])==='person') people.add(m[1]); }
     });
     const all=[...TODO_AT_FIXED, ...people];
@@ -42693,9 +42753,7 @@ function todosHistorySummary(list) {
       });
     }
     const rect=isTodoAtTextarea(_todoAtState.elx)?getTextareaCaretRect(_todoAtState.elx):getContentEditableCaretRect(_todoAtState.elx);
-    pop.style.left=Math.min(rect.left, window.innerWidth-330)+'px';
-    pop.style.top=(rect.bottom+4)+'px';
-    pop.classList.add('open');
+    showPopoverAt(pop,{left:rect.left,top:rect.top??rect.bottom-18,bottom:rect.bottom},window.innerWidth,window.innerHeight);
   }
   function commitTodoAtSuggest(word){
     if(!_todoAtState) return;
@@ -42738,7 +42796,7 @@ function todosHistorySummary(list) {
       if(val[i]==='\n'||val[i]===' ') break;
     }
     // Not after a letter or digit: an email address, or "C#".
-    if(atPos<0||(atPos>0&&/[A-Za-z0-9._%+-]/.test(val[atPos-1]))){ closeTodoAtSuggest(); return; }
+    if(atPos<0||(atPos>0&&/[\p{L}\p{N}._%+-]/u.test(val[atPos-1]))){ closeTodoAtSuggest(); return; }
     const query=val.slice(atPos+1,pos);
     if(/\s/.test(query)){ closeTodoAtSuggest(); return; }
     openTodoAtSuggest(elx, id, atPos, query, trigger);

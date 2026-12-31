@@ -68,7 +68,7 @@ function cleanString(v: unknown, max: number): string | null {
 
 /** The first @mention in a task's text, without the @ ("Ask @Karsten" → "Karsten"), or ''. */
 export function firstMention(text: string): string {
-  const re = /(^|\s)@([A-Za-z][\w.-]*)/g;
+  const re = /(^|\s)@(\p{L}[\p{L}\p{M}\p{N}_.-]*)/gu;
   let m: RegExpExecArray | null;
   while ((m = re.exec(String(text || '')))) {
     const name = m[2].replace(/[.-]+$/, '');
@@ -163,7 +163,7 @@ export function waitingCandidates(todos: TodoItem[]): string[] {
   };
   todos.forEach(t => {
     if (t.waitingFor && t.waitingFor.split(/\s+/).length <= 3) add(t.waitingFor);
-    const re = /(^|\s)@([A-Za-z][\w.-]*)/g;
+    const re = /(^|\s)@(\p{L}[\p{L}\p{M}\p{N}_.-]*)/gu;
     let m: RegExpExecArray | null;
     while ((m = re.exec(t.text))) add(firstMention('@' + m[2]));
   });

@@ -226,4 +226,14 @@ describe('numbered lists (per row, owner 2026-12-17)', () => {
     const r = parseMarkdown('# Doc\n\n## 1. Plan\n\n- a\n\n## 2. Build\n').rows;
     expect(r.map((x) => [x.text, x.heading, !!x.numberedItem])).toEqual([['Plan', 1, true], ['a', 0, false], ['Build', 1, true]]);
   });
+  it('code stays as written: tags, entities, comments and wiki links inside backticks', () => {
+    const { rows: out, simplified } = parseMarkdown('- use `<div class="a">` and `&amp;` or ``a`b`` `<!-- c -->` `[[x]]`\n- [see `&lt;b>`](https://a.example)\n- lone ` tick <b>x</b>');
+    expect(out.map((x) => x.text)).toEqual(['use <div class="a"> and &amp; or a`b <!-- c --> [[x]]', 'see &lt;b>', 'lone ` tick x']);
+    expect(out[1].marks).toEqual([{ s: 0, e: 10, k: 'a', v: 'https://a.example' }]);
+    expect(simplified).toBe(true);
+    expect(parseMarkdown('- `<div>`').simplified).toBe(false);
+  });
+  it('"Owner:: Ana" is content; only the bookkeeping lines of Logseq go', () => {
+    expect(rows('- Task\n- Owner:: Ana\n  id:: 1-2\n\nStatus:: open').map((x) => x.text)).toEqual(['Task', 'Owner:: Ana', 'Status:: open']);
+  });
 });

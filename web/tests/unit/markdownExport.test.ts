@@ -184,4 +184,12 @@ describe('headings in a numbered list (owner 2026-12-17)', () => {
     expect(md).toMatch(/^3\. B$/m);
     expect(mdSerializeDocument('', [{ text: 'Intro', depth: 0, heading: 1 }])).toContain('## Intro');
   });
+  it('"&lt;" typed as words, "R&D" and a row starting "1." come back as typed', () => {
+    expect(mdEscape('R&D &lt; x')).toBe('R&D \\&lt; x');
+    expect(mdInline('12. x', [], true)).toBe('12\\. x');
+    expect(mdInline('1.5 m', [], true)).toBe('1.5 m');
+    for (const words of ['R&D &lt; &amp;amp;', '12. twelve', '- dash', '1.5 m']) {
+      expect(parseMarkdown('x\n\n' + mdInline(words, [], true)).rows.map((r) => r.text)).toEqual(['x', words]);
+    }
+  });
 });

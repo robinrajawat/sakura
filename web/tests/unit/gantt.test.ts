@@ -110,4 +110,13 @@ describe('ganttTicks', () => {
     expect(t[0].label).toBe('Q1 2026');
     expect(t.length).toBe(12);
   });
+  it('a bare number counts what its heading says: weeks, months, else days', () => {
+    const g = (head: string) => ganttLayout([['Task', 'Start', head], ['a', '2026-10-01', '2'], ['b', '2026-10-01', '1']], Date.UTC(2026, 9, 5))!.bars;
+    expect(g('Weeks')[1].width).toBeCloseTo(0.5);
+    expect(g('Weeks').map((b) => b.endText)).toEqual(['2 weeks', '1 week']);
+    expect(g('Duration (weeks)')[0].milestone).toBe(false);
+    expect(g('Days')[1].milestone).toBe(true);
+    expect(parseDuration('2', 'week')).toBe(14);
+    expect(parseDuration('2 days', 'week')).toBe(2);
+  });
 });

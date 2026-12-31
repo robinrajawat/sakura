@@ -23,5 +23,7 @@ export function formatRelativeTime(ts: number | null | undefined, now: number = 
   if (mins < 60) return `${mins}m ago`;
   const hrs = Math.floor(mins / 60);
   if (hrs < 24) return `${hrs}h ago`;
-  return new Date(ts).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+  // Another year, and too far off for the day alone to tell: "Mar 5, 2025".
+  const far = new Date(ts).getFullYear() !== new Date(now).getFullYear() && hrs > 180 * 24;
+  return new Date(ts).toLocaleDateString('en-US', { month: 'short', day: 'numeric', ...(far ? { year: 'numeric' } : {}) });
 }

@@ -92,4 +92,8 @@ describe('people', () => {
   it('lists a column\'s people, most often named first', () => {
     expect(columnPeople(['Raj', 'Ana, Raj', '', 'Mo', 'ana'])).toEqual(['Raj', 'Ana', 'Mo']);
   });
+  it('N/A, TBD and a dash name nobody', () => {
+    for (const x of ['N/A', 'n/a', 'TBD', '-', '—']) expect(splitPeople(x)).toEqual([]);
+    expect(splitPeople('Na Li')).toEqual(['Na Li']);
+  });
 });

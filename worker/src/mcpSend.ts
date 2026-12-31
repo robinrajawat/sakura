@@ -27,9 +27,10 @@ export const ASSISTANT_NAME = 'Your AI assistant';
 
 type Rec = Record<string, unknown>;
 
-/** A row status written at the end of a list item: "Fix SSO [follow-up]". */
+/** A row status at the end (or the very start) of a list item: "Fix SSO [follow-up]". In the middle of
+ * a sentence the same words are only words: "the [agreed] scope is unclear". */
 const STATUS_TAGS: Record<string, string> = { 'follow-up': 'followup', followup: 'followup', agreed: 'confirmed', 'out of scope': 'parked' };
-const STATUS_RE = /\s*\[(follow-up|followup|agreed|out of scope)\]/i;
+const STATUS_RE = /^\s*\[(follow-up|followup|agreed|out of scope)\]\s*|\s*\[(follow-up|followup|agreed|out of scope)\](?=[.,;:!]?\s*$)/i;
 
 /** draw.io XML made safe to store: a draw.io file, no scripts, handlers or javascript: links. Null when it isn't one. */
 export function cleanDrawioXml(xml: string): string | null {
@@ -73,7 +74,7 @@ export function buildDraft(input: DraftInput, now: number): DraftBuilt | string 
     const m = STATUS_RE.exec(text);
     let marks = r.marks;
     if (m) {
-      marker = STATUS_TAGS[m[1].toLowerCase()];
+      marker = STATUS_TAGS[(m[1] || m[2]).toLowerCase()];
       if (marker === 'followup') followUps++;
       const cut = m.index, len = m[0].length;
       text = (text.slice(0, cut) + text.slice(cut + len)).trim();

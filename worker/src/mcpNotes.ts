@@ -288,7 +288,7 @@ const SEARCH_BATCH = 20;
 const SEARCH_PARALLEL = 3;
 const SEARCH_ENOUGH = 40;
 export const SEARCH_TIME_LIMIT_MS = 20_000;
-const SEARCH_FIELDS = ['title', 'nodes', 'remarks'];
+const SEARCH_FIELDS = ['title', 'nodes', 'remarks', 'diagrams'];
 
 export async function toolSearch(db: FirestoreReader, uid: string, query: string, now: () => number = Date.now): Promise<string> {
   const q = String(query || '').trim();

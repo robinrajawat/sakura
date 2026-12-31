@@ -62,7 +62,8 @@ export function formatChartNumber(v: number): string {
   const trim = (n: number, d: number) => String(Number(n.toFixed(d)));
   if (abs >= 1e9) return sign + trim(abs / 1e9, 1) + 'B';
   if (abs >= 1e6) return sign + trim(abs / 1e6, 1) + 'M';
-  const fixed = trim(abs, abs >= 100 ? 0 : 2);
+  // Under 0.1, three significant digits: two decimals would label every small tick "0".
+  const fixed = abs > 0 && abs < 0.1 ? String(Number(abs.toPrecision(3))) : trim(abs, abs >= 100 ? 0 : 2);
   const [int, frac] = fixed.split('.');
   return sign + int.replace(/\B(?=(\d{3})+(?!\d))/g, ',') + (frac ? '.' + frac : '');
 }

@@ -142,4 +142,10 @@ describe('table display hints', () => {
     if (typeof built === 'string') throw new Error(built);
     expect((built.doc.nodes as Array<{ tables: string[] }>)[0].tables[0]).toMatch(/^<table><thead>/);
   });
+  it('a status tag counts at the end or start of an item, not mid-sentence', () => {
+    const b = buildDraft({ title: 'T', markdown: '- The [agreed] scope is unclear\n- Use SSO [agreed].\n- [follow-up] Ask Ana' }, 1) as Exclude<ReturnType<typeof buildDraft>, string>;
+    expect((b.doc.nodes as { text: string; marker?: string }[]).map((n) => [n.text, n.marker])).toEqual([
+      ['The [agreed] scope is unclear', undefined], ['Use SSO.', 'confirmed'], ['Ask Ana', 'followup']
+    ]);
+  });
 });

@@ -34,15 +34,17 @@ const GANTT_MIN_ROWS = 2;
 export const GANTT_MAX_ROWS = 40;
 const GANTT_START_RE = /^(start|start date|begin|begins|from|kick-?off)$/i;
 const GANTT_END_RE = /^(end|end date|finish|finishes|until|to|due|due date|deadline|go-?live)$/i;
-const GANTT_DURATION_RE = /^(duration|days|length|effort|weeks)$/i;
+const GANTT_DURATION_RE = /^((duration|length|effort)(\s*\(?(days|weeks|months)\)?)?|days|weeks|months)$/i;
+/** What a bare number in a duration column counts: the heading says so ("Weeks", "Duration (weeks)"), else days. */
+const ganttUnit = (head: string): 'day' | 'week' | 'month' => (/weeks/i.test(head) ? 'week' : /months/i.test(head) ? 'month' : 'day');
 
 /** "5 days", "5d", "2 weeks", "2w", "1 month", or a bare number (days); null when it isn't one. */
-export function parseDuration(raw: string): number | null {
+export function parseDuration(raw: string, bare: 'day' | 'week' | 'month' = 'day'): number | null {
   const s = String(raw ?? '').trim().toLowerCase();
   const m = /^(\d+(?:\.\d+)?)\s*(d|day|days|w|wk|wks|week|weeks|m|mo|month|months)?$/.exec(s);
   if (!m) return null;
   const n = Number(m[1]);
-  const unit = m[2] || 'd';
+  const unit = m[2] || bare;
   const days = unit.startsWith('w') ? n * 7 : unit.startsWith('m') ? n * 30 : n;
   return days > 0 && days <= 3650 ? days : null;
 }
@@ -61,7 +63,7 @@ export function ganttColumns(grid: string[][]): { cols: GanttColumns | null; rea
   const col = (ci: number) => body.map((r) => String(r[ci] ?? '').trim());
   const half = Math.ceil(body.length / 2);
   const isDate = (ci: number) => ganttDated(col(ci)) >= half;
-  const isDuration = (ci: number) => col(ci).filter((c) => parseDuration(c) !== null).length >= half;
+  const isDuration = (ci: number) => col(ci).filter((c) => parseDuration(c, ganttUnit(head[ci])) !== null).length >= half;
   const find = (re: RegExp, ok: (ci: number) => boolean) => head.findIndex((h, ci) => re.test(h) && ok(ci));
   let start = find(GANTT_START_RE, isDate);
   let end = find(GANTT_END_RE, isDate);
@@ -127,7 +129,13 @@ export function ganttLayout(grid: string[][], now: number = Date.now()): GanttLa
     let e: number | null = null;
     let endText = txt(r, cols.end);
     if (cols.end >= 0) e = parseCellDate(endText);
-    else { const d = parseDuration(txt(r, cols.duration)); endText = txt(r, cols.duration); if (s !== null && d !== null) e = s + (d - 1) * GANTT_DAY; }
+    else {
+      const unit = ganttUnit(ganttCleanHead(grid[0][cols.duration]));
+      const d = parseDuration(txt(r, cols.duration), unit);
+      endText = txt(r, cols.duration);
+      // "3" under Weeks reads "3 weeks" next to the bar.
+      if (unit !== 'day' && /^[\d.]+$/.test(endText)) endText += ' ' + unit + (endText === '1' ? '' : 's');
+      if (s !== null && d !== null) e = s + (d - 1) * GANTT_DAY; }
     if (s === null || e === null || e < s) { undated.push(txt(r, cols.task) || '(untitled)'); return; }
     items.push({ row: i, task: txt(r, cols.task), detail: txt(r, cols.detail), startText: txt(r, cols.start), endText, s, e: e + GANTT_DAY });
   });

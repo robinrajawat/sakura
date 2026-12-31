@@ -125,7 +125,7 @@ describe('mcpNotes', () => {
       async get(path) { return path.endsWith('/docsIndex') ? { value: many } : null; },
       async list() { return []; },
       async batchGet(paths, fields) {
-        expect(fields).toEqual(['title', 'nodes', 'remarks']);
+        expect(fields).toEqual(['title', 'nodes', 'remarks', 'diagrams']);
         asked.push(paths);
         return paths.map((p) => { const id = p.split('/').pop() as string; return [id, { title: 'Doc', nodes: [{ id: 1, text: 'budget ' + id, depth: 0 }] }] as [string, Record<string, unknown>]; });
       }

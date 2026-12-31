@@ -95,10 +95,44 @@ function mdStripIndent(line: string, cols: number): string {
 // ---------------------------------------------------------------------------------------------
 // Inline: text + marks
 
+// Code spans are taken out before anything else is read, so `<div>`, `&amp;` or `[[x]]` inside one stay
+// as written. Three code points Unicode reserves as "not a character" stand in for them meanwhile.
+const MD_CODE_OPEN = '\uFDD0', MD_CODE_CLOSE = '\uFDD1', MD_AMP = '\uFDD2';
+
+function mdTakeCode(src: string): { s: string; code: string[] } {
+  const code: string[] = [];
+  let s = '';
+  for (let i = 0; i < src.length; i++) {
+    const c = src[i];
+    if (c === '\\' && i + 1 < src.length) { s += c + src[++i]; continue; }
+    if (c !== '`') { s += c; continue; }
+    let run = 1;
+    while (src[i + run] === '`') run++;
+    const fence = '`'.repeat(run);
+    const end = src.indexOf(fence, i + run);
+    if (end < 0) { s += fence; i += run - 1; continue; }
+    let words = src.slice(i + run, end);
+    if (words.length > 2 && words[0] === ' ' && words[words.length - 1] === ' ') words = words.slice(1, -1);
+    s += MD_CODE_OPEN + code.length + MD_CODE_CLOSE;
+    code.push(words.replace(/&/g, MD_AMP));
+    i = end + run - 1;
+  }
+  return { s, code };
+}
+
 interface InlineOut {
   text: string;
   marks: MdMark[];
   simplified: boolean;
+}
+
+/** The spans back in backticks, for a part (a link's words) that is parsed on its own. */
+function mdPutCodeBack(s: string, code: string[]): string {
+  return s.replace(/\uFDD0(\d+)\uFDD1/g, (_m, n: string) => {
+    const words = (code[Number(n)] ?? '').replace(/\uFDD2/g, '&');
+    const fence = '`'.repeat(Math.max(0, ...(words.match(/`+/g) || []).map((r) => r.length)) + 1);
+    return fence + ' ' + words + ' ' + fence;
+  });
 }
 
 /**
@@ -108,7 +142,8 @@ interface InlineOut {
 export function mdParseInline(src: string): InlineOut {
   let simplified = false;
   // HTML: comments vanish, <br> becomes a space, other tags are dropped keeping their text.
-  let s = src.replace(/(?<!\\)<!--[\s\S]*?-->/g, '');
+  const taken = mdTakeCode(src.replace(/[\uFDD0-\uFDD2]/g, ''));
+  let s = taken.s.replace(/(?<!\\)<!--[\s\S]*?-->/g, '');
   if (/(?<!\\)<\/?[A-Za-z][^>]*>/.test(s)) {
     s = s.replace(/(?<!\\)<br\s*\/?>/gi, ' ').replace(/(?<!\\)<(?!https?:|mailto:)\/?[A-Za-z][^>]*>/g, '');
     simplified = true;
@@ -134,25 +169,15 @@ export function mdParseInline(src: string): InlineOut {
     const c = s[i];
     // Backslash escape of punctuation.
     if (c === '\\' && i + 1 < s.length && /[!-/:-@[-`{-~]/.test(s[i + 1])) {
-      text += s[i + 1];
+      text += s[i + 1] === '&' ? MD_AMP : s[i + 1];
       i += 2;
       continue;
     }
     // Code span: literal, backticks dropped (rows have no code formatting).
-    if (c === '`') {
-      let run = 1;
-      while (s[i + run] === '`') run++;
-      const fence = '`'.repeat(run);
-      const end = s.indexOf(fence, i + run);
-      if (end > -1) {
-        let code = s.slice(i + run, end);
-        if (code.length > 2 && code[0] === ' ' && code[code.length - 1] === ' ') code = code.slice(1, -1);
-        text += code;
-        i = end + run;
-        continue;
-      }
-      text += fence;
-      i += run;
+    if (c === MD_CODE_OPEN) {
+      const end = s.indexOf(MD_CODE_CLOSE, i);
+      text += taken.code[Number(s.slice(i + 1, end))] ?? '';
+      i = end + 1;
       continue;
     }
     // Autolink <https://…>.
@@ -174,13 +199,13 @@ export function mdParseInline(src: string): InlineOut {
       if (close > -1 && s[close + 1] === '(') {
         const parenEnd = mdFindClosingParen(s, close + 1);
         if (parenEnd > -1) {
-          const inner = s.slice(startBr + 1, close);
-          const target = s.slice(close + 2, parenEnd).trim().replace(/\s+["'(].*$/, '');
+          const inner = mdPutCodeBack(s.slice(startBr + 1, close), taken.code);
+          const target = mdPutCodeBack(s.slice(close + 2, parenEnd), taken.code).trim().replace(/\s+["'(].*$/, '');
           const sub = mdParseInline(inner);
           if (sub.simplified) simplified = true;
           const start = text.length;
           for (const m of sub.marks) marks.push({ ...m, s: m.s + start, e: m.e + start });
-          text += sub.text;
+          text += sub.text.replace(/&/g, MD_AMP); // already decoded once
           const href = mdSafeHref(target);
           if (href && text.length > start) marks.push({ s: start, e: text.length, k: 'a', v: href });
           i = parenEnd + 1;
@@ -235,6 +260,7 @@ export function mdParseInline(src: string): InlineOut {
   // Unclosed openers are literal text, in place.
   for (const o of open.reverse()) insertLiteral(o.textAt, o.delim);
   const decoded = mdDecodeWithMarks(text, marks);
+  decoded.text = decoded.text.replace(/\uFDD2/g, '&');
   // Leading/trailing spaces (often left by removed tags) go; marks shift with the words.
   const lead = decoded.text.length - decoded.text.replace(/^\s+/, '').length;
   const trimmed = decoded.text.trim();
@@ -297,7 +323,8 @@ const MD_HR_RE = /^ {0,3}([-*_])(?:[ \t]*\1){2,}[ \t]*$/;
 const MD_LIST_RE = /^([ \t]*)([-*+]|\d{1,9}[.)])([ \t]+|$)(.*)$/;
 const MD_FENCE_RE = /^([ \t]*)(`{3,}|~{3,})(.*)$/;
 const MD_TABLE_DELIM_RE = /^[ \t]*\|?[ \t]*:?-{1,}:?[ \t]*(\|[ \t]*:?-{1,}:?[ \t]*)*\|?[ \t]*$/;
-const MD_LOGSEQ_PROP_RE = /^[A-Za-z][\w-]*::( |$)/;
+// Logseq's own bookkeeping lines. A person's "Owner:: Ana" is content and stays.
+const MD_LOGSEQ_PROP_RE = /^(id|collapsed|heading|background-color|created-at|updated-at|card-[\w-]+|query-[\w-]+|logseq\.[\w.-]+|ls-type|hl-[\w-]+)::( |$)/i;
 
 function mdSplitTableRow(line: string): string[] {
   let t = line.trim();
